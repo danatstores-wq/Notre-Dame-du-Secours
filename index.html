@@ -419,7 +419,8 @@
       transform: none;
       padding: 8px 4px max(8px, env(safe-area-inset-bottom, 0px));
     }
-    html.android-device .home-view { padding-bottom: 75px !important; }
+    html.android-device .home-view { padding-bottom: 0 !important; }
+    html.android-device .cards-grid { margin-bottom: 75px !important; }
     html.android-device .feature-screen.visible {
       padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
     }
