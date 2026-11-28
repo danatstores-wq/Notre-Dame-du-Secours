@@ -711,8 +711,12 @@
       document.documentElement.dir = t.dir;
       document.getElementById('app-title').textContent = t.title;
       document.getElementById('app-subtitle').textContent = t.subtitle;
-      document.getElementById('welcome-text').textContent = t.welcome;
-      document.getElementById('motto-text').textContent = t.motto;
+      // The welcome and motto blocks were intentionally removed from the dashboard.
+      // Keep rendering the cards and bottom navigation even when those optional elements are absent.
+      const welcomeText = document.getElementById('welcome-text');
+      if (welcomeText) welcomeText.textContent = t.welcome;
+      const mottoText = document.getElementById('motto-text');
+      if (mottoText) mottoText.textContent = t.motto;
 
       document.getElementById('cards-container').innerHTML = t.cards.map((c, cardIndex) => `
         <div class="card" role="button" tabindex="0" onclick="${c[2].endsWith('/candle.png')?'openCandleScreen()':c[2].endsWith('/christian-info.png')?'openFaithScreen()':cardIndex===6?'window.openBible()':'openFeature('+cardIndex+')'}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${c[2].endsWith('/candle.png')?'openCandleScreen()':c[2].endsWith('/christian-info.png')?'openFaithScreen()':cardIndex===6?'window.openBible()':'openFeature('+cardIndex+')'}}">
