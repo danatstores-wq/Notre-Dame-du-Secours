@@ -42,7 +42,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Install Expo-compatible native sharing modules
-        run: npx expo install expo-file-system expo-sharing
+        run: npx expo install expo-file-system expo-sharing react-native-safe-area-context
 
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
