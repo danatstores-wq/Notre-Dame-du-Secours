@@ -435,6 +435,30 @@
       flex: 0 0 40px !important;
       object-fit: contain !important;
     }
+
+    /* Keep every Prayer Library button at one consistent, readable height. */
+    #prayer-library-screen button {
+      box-sizing: border-box;
+      height: 56px;
+      min-height: 56px;
+      max-height: 56px;
+      padding: 6px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.2;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    #prayer-library-screen .prayer-choice,
+    #prayer-library-screen .prayer-category-button {
+      width: 100%;
+    }
+    #prayer-library-screen .prayer-audio-controls .feature-tab,
+    #prayer-library-screen .prayer-reader-tools .feature-tab {
+      flex: 1 1 0;
+      min-width: 0;
+    }
 </style>
 </head>
 <body>
