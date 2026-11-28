@@ -139,22 +139,36 @@
     .cards-grid {
       display: grid;
       margin-top: auto;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      padding: 0 14px 40px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(5, minmax(0, 1fr));
+      height: 60svh;
+      max-height: 60vh;
+      min-height: 0;
+      gap: 6px;
+      padding: 0 12px 8px;
+      overflow: hidden;
     }
     .card {
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
       background: linear-gradient(145deg, rgba(16, 42, 82, 0.92), rgba(7, 20, 43, 0.95));
       border: 1.5px solid var(--gold);
-      border-radius: 18px;
-      padding: 12px 10px;
+      border-radius: 14px;
+      padding: 7px 6px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       cursor: pointer;
+      overflow: hidden;
       box-shadow: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,240,179,0.25);
       transition: transform 0.15s ease;
     }
+    .card .dashboard-card-icon { width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;max-width:32px!important;max-height:32px!important;flex:0 0 32px!important; }
+    .card-text { min-width:0;overflow:hidden; }
+    .card-text h3 { font-size:0.76rem;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; }
+    .card-text p { font-size:0.62rem;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden; }
     .card:active { transform: scale(0.98); }
     .card > img {
       display: block;
@@ -2108,8 +2122,8 @@ function profileShell(){
     <textarea id="parish-cms-editor" spellcheck="false" rows="14" style="width:100%;margin-top:10px;padding:11px;border-radius:9px;border:1px solid var(--gold);background:#07152c;color:#fff;font:12px/1.5 monospace"></textarea><button class="feature-tab" type="button" id="mass-admin-open" style="display:none;width:100%;margin-top:10px">${t.scheduleEditor}</button><div id="mass-admin-panel" style="display:none;margin-top:12px"></div>
     <button class="feature-tab" id="parish-cms-save" style="width:100%;margin-top:10px">${t.save}</button>
     <div style="height:1px;background:rgba(229,182,87,.3);margin:18px 0"></div>
-    <h4 style="color:var(--gold-light);margin-bottom:8px">Prayer Requests</h4>
-    <button class="feature-tab" type="button" id="prayer-admin-load" style="width:100%">Load Prayer Requests</button>
+    <h4 style="color:var(--gold-light);margin-bottom:8px">${prayerAdminLabels[currentLang].heading}</h4>
+    <button class="feature-tab" type="button" id="prayer-admin-load" style="width:100%">${prayerAdminLabels[currentLang].load}</button>
     <div id="prayer-admin-list" style="margin-top:12px"></div>
 
    </section>`:""}
@@ -2466,29 +2480,38 @@ async function deleteUnreferencedImageKitFiles(){
  }
 }
 
+const prayerAdminLabels={
+ ar:{heading:"طلبات الصلاة",load:"تحميل طلبات الصلاة",loading:"جارٍ تحميل طلبات الصلاة…",empty:"لا توجد طلبات صلاة بعد.",block:"حظر الحساب",unblock:"إلغاء حظر الحساب",delete:"حذف الطلب",blockConfirm:"هل تريد حظر هذا الحساب من إرسال طلبات الصلاة؟",unblockConfirm:"هل تريد السماح لهذا الحساب بإرسال طلبات الصلاة مجدداً؟",deleteConfirm:"هل تريد حذف طلب الصلاة نهائياً؟",error:"تعذّر تحميل طلبات الصلاة."},
+ fr:{heading:"Intentions de prière",load:"Charger les intentions de prière",loading:"Chargement des intentions de prière…",empty:"Aucune intention de prière pour le moment.",block:"Bloquer le compte",unblock:"Débloquer le compte",delete:"Supprimer l’intention",blockConfirm:"Bloquer ce compte pour l’envoi de futures intentions ?",unblockConfirm:"Autoriser à nouveau ce compte à envoyer des intentions ?",deleteConfirm:"Supprimer définitivement cette intention de prière ?",error:"Impossible de charger les intentions de prière."},
+ it:{heading:"Intenzioni di preghiera",load:"Carica le intenzioni di preghiera",loading:"Caricamento delle intenzioni di preghiera…",empty:"Non ci sono ancora intenzioni di preghiera.",block:"Blocca account",unblock:"Sblocca account",delete:"Elimina intenzione",blockConfirm:"Bloccare questo account dall’invio di future intenzioni?",unblockConfirm:"Consentire nuovamente a questo account di inviare intenzioni?",deleteConfirm:"Eliminare definitivamente questa intenzione di preghiera?",error:"Impossibile caricare le intenzioni di preghiera."},
+ en:{heading:"Prayer Requests",load:"Load Prayer Requests",loading:"Loading prayer requests…",empty:"There are no prayer requests yet.",block:"Block account",unblock:"Unblock account",delete:"Delete request",blockConfirm:"Block this account from submitting future prayer requests?",unblockConfirm:"Allow this account to submit prayer requests again?",deleteConfirm:"Permanently delete this prayer request?",error:"Could not load prayer requests."}
+};
 async function loadPrayerAdmin(){
  const target=document.getElementById("prayer-admin-list");if(!target)return;
- target.innerHTML='<p style="color:#e8d5a9">Loading prayer requests…</p>';
+ const l=prayerAdminLabels[currentLang]||prayerAdminLabels.en;
+ target.innerHTML='<p style="color:#e8d5a9">'+l.loading+'</p>';
  try{
   if(!isAdmin(currentUser))throw new Error("Administrator access required.");
   const snap=await getDocs(query(collection(db,"prayerRequests"),orderBy("createdAt","desc")));
-  if(snap.empty){target.innerHTML='<p class="empty-state">There are no prayer requests yet.</p>';return;}
+  if(snap.empty){target.innerHTML='<p class="empty-state">'+l.empty+'</p>';return;}
   target.innerHTML=snap.docs.map(item=>{const d=item.data(),uid=safe(d.userId||""),email=safe(d.email||""),name=safe(d.name||d.email||""),message=safe(d.message||""),date=d.createdAt?.toDate?d.createdAt.toDate().toLocaleString():"";
-   return '<article class="schedule-entry" style="border:1px solid rgba(229,182,87,.4);border-radius:12px;padding:12px;margin:10px 0"><strong style="color:var(--gold-light)">'+name+'</strong><p style="font-size:.82rem;color:#e8d5a9;overflow-wrap:anywhere">'+email+'</p><p style="font-size:.75rem;color:#c9b98f">'+date+'</p><p style="white-space:pre-wrap;line-height:1.8;margin:10px 0">'+message+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="feature-tab" type="button" data-prayer-block="'+uid+'">Block account</button><button class="feature-tab" type="button" data-prayer-unblock="'+uid+'">Unblock account</button><button class="feature-tab" type="button" data-prayer-delete="'+item.id+'">Delete request</button></div></article>';
+   return '<article class="schedule-entry" style="border:1px solid rgba(229,182,87,.4);border-radius:12px;padding:12px;margin:10px 0"><strong style="color:var(--gold-light)">'+name+'</strong><p style="font-size:.82rem;color:#e8d5a9;overflow-wrap:anywhere">'+email+'</p><p style="font-size:.75rem;color:#c9b98f">'+date+'</p><p style="white-space:pre-wrap;line-height:1.8;margin:10px 0">'+message+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="feature-tab" type="button" data-prayer-block="'+uid+'">'+l.block+'</button><button class="feature-tab" type="button" data-prayer-unblock="'+uid+'">'+l.unblock+'</button><button class="feature-tab" type="button" data-prayer-delete="'+item.id+'">'+l.delete+'</button></div></article>';
   }).join("");
   target.querySelectorAll("[data-prayer-block]").forEach(b=>b.addEventListener("click",()=>setPrayerBlock(b.dataset.prayerBlock,true)));
   target.querySelectorAll("[data-prayer-unblock]").forEach(b=>b.addEventListener("click",()=>setPrayerBlock(b.dataset.prayerUnblock,false)));
   target.querySelectorAll("[data-prayer-delete]").forEach(b=>b.addEventListener("click",()=>deletePrayerRequest(b.dataset.prayerDelete)));
- }catch(err){target.innerHTML='<p style="color:#ffb8b8;line-height:1.7">'+safe(err.message||"Could not load prayer requests.")+'</p>';}
+ }catch(err){target.innerHTML='<p style="color:#ffb8b8;line-height:1.7">'+safe(err.message||l.error)+'</p>';}
 }
 async function setPrayerBlock(uid,blocked){
+ const l=prayerAdminLabels[currentLang]||prayerAdminLabels.en;
  if(!uid||!isAdmin(currentUser))return;
- if(!confirm(blocked?"Block this account from submitting future prayer requests?":"Allow this account to submit prayer requests again?"))return;
+ if(!confirm(blocked?l.blockConfirm:l.unblockConfirm))return;
  try{await setDoc(doc(db,"users",uid),{prayerBlocked:blocked,prayerBlockedAt:blocked?serverTimestamp():null,prayerBlockedBy:currentUser.uid},{merge:true});await loadPrayerAdmin();}
  catch(err){const target=document.getElementById("prayer-admin-list");if(target)target.insertAdjacentHTML("afterbegin",'<p style="color:#ffb8b8">'+safe(err.message)+'</p>');}
 }
 async function deletePrayerRequest(requestId){
- if(!requestId||!isAdmin(currentUser)||!confirm("Permanently delete this prayer request?"))return;
+ const l=prayerAdminLabels[currentLang]||prayerAdminLabels.en;
+ if(!requestId||!isAdmin(currentUser)||!confirm(l.deleteConfirm))return;
  try{await deleteDoc(doc(db,"prayerRequests",requestId));await loadPrayerAdmin();}
  catch(err){const target=document.getElementById("prayer-admin-list");if(target)target.insertAdjacentHTML("afterbegin",'<p style="color:#ffb8b8">'+safe(err.message)+'</p>');}
 }
