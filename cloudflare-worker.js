@@ -275,10 +275,11 @@ async function notifyContentUpdate(request, env, origin) {
   };
   const notificationData = { type: "parish_content", section: key };
   if (voiceNoteUrl) notificationData.voiceNoteUrl = voiceNoteUrl;
-  return json(await deliverPushNotifications(devices, device => ({
+  const delivery = await deliverPushNotifications(devices, device => ({
     title: titles[key][device.language] || titles[key].en,
     body: voiceNoteUrl && key === "announcements" ? (voiceBodies[device.language] || voiceBodies.en) : (bodies[key][device.language] || bodies[key].en)
-  }), notificationData, env), 200, origin);
+  }), notificationData, env);
+  return json({ ...delivery, registeredDevices: rows.filter(row => row.document).length, eligibleDevices: devices.length }, 200, origin);
 }
 async function uploadAuth(env) {
   const token = crypto.randomUUID();
