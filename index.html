@@ -2528,6 +2528,7 @@ async function saveCmsEditor(){
 }
 const IMAGEKIT_UPLOAD_AUTH_URL="https://falling-mountain-620d.notredamedusecours5.workers.dev/upload-auth";
 const IMAGEKIT_DELETE_URL="https://falling-mountain-620d.notredamedusecours5.workers.dev/delete-file";
+const PARISH_PUSH_API="https://falling-mountain-620d.notredamedusecours5.workers.dev";
 let pendingImageKitDeletes=[];
 async function uploadMediaToImageKit(file,section,dateValue,kind){
  if(!isAdmin(currentUser))throw new Error("Only the verified priest account can upload media.");
@@ -2576,6 +2577,39 @@ window.addEventListener("native-mic-permission",event=>{
  const detail=event.detail||{},callback=window.__micPermissionCallbacks?.[detail.requestId];
  if(callback){delete window.__micPermissionCallbacks[detail.requestId];callback(detail.granted===true);}
 });
+window.__pushPermissionCallbacks=window.__pushPermissionCallbacks||{};
+window.addEventListener("native-push-token",event=>{
+ const detail=event.detail||{},callback=window.__pushPermissionCallbacks?.[detail.requestId];
+ if(callback){delete window.__pushPermissionCallbacks[detail.requestId];callback(detail);}
+});
+async function enablePrayerReplyNotifications(button,statusNode){
+ if(!window.ReactNativeWebView||!currentUser) return;
+ button.disabled=true;
+ if(statusNode)statusNode.textContent="…";
+ try{
+  const requestId="push-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+  const result=await new Promise(resolve=>{
+   const timeout=setTimeout(()=>{delete window.__pushPermissionCallbacks[requestId];resolve({granted:false,error:"Notification permission request timed out."});},30000);
+   window.__pushPermissionCallbacks[requestId]=detail=>{clearTimeout(timeout);resolve(detail);};
+   window.ReactNativeWebView.postMessage(JSON.stringify({type:"ENABLE_PRAYER_NOTIFICATIONS",requestId}));
+  });
+  if(!result.granted){
+   if(statusNode)statusNode.textContent=result.error||"Notifications were not enabled. You can still submit your prayer request.";
+   return;
+  }
+  const idToken=await currentUser.getIdToken();
+  const response=await fetch(PARISH_PUSH_API+"/register-device",{
+   method:"POST",
+   headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},
+   body:JSON.stringify({uid:currentUser.uid,token:result.token,platform:result.platform})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Could not register this device ("+response.status+").");
+  if(statusNode)statusNode.textContent="Prayer reply notifications are enabled on this device.";
+ }catch(error){
+  if(statusNode)statusNode.textContent=error.message||"Could not enable notifications.";
+ }finally{button.disabled=false;}
+}
 async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined")throw new Error("Voice recording is not supported in this browser. Please use the audio file picker.");
  if(!await ensureNativeMicrophonePermission())throw new Error("Microphone permission was not granted.");
@@ -2643,7 +2677,14 @@ async function sendPrayerReply(requestId){
  if(!reply){if(status)status.textContent=l.replyPlaceholder;return;}
  const button=document.querySelector('[data-prayer-reply="'+CSS.escape(requestId)+'"]');
  if(button)button.disabled=true;
- try{await updateDoc(doc(db,"prayerRequests",requestId),{reply,repliedAt:serverTimestamp(),repliedBy:currentUser.uid,status:"replied"});if(status)status.textContent="✓ "+l.replySaved;}
+ try{
+  await updateDoc(doc(db,"prayerRequests",requestId),{reply,repliedAt:serverTimestamp(),repliedBy:currentUser.uid,status:"replied"});
+  if(status)status.textContent="✓ "+l.replySaved;
+  try{
+   const idToken=await currentUser.getIdToken();
+   await fetch(PARISH_PUSH_API+"/notify-prayer-reply",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify({requestId})});
+  }catch(notificationError){console.warn("Prayer reply was saved, but push notification delivery could not be requested:",notificationError);}
+ }
  catch(err){if(status)status.textContent=err.message||l.error;}
  finally{if(button)button.disabled=false;}
 }
@@ -2670,7 +2711,11 @@ async function renderPrayerRequestForm(){
  try{
   const blocked=await getDoc(doc(db,"users",currentUser.uid));
   if(blocked.exists()&&blocked.data().prayerBlocked===true){area.innerHTML='<p class="empty-state">'+l.blocked+'</p>';return;}
-  area.innerHTML='<div id="my-prayer-replies" style="margin-bottom:18px"></div><form id="prayer-request-submit-form" style="display:grid;gap:10px"><label style="color:var(--gold-light)">'+l.email+'</label><input value="'+safe(currentUser.email)+'" readonly aria-readonly="true" style="width:100%;padding:12px;border-radius:9px;border:1px solid var(--gold);background:#102a52;color:#fff;font:inherit"><label for="prayer-request-message" style="color:var(--gold-light)">'+l.message+'</label><textarea id="prayer-request-message" required maxlength="5000" rows="7" style="width:100%;resize:vertical;padding:12px;border-radius:10px;border:1px solid var(--gold);background:#07152c;color:#fff;font:inherit;line-height:1.7" placeholder="'+l.message+'"></textarea><button class="feature-tab" type="submit">'+l.submit+'</button><p id="prayer-request-status" role="status" aria-live="polite" style="line-height:1.7"></p></form>';
+  const notifyText={ar:"تفعيل إشعارات ردّ الكاهن",en:"Enable priest reply notifications",fr:"Activer les notifications de réponse du curé",it:"Attiva le notifiche di risposta del parroco"}[document.documentElement.lang]||"Enable priest reply notifications";
+  const notificationButton=window.ReactNativeWebView?'<button class="feature-tab" type="button" id="enable-prayer-reply-notifications">'+notifyText+'</button><p id="prayer-notification-status" role="status" style="font-size:.82rem;line-height:1.6;color:#e8d5a9"></p>':"";
+  area.innerHTML='<div id="my-prayer-replies" style="margin-bottom:18px"></div><form id="prayer-request-submit-form" style="display:grid;gap:10px"><label style="color:var(--gold-light)">'+l.email+'</label><input value="'+safe(currentUser.email)+'" readonly aria-readonly="true" style="width:100%;padding:12px;border-radius:9px;border:1px solid var(--gold);background:#102a52;color:#fff;font:inherit"><label for="prayer-request-message" style="color:var(--gold-light)">'+l.message+'</label><textarea id="prayer-request-message" required maxlength="5000" rows="7" style="width:100%;resize:vertical;padding:12px;border-radius:10px;border:1px solid var(--gold);background:#07152c;color:#fff;font:inherit;line-height:1.7" placeholder="'+l.message+'"></textarea>'+notificationButton+'<button class="feature-tab" type="submit">'+l.submit+'</button><p id="prayer-request-status" role="status" aria-live="polite" style="line-height:1.7"></p></form>';
+  const enableButton=document.getElementById("enable-prayer-reply-notifications");
+  if(enableButton)enableButton.addEventListener("click",()=>enablePrayerReplyNotifications(enableButton,document.getElementById("prayer-notification-status")));
   loadMyPrayerReplies(document.getElementById("my-prayer-replies"),l);
   document.getElementById("prayer-request-submit-form").addEventListener("submit",async e=>{
    e.preventDefault();const message=document.getElementById("prayer-request-message").value.trim(),statusNode=document.getElementById("prayer-request-status"),button=e.currentTarget.querySelector("button[type=submit]");
