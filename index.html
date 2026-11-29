@@ -461,17 +461,17 @@
       min-width: 0;
     }
 
-/* ANDROID_BOTTOM_MENU_85PX_FIX */
+/* ANDROID_BOTTOM_MENU_85PX_FIX: menu sits flush above Android system navigation */
 html.android-device .bottom-nav {
   height: 85px !important;
   min-height: 85px !important;
   max-height: 85px !important;
-  bottom: 24px !important;
+  bottom: 0 !important;
   padding: 8px 4px !important;
   box-sizing: border-box !important;
 }
 html.android-device .home-view {
-  padding-bottom: 109px !important;
+  padding-bottom: 85px !important;
 }
 html.android-device .feature-screen.visible {
   padding-bottom: 109px !important;
