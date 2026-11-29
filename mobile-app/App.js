@@ -43,12 +43,13 @@ export default function App() {
   }, [goBack]);
 
   const pendingNotificationRoute = useRef(null);
+  const webViewReady = useRef(false);
   const routeFromNotification = useCallback((response) => {
     const data = response?.notification?.request?.content?.data || {};
     const section = data.section || (data.type === 'prayer_reply' ? 'prayerRequests' : '');
     if (!section) return;
     pendingNotificationRoute.current = section;
-    if (webViewRef.current) {
+    if (webViewRef.current && webViewReady.current) {
       const payload = JSON.stringify({ section });
       webViewRef.current.injectJavaScript(
         "window.dispatchEvent(new CustomEvent('parish-notification-open',{detail:" + payload + "})); true;",
@@ -234,9 +235,10 @@ export default function App() {
             } catch (error) { console.warn('Invalid WebView message:', error?.message || error); }
           }}
           onNavigationStateChange={(state) => setCanGoBack(state.canGoBack)}
-          onLoadStart={() => { setHasError(false); setIsLoading(true); }}
+          onLoadStart={() => { webViewReady.current = false; setHasError(false); setIsLoading(true); }}
           onLoadEnd={() => {
             setIsLoading(false);
+            webViewReady.current = true;
             if (pendingNotificationRoute.current) {
               const section = pendingNotificationRoute.current;
               pendingNotificationRoute.current = null;
