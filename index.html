@@ -1403,7 +1403,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     function changeEnglishBibleChapter(value){englishBibleChapter=Number(value)||1;loadEnglishBibleChapter();}
     async function loadEnglishBibleChapter(){
       const box=document.getElementById('en-bible-verses');if(!box)return;
-      box.innerHTML='<p class="empty-state">Caricamento del capitolo…</p>';
+      box.innerHTML='<p class="empty-state">Loading chapter…</p>';
       try{
         const key='en-'+englishBibleBook.slug+'-'+englishBibleChapter;
         let data=await bibleCacheGet(key);
@@ -1494,7 +1494,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     function changeBibleChapter(value){bibleChapter=Number(value)||1;loadBibleChapter();}
     async function loadBibleChapter(){
       const box=document.getElementById('bible-verses');if(!box)return;
-      box.innerHTML='<p class="empty-state">Loading chapter…</p>';
+      box.innerHTML='<p class="empty-state">Caricamento del capitolo…</p>';
       try{
         const cacheKey='it-'+bibleBook.s+'-'+bibleChapter;
         let data=await bibleCacheGet(cacheKey);
