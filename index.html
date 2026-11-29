@@ -2661,7 +2661,8 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
  recorder.onstop=async()=>{
   stream.getTracks().forEach(t=>t.stop());button.dataset.recording="false";button.textContent=voiceUiText("uploading");
   try{const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});if(!blob.size)throw new Error(voiceUiText("empty"));const uploaded=await uploadVoiceNoteToImageKit(blob,section,dateValue);await onUploaded(uploaded);button.textContent=voiceUiText("uploaded");status(voiceUiText("uploaded"));}
-  undefined
+  }catch(error){button.textContent=voiceUiText("record");status(error.message||voiceUiText("failed"),true);}
+  finally{button.dataset.recording="false";}
  };
  recorder.start();
  button.onclick=()=>{if(button.dataset.recording==="true")recorder.stop();};
