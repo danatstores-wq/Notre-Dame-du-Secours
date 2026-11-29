@@ -2575,9 +2575,9 @@ async function saveCmsEditor(){
   }else status(err instanceof SyntaxError?(document.documentElement.lang==="ar"?"تعذّر حفظ الإعلان لأن بيانات المحرر ليست JSON صالحة. أعد تحميل الإعلانات ثم عدّلها من الحقول الظاهرة فقط.":document.documentElement.lang==="fr"?"Impossible d’enregistrer : les données de l’éditeur ne sont pas un JSON valide. Rechargez les annonces et modifiez uniquement les champs affichés.":document.documentElement.lang==="it"?"Impossibile salvare: i dati dell’editor non sono JSON validi. Ricarica gli avvisi e modifica solo i campi visualizzati.":"Could not save: the editor data is not valid JSON. Reload Announcements and edit only the visible fields."):authError(err),true);
  }
 }
-const IMAGEKIT_UPLOAD_AUTH_URL="https://falling-mountain-620d.notredamedusecours5.workers.dev/upload-auth";
-const IMAGEKIT_DELETE_URL="https://falling-mountain-620d.notredamedusecours5.workers.dev/delete-file";
-const PARISH_PUSH_API="https://falling-mountain-620d.notredamedusecours5.workers.dev";
+const IMAGEKIT_UPLOAD_AUTH_URL="https://notre-dame-du-secours-api.notredamedusecours5.workers.dev/upload-auth";
+const IMAGEKIT_DELETE_URL="https://notre-dame-du-secours-api.notredamedusecours5.workers.dev/delete-file";
+const PARISH_PUSH_API="https://notre-dame-du-secours-api.notredamedusecours5.workers.dev";
 let pendingImageKitDeletes=[];
 async function uploadMediaToImageKit(file,section,dateValue,kind){
  if(!isAdmin(currentUser))throw new Error("Only the verified priest account can upload media.");
