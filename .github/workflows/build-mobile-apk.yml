@@ -41,8 +41,8 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Install Expo-compatible native sharing modules
-        run: npx expo install expo-file-system expo-sharing react-native-safe-area-context
+      - name: Install Expo-compatible native modules
+        run: npx expo install expo-file-system expo-sharing react-native-safe-area-context expo-notifications
 
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
