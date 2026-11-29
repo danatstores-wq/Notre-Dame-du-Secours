@@ -1,0 +1,57 @@
+name: Fix Android bottom menu sizing
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fix-android-bottom-menu.yml'
+permissions:
+  contents: write
+jobs:
+  apply-css-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply targeted Android menu override
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('index.html')
+          html = p.read_text(encoding='utf-8')
+          marker = '/* ANDROID_BOTTOM_MENU_85PX_FIX */'
+          if marker in html:
+              print('Fix already present; no changes.')
+              raise SystemExit(0)
+          css = '''
+          /* ANDROID_BOTTOM_MENU_85PX_FIX */
+          html.android-device .bottom-nav {
+            height: 85px !important;
+            min-height: 85px !important;
+            max-height: 85px !important;
+            bottom: 24px !important;
+            padding: 8px 4px !important;
+            box-sizing: border-box !important;
+          }
+          html.android-device .home-view {
+            padding-bottom: 109px !important;
+          }
+          html.android-device .feature-screen.visible {
+            padding-bottom: 109px !important;
+          }
+          '''
+          if '</style>' not in html:
+              raise SystemExit('Expected inline style closing tag missing; refusing to modify.')
+          html = html.replace('</style>', css + '\n</style>', 1)
+          p.write_text(html, encoding='utf-8')
+          print('Injected Android menu fix.')
+          PY
+      - name: Commit CSS fix
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html
+          if git diff --cached --quiet; then
+            echo 'No changes to commit.'
+          else
+            git commit -m 'Fix Android bottom menu height and dashboard spacing'
+            git push
+          fi
