@@ -22,19 +22,144 @@ function json(data, status, origin) {
 function basicAuth(env) {
   return "Basic " + btoa(env.IMAGEKIT_PRIVATE_KEY + ":");
 }
-async function verifyPriest(request, env) {
+async function lookupFirebaseUser(request, env) {
   const auth = request.headers.get("Authorization") || "";
-  if (!auth.startsWith("Bearer ")) return false;
+  if (!auth.startsWith("Bearer ")) return null;
+  const idToken = auth.slice(7);
   const response = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(env.FIREBASE_WEB_API_KEY), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken: auth.slice(7) })
+    body: JSON.stringify({ idToken })
   });
-  if (!response.ok) return false;
+  if (!response.ok) return null;
   const data = await response.json();
   const user = data.users && data.users[0];
-  return !!user && user.emailVerified === true && user.disabled !== true &&
-    String(user.email || "").toLowerCase() === ADMIN_EMAIL;
+  if (!user || user.emailVerified !== true || user.disabled === true) return null;
+  return { user, idToken };
+}
+async function verifyPriest(request, env) {
+  const result = await lookupFirebaseUser(request, env);
+  return !!result && String(result.user.email || "").toLowerCase() === ADMIN_EMAIL;
+}
+function firestoreFieldsToPlain(fields) {
+  const out = {};
+  for (const [key, value] of Object.entries(fields || {})) {
+    if (value.stringValue !== undefined) out[key] = value.stringValue;
+    else if (value.booleanValue !== undefined) out[key] = value.booleanValue;
+    else if (value.integerValue !== undefined) out[key] = Number(value.integerValue);
+    else if (value.timestampValue !== undefined) out[key] = value.timestampValue;
+  }
+  return out;
+}
+function base64UrlBytes(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+}
+function base64UrlText(value) {
+  return base64UrlBytes(new TextEncoder().encode(value));
+}
+async function getFcmAccessToken(env) {
+  if (!env.FCM_SERVICE_ACCOUNT_JSON) throw new Error("FCM_SERVICE_ACCOUNT_JSON is not configured in Cloudflare.");
+  const service = JSON.parse(env.FCM_SERVICE_ACCOUNT_JSON);
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64UrlText(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = base64UrlText(JSON.stringify({
+    iss: service.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now,
+    exp: now + 3600
+  }));
+  const unsigned = header + "." + claims;
+  const pem = service.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, "");
+  const binary = atob(pem);
+  const keyBytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const assertion = unsigned + "." + base64UrlBytes(new Uint8Array(signature));
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
+  });
+  const data = await response.json();
+  if (!response.ok || !data.access_token) throw new Error("Could not obtain an FCM access token: " + (data.error_description || data.error || response.status));
+  return data.access_token;
+}
+async function registerDevice(request, env, origin) {
+  const auth = await lookupFirebaseUser(request, env);
+  if (!auth) return json({ error: "Please sign in with a verified account." }, 401, origin);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
+  const uid = String(body.uid || "");
+  const token = String(body.token || "").trim();
+  const platform = String(body.platform || "");
+  if (uid !== auth.user.localId || !token || token.length > 4096 || !["android", "ios"].includes(platform)) {
+    return json({ error: "Invalid device registration." }, 400, origin);
+  }
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(platform + ":" + token));
+  const deviceId = platform + "_" + Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+  const url = new URL("https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/users/" + encodeURIComponent(uid) + "/devices/" + deviceId);
+  url.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+  const response = await fetch(url, {
+    method: "PATCH",
+    headers: { "Authorization": "Bearer " + auth.idToken, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: {
+      token: { stringValue: token },
+      platform: { stringValue: platform },
+      updatedAt: { timestampValue: new Date().toISOString() }
+    } })
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    return json({ error: "Could not save this device token: " + detail.slice(0, 300) }, response.status, origin);
+  }
+  return json({ registered: true, platform }, 200, origin);
+}
+async function notifyPrayerReply(request, env, origin) {
+  const auth = await lookupFirebaseUser(request, env);
+  if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    return json({ error: "Only the verified parish priest can send reply notifications." }, 403, origin);
+  }
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
+  const requestId = String(body.requestId || "");
+  if (!/^[A-Za-z0-9_-]{10,150}$/.test(requestId)) return json({ error: "Invalid prayer request ID." }, 400, origin);
+  const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/";
+  const prayerUrl = new URL(base + "prayerRequests/" + encodeURIComponent(requestId));
+  prayerUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+  const prayerResponse = await fetch(prayerUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
+  if (!prayerResponse.ok) return json({ error: "Could not load the prayer request." }, 404, origin);
+  const prayer = await prayerResponse.json();
+  const requestData = firestoreFieldsToPlain(prayer.fields);
+  if (!requestData.userId || !requestData.reply) return json({ error: "The prayer request has no saved reply." }, 400, origin);
+  const devicesUrl = new URL(base + "users/" + encodeURIComponent(requestData.userId) + "/devices");
+  devicesUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+  devicesUrl.searchParams.set("pageSize", "100");
+  const devicesResponse = await fetch(devicesUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
+  if (!devicesResponse.ok) return json({ error: "Could not load the requester's registered devices." }, 502, origin);
+  const devicesData = await devicesResponse.json();
+  const devices = (devicesData.documents || []).map(doc => firestoreFieldsToPlain(doc.fields)).filter(x => x.token);
+  if (!devices.length) return json({ sent: 0, message: "No device has enabled prayer reply notifications." }, 200, origin);
+  const androidDevices = devices.filter(x => x.platform === "android");
+  if (!androidDevices.length) return json({ sent: 0, pendingApple: devices.filter(x => x.platform === "ios").length, message: "No Android device is registered. Apple delivery requires APNs credentials." }, 200, origin);
+  const accessToken = await getFcmAccessToken(env);
+  let sent = 0, failed = 0;
+  for (const device of androidDevices) {
+    const response = await fetch("https://fcm.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/messages:send", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + accessToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: {
+        token: device.token,
+        notification: { title: "Notre-Dame-du-Secours", body: "The priest has replied to your prayer request." },
+        data: { type: "prayer_reply", requestId },
+        android: { priority: "high", notification: { channel_id: "prayer-replies" } }
+      } })
+    });
+    if (response.ok) sent++; else failed++;
+  }
+  return json({ sent, failed, pendingApple: devices.filter(x => x.platform === "ios").length }, 200, origin);
 }
 async function uploadAuth(env) {
   const token = crypto.randomUUID();
@@ -102,6 +227,8 @@ async function handleRequest(request, env) {
   if (origin !== APP_ORIGIN) return json({ error: "Forbidden origin" }, 403, origin);
   const url = new URL(request.url);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  if (url.pathname === "/register-device") return registerDevice(request, env, origin);
+  if (url.pathname === "/notify-prayer-reply") return notifyPrayerReply(request, env, origin);
   if (!await verifyPriest(request, env)) return json({ error: "Only the verified parish priest can perform this action." }, 403, origin);
 
   if (url.pathname === "/upload-auth") {
