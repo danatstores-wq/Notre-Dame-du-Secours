@@ -290,7 +290,7 @@
     /* Android system navigation bar occupies the bottom edge of the screen.
        Keep the parish menu immediately above it instead of underneath it. */
     .android-device .bottom-nav { bottom: 24px; }
-    .android-device .home-view { padding-bottom: 104px; }
+    .android-device .home-view { padding-bottom: 72px; }
     .dashboard-card-icon { width:40px; height:40px; object-fit:contain; flex:0 0 40px; display:block; }
     .bottom-nav img { width:24px; height:24px; object-fit:contain; display:block; }
     .home-view { padding-bottom: 72px; }
@@ -460,22 +460,6 @@
       flex: 1 1 0;
       min-width: 0;
     }
-
-/* ANDROID_BOTTOM_MENU_85PX_FIX: menu sits flush above Android system navigation */
-html.android-device .bottom-nav {
-  height: 85px !important;
-  min-height: 85px !important;
-  max-height: 85px !important;
-  bottom: 0 !important;
-  padding: 8px 4px !important;
-  box-sizing: border-box !important;
-}
-html.android-device .home-view {
-  padding-bottom: 85px !important;
-}
-html.android-device .feature-screen.visible {
-  padding-bottom: 109px !important;
-}
 
 </style>
 </head>
