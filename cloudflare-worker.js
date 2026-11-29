@@ -42,14 +42,7 @@ async function verifyPriest(request, env) {
   return !!result && String(result.user.email || "").toLowerCase() === ADMIN_EMAIL;
 }
 function firestoreFieldsToPlain(fields) {
-  const out = {};
-  for (const [key, value] of Object.entries(fields || {})) {
-    if (value.stringValue !== undefined) out[key] = value.stringValue;
-    else if (value.booleanValue !== undefined) out[key] = value.booleanValue;
-    else if (value.integerValue !== undefined) out[key] = Number(value.integerValue);
-    else if (value.timestampValue !== undefined) out[key] = value.timestampValue;
-  }
-  return out;
+  return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, firestoreToPlain(value)]));
 }
 function base64UrlBytes(bytes) {
   let binary = "";
@@ -95,6 +88,9 @@ async function registerDevice(request, env, origin) {
   const uid = String(body.uid || "");
   const token = String(body.token || "").trim();
   const platform = String(body.platform || "");
+  const language = ["ar", "en", "fr", "it"].includes(body.language) ? body.language : "en";
+  const supplied = body.preferences && typeof body.preferences === "object" ? body.preferences : {};
+  const preferences = { announcements: supplied.announcements !== false, massSchedule: supplied.massSchedule !== false, parishLife: supplied.parishLife === true, prayerReplies: supplied.prayerReplies !== false };
   if (uid !== auth.user.localId || !token || token.length > 4096 || !["android", "ios"].includes(platform)) {
     return json({ error: "Invalid device registration." }, 400, origin);
   }
@@ -108,6 +104,8 @@ async function registerDevice(request, env, origin) {
     body: JSON.stringify({ fields: {
       token: { stringValue: token },
       platform: { stringValue: platform },
+      language: { stringValue: language },
+      preferences: { mapValue: { fields: Object.fromEntries(Object.entries(preferences).map(([key, value]) => [key, { booleanValue: value }])) } },
       updatedAt: { timestampValue: new Date().toISOString() }
     } })
   });
@@ -115,7 +113,7 @@ async function registerDevice(request, env, origin) {
     const detail = await response.text();
     return json({ error: "Could not save this device token: " + detail.slice(0, 300) }, response.status, origin);
   }
-  return json({ registered: true, platform }, 200, origin);
+  return json({ registered: true, platform, preferences }, 200, origin);
 }
 async function getApnsProviderToken(env) {
   if (!env.APNS_TEAM_ID || !env.APNS_KEY_ID || !env.APNS_PRIVATE_KEY) {
@@ -132,7 +130,7 @@ async function getApnsProviderToken(env) {
   const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
   return unsigned + "." + base64UrlBytes(new Uint8Array(signature));
 }
-async function sendApnsNotification(deviceToken, requestId, env, providerToken) {
+async function sendApnsNotification(deviceToken, notification, data, env, providerToken) {
   if (!env.APNS_BUNDLE_ID) throw new Error("APNS_BUNDLE_ID is not configured in Cloudflare.");
   const response = await fetch("https://api.push.apple.com/3/device/" + encodeURIComponent(deviceToken), {
     method: "POST",
@@ -144,70 +142,105 @@ async function sendApnsNotification(deviceToken, requestId, env, providerToken) 
       "content-type": "application/json"
     },
     body: JSON.stringify({
-      aps: { alert: { title: "Notre-Dame-du-Secours", body: "The priest has replied to your prayer request." }, sound: "default" },
-      type: "prayer_reply",
-      requestId
+      aps: { alert: { title: notification.title, body: notification.body }, sound: "default" },
+      ...data
     })
   });
   if (!response.ok) throw new Error("APNs rejected a notification (" + response.status + "): " + (await response.text()).slice(0, 200));
 }
+async function deliverPushNotifications(devices, notificationForDevice, data, env) {
+  let sent = 0, failed = 0, pendingApple = 0, fcmToken = null, apnsToken = null;
+  for (const device of devices) {
+    if (!device.token) continue;
+    const notification = notificationForDevice(device);
+    if (device.platform === "android") {
+      try {
+        if (!fcmToken) fcmToken = await getFcmAccessToken(env);
+        const response = await fetch("https://fcm.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/messages:send", {
+          method: "POST", headers: { "Authorization": "Bearer " + fcmToken, "Content-Type": "application/json" },
+          body: JSON.stringify({ message: { token: device.token, notification,
+            data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
+            android: { priority: "high", notification: { channel_id: "parish-updates" } } } })
+        });
+        if (response.ok) sent++; else failed++;
+      } catch (error) { failed++; }
+    } else if (device.platform === "ios") {
+      if (!(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID)) { pendingApple++; continue; }
+      try {
+        if (!apnsToken) apnsToken = await getApnsProviderToken(env);
+        await sendApnsNotification(device.token, notification, data, env, apnsToken); sent++;
+      } catch (error) { failed++; }
+    }
+  }
+  return { sent, failed, pendingApple };
+}
 async function notifyPrayerReply(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
-  if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
-    return json({ error: "Only the verified parish priest can send reply notifications." }, 403, origin);
-  }
+  if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "Only the verified parish priest can send reply notifications." }, 403, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
   const requestId = String(body.requestId || "");
   if (!/^[A-Za-z0-9_-]{10,150}$/.test(requestId)) return json({ error: "Invalid prayer request ID." }, 400, origin);
   const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/";
-  const prayerUrl = new URL(base + "prayerRequests/" + encodeURIComponent(requestId));
-  prayerUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+  const prayerUrl = new URL(base + "prayerRequests/" + encodeURIComponent(requestId)); prayerUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
   const prayerResponse = await fetch(prayerUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
   if (!prayerResponse.ok) return json({ error: "Could not load the prayer request." }, 404, origin);
-  const prayer = await prayerResponse.json();
-  const requestData = firestoreFieldsToPlain(prayer.fields);
+  const requestData = firestoreFieldsToPlain((await prayerResponse.json()).fields);
   if (!requestData.userId || !requestData.reply) return json({ error: "The prayer request has no saved reply." }, 400, origin);
   const devicesUrl = new URL(base + "users/" + encodeURIComponent(requestData.userId) + "/devices");
-  devicesUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
-  devicesUrl.searchParams.set("pageSize", "100");
+  devicesUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY); devicesUrl.searchParams.set("pageSize", "100");
   const devicesResponse = await fetch(devicesUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
   if (!devicesResponse.ok) return json({ error: "Could not load the requester's registered devices." }, 502, origin);
-  const devicesData = await devicesResponse.json();
-  const devices = (devicesData.documents || []).map(doc => firestoreFieldsToPlain(doc.fields)).filter(x => x.token);
-  if (!devices.length) return json({ sent: 0, message: "No device has enabled prayer reply notifications." }, 200, origin);
-  let sent = 0, failed = 0;
-  const androidDevices = devices.filter(x => x.platform === "android");
-  if (androidDevices.length) {
-    try {
-      const accessToken = await getFcmAccessToken(env);
-      for (const device of androidDevices) {
-        const response = await fetch("https://fcm.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/messages:send", {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + accessToken, "Content-Type": "application/json" },
-          body: JSON.stringify({ message: {
-            token: device.token,
-            notification: { title: "Notre-Dame-du-Secours", body: "The priest has replied to your prayer request." },
-            data: { type: "prayer_reply", requestId },
-            android: { priority: "high", notification: { channel_id: "prayer-replies" } }
-          } })
-        });
-        if (response.ok) sent++; else failed++;
-      }
-    } catch (error) { failed += androidDevices.length; }
-  }
-  const appleDevices = devices.filter(x => x.platform === "ios");
-  if (appleDevices.length && env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID) {
-    try {
-      const providerToken = await getApnsProviderToken(env);
-      for (const device of appleDevices) {
-        try { await sendApnsNotification(device.token, requestId, env, providerToken); sent++; }
-        catch (error) { failed++; }
-      }
-    } catch (error) { failed += appleDevices.length; }
-  }
-  const pendingApple = appleDevices.length && !(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID) ? appleDevices.length : 0;
-  return json({ sent, failed, pendingApple }, 200, origin);
+  const devices = ((await devicesResponse.json()).documents || []).map(doc => firestoreFieldsToPlain(doc.fields))
+    .filter(device => device.token && device.preferences?.prayerReplies !== false);
+  const translations = {
+    ar: { title: "كنيسة سيدة المعونات", body: "أرسل كاهن الرعية رداً على طلب الصلاة." },
+    en: { title: "Notre-Dame-du-Secours", body: "The parish priest has replied to your prayer request." },
+    fr: { title: "Notre-Dame-du-Secours", body: "Le curé a répondu à votre intention de prière." },
+    it: { title: "Notre-Dame-du-Secours", body: "Il parroco ha risposto alla tua intenzione di preghiera." }
+  };
+  return json(await deliverPushNotifications(devices, device => translations[device.language] || translations.en, { type: "prayer_reply", requestId }, env), 200, origin);
+}
+async function notifyContentUpdate(request, env, origin) {
+  const auth = await lookupFirebaseUser(request, env);
+  if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "Only the verified parish priest can publish parish notifications." }, 403, origin);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
+  const key = String(body.key || ""), categories = { announcements: "announcements", parishLife: "parishLife", massSchedule: "massSchedule" };
+  if (!categories[key]) return json({ error: "This content type does not send push notifications." }, 400, origin);
+  const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/";
+  const contentUrl = new URL(base + "siteContent/" + key); contentUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+  const contentResponse = await fetch(contentUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
+  if (!contentResponse.ok) return json({ error: "Could not verify the published parish content." }, 502, origin);
+  const payload = firestoreFieldsToPlain((await contentResponse.json()).fields).payload || {};
+  let entries = key === "announcements" ? (payload.announcements || []) :
+    key === "parishLife" ? ["groups", "activities", "galleries", "videos"].flatMap(section => Array.isArray(payload[section]) ? payload[section] : []) :
+    (payload.massSchedule || []);
+  if (!Array.isArray(entries) || !entries.length) return json({ sent: 0, failed: 0, pendingApple: 0, message: "No published items were found." }, 200, origin);
+  entries = entries.slice().sort((a, b) => String(b.date || b.startDate || "").localeCompare(String(a.date || a.startDate || "")));
+  const titles = {
+    announcements: { ar: "إعلان جديد من كاهن الرعية", en: "New parish announcement", fr: "Nouvelle annonce paroissiale", it: "Nuovo avviso parrocchiale" },
+    parishLife: { ar: "تحديث جديد في حياة الرعية", en: "New parish life update", fr: "Nouvelle actualité paroissiale", it: "Nuovo aggiornamento della vita parrocchiale" },
+    massSchedule: { ar: "تحديث مواعيد القداديس", en: "Mass schedule updated", fr: "Horaires des Messes mis à jour", it: "Orari delle Messe aggiornati" }
+  };
+  const bodies = {
+    announcements: { ar: "نشر كاهن الرعية إعلاناً جديداً.", en: "The parish priest has published a new announcement.", fr: "Le curé a publié une nouvelle annonce.", it: "Il parroco ha pubblicato un nuovo avviso." },
+    parishLife: { ar: "أُضيفت معلومات أو نشاطات أو صور أو فيديوهات جديدة إلى حياة الرعية.", en: "New parish information, activities, photos or videos are available.", fr: "De nouvelles informations, activités, photos ou vidéos sont disponibles.", it: "Sono disponibili nuove informazioni, attività, foto o video." },
+    massSchedule: { ar: "تم تحديث برنامج القداديس والأنشطة.", en: "The parish has updated its Mass schedule or activities.", fr: "La paroisse a mis à jour les horaires des Messes ou les activités.", it: "La parrocchia ha aggiornato gli orari delle Messe o le attività." }
+  };
+  const queryUrl = new URL(base + ":runQuery"); queryUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+  const queryResponse = await fetch(queryUrl, { method: "POST", headers: { "Authorization": "Bearer " + auth.idToken, "Content-Type": "application/json" },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "devices", allDescendants: true }], limit: 1000 } }) });
+  if (!queryResponse.ok) return json({ error: "Could not load registered parishioner devices." }, 502, origin);
+  const rows = await queryResponse.json();
+  const devices = rows.filter(row => row.document).map(row => {
+    const device = firestoreFieldsToPlain(row.document.fields);
+    const parts = row.document.name.split("/documents/users/")[1] || "";
+    device.userId = parts.split("/")[0];
+    return device;
+  }).filter(device => device.token && device.userId && device.preferences?.[categories[key]] !== false);
+  if (!devices.length) return json({ sent: 0, failed: 0, pendingApple: 0, message: "No registered devices have enabled this notification category." }, 200, origin);
+  return json(await deliverPushNotifications(devices, device => ({ title: titles[key][device.language] || titles[key].en, body: bodies[key][device.language] || bodies[key].en }), { type: "parish_content", section: key }, env), 200, origin);
 }
 async function uploadAuth(env) {
   const token = crypto.randomUUID();
@@ -277,6 +310,7 @@ async function handleRequest(request, env) {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   if (url.pathname === "/register-device") return registerDevice(request, env, origin);
   if (url.pathname === "/notify-prayer-reply") return notifyPrayerReply(request, env, origin);
+  if (url.pathname === "/notify-content") return notifyContentUpdate(request, env, origin);
   if (!await verifyPriest(request, env)) return json({ error: "Only the verified parish priest can perform this action." }, 403, origin);
 
   if (url.pathname === "/upload-auth") {
