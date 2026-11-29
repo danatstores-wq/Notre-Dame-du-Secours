@@ -32,8 +32,13 @@ async function lookupFirebaseUser(request, env) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ idToken })
   });
-  if (!response.ok) return { error: "Firebase token verification failed (HTTP " + response.status + "). Check the FIREBASE_WEB_API_KEY Worker secret." };
-  const data = await response.json();
+  const responseText = await response.text();
+  let data = {};
+  try { data = responseText ? JSON.parse(responseText) : {}; } catch {}
+  if (!response.ok) {
+    const firebaseReason = data.error && data.error.message ? String(data.error.message) : "No error details returned";
+    return { error: "Firebase token verification failed (HTTP " + response.status + "): " + firebaseReason };
+  }
   const user = data.users && data.users[0];
   if (!user) return { error: "Firebase did not return an account for this login. Please sign out and sign in again." };
   if (user.disabled === true) return { error: "The Firebase account is disabled." };
