@@ -9,6 +9,15 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as Notifications from 'expo-notifications';
 
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
 const WEBSITE_URL = 'https://danatstores-wq.github.io/Notre-Dame-du-Secours/';
 const ANDROID_BUNDLED_SITE = 'file:///android_asset/site/index.html';
 const BACKGROUND = '#101a31';
