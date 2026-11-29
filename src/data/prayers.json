@@ -589,10 +589,10 @@
     {
       "id": "brown-scapular",
       "names": {
-        "ar": "ثوب الكرمل – ثوب سيدة جبل الكرمل",
-        "en": "The Brown Scapular – Our Lady of Mount Carmel",
-        "fr": "Le Scapulaire brun – Notre-Dame du Mont-Carmel",
-        "it": "Lo Scapolare bruno – Nostra Signora del Monte Carmelo"
+        "ar": "ثوب الكرمل",
+        "en": "Brown Scapular",
+        "fr": "Scapulaire",
+        "it": "Scapolare"
       },
       "prayers": [
         {
