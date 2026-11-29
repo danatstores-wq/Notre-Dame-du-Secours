@@ -42,6 +42,28 @@ export default function App() {
     return () => subscription.remove();
   }, [goBack]);
 
+  useEffect(() => {
+    const openVoiceNoteFromNotification = (response) => {
+      const url = response?.notification?.request?.content?.data?.voiceNoteUrl;
+      if (typeof url !== 'string') return;
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'https:' || !(parsed.hostname === 'imagekit.io' || parsed.hostname.endsWith('.imagekit.io'))) return;
+        Linking.openURL(url).catch((error) => console.warn('Could not open announcement voice note:', error?.message || error));
+      } catch (error) {
+        console.warn('Invalid announcement voice-note link:', error?.message || error);
+      }
+    };
+    const subscription = Notifications.addNotificationResponseReceivedListener(openVoiceNoteFromNotification);
+    Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response) {
+        openVoiceNoteFromNotification(response);
+        Notifications.clearLastNotificationResponseAsync().catch(() => {});
+      }
+    }).catch(() => {});
+    return () => subscription.remove();
+  }, []);
+
   const handleNavigation = useCallback((request) => {
     const url = request.url || '';
     if (url.startsWith('mailto:') || url.startsWith('tel:')) {
