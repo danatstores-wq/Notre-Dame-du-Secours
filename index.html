@@ -409,14 +409,15 @@
       box-shadow: none;
     }
     html.android-device .bottom-nav {
-      left: 0;
-      right: 0;
-      /* The native Android window already reserves the system navigation area.
-         Anchor the parish menu to the bottom of the WebView's usable viewport. */
+      left: 50%;
+      right: auto;
+      /* Center the menu within the app and keep it at the same maximum width
+         as the regular layout. Only the navigation bar is changed here. */
       bottom: 0 !important;
-      width: 100%;
-      max-width: none;
-      transform: none;
+      width: min(100%, 430px);
+      max-width: 430px;
+      box-sizing: border-box;
+      transform: translateX(-50%);
       padding: 8px 4px max(8px, env(safe-area-inset-bottom, 0px));
     }
     /* Dashboard spacing is controlled by the native safe-area wrapper, not pixel offsets. */
