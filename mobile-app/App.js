@@ -139,6 +139,10 @@ export default function App() {
                       name: 'Prayer request replies',
                       importance: Notifications.AndroidImportance.DEFAULT,
                     });
+                    await Notifications.setNotificationChannelAsync('parish-updates', {
+                      name: 'Parish announcements and updates',
+                      importance: Notifications.AndroidImportance.DEFAULT,
+                    });
                   }
                   let permission = await Notifications.getPermissionsAsync();
                   if (!permission.granted && permission.canAskAgain) {
