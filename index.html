@@ -1977,14 +1977,30 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       fr:{notifications:'Notifications',about:'Notre église',back:'Retour',important:'Annonces importantes',masses:'Mises à jour des horaires des Messes',activities:'Activités paroissiales',reminders:'Rappels personnels',saved:'Vos préférences sont enregistrées sur cet appareil.',notReady:'La livraison réelle des notifications n’est pas encore activée.',parish:'Église Notre-Dame du Secours',pending:'L’histoire, l’adresse, les coordonnées et les photos seront ajoutées après approbation de la paroisse.'},
       it:{notifications:'Notifiche',about:'La nostra chiesa',back:'Indietro',important:'Avvisi importanti',masses:'Aggiornamenti degli orari delle Messe',activities:'Attività parrocchiali',reminders:'Promemoria personali',saved:'Le preferenze sono salvate su questo dispositivo.',notReady:'L’invio effettivo delle notifiche non è ancora attivo.',parish:'Chiesa Nostra Signora del Soccorso',pending:'La storia, l’indirizzo, i contatti e le foto saranno aggiunti dopo l’approvazione della parrocchia.'}
     };
-    function getNotificationPrefs(){try{return JSON.parse(localStorage.getItem('parish-notification-preferences')||'{"important":true,"masses":true,"activities":false,"reminders":true}');}catch(e){return {important:true,masses:true,activities:false,reminders:true};}}
+    function getNotificationPrefs(){
+      try{const old=JSON.parse(localStorage.getItem('parish-notification-preferences')||'{}');return {announcements:old.announcements??old.important??true,massSchedule:old.massSchedule??old.masses??true,parishLife:old.parishLife??old.activities??false,prayerReplies:old.prayerReplies??true,reminders:old.reminders??true};}
+      catch(e){return {announcements:true,massSchedule:true,parishLife:false,prayerReplies:true,reminders:true};}
+    }
+    window.getNotificationPrefsLocal=getNotificationPrefs;
     function openNotifications(){document.getElementById('home-view').classList.add('hidden');document.getElementById('notifications-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderNotifications();}
     function renderNotifications(){
       const l=simplePageLabels[currentLang],p=getNotificationPrefs();document.getElementById('notifications-title').textContent=l.notifications;document.getElementById('notifications-back').textContent=l.back;
-      const rows=[['important',l.important],['masses',l.masses],['activities',l.activities],['reminders',l.reminders]];
-      document.getElementById('notifications-content').innerHTML=rows.map(([key,label])=>'<label class="schedule-entry" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>'+label+'</span><input type="checkbox" style="width:22px;height:22px;accent-color:var(--gold)" '+(p[key]?'checked':'')+' onchange="setNotificationPreference(\''+key+'\',this.checked)"></label>').join('')+'<p class="prayer-audio-note">'+l.saved+'</p><p class="empty-state">'+l.notReady+'</p>';
+      const words={
+        ar:{announcements:'إعلانات كاهن الرعية',massSchedule:'مواعيد القداديس',parishLife:'حياة الرعية والنشاطات والفيديوهات',prayerReplies:'الردود على طلبات الصلاة',reminders:'التذكيرات الشخصية',enable:'تفعيل إشعارات الهاتف',status:'اختر الإشعارات التي تريد تلقيها. السماح بالإشعارات اختياري.'},
+        en:{announcements:'Priest announcements',massSchedule:'Mass schedule updates',parishLife:'Parish life, activities and videos',prayerReplies:'Replies to prayer requests',reminders:'Personal reminders',enable:'Enable phone notifications',status:'Choose which parish notifications you want to receive. Permission is optional.'},
+        fr:{announcements:'Annonces du curé',massSchedule:'Mises à jour des horaires des Messes',parishLife:'Vie paroissiale, activités et vidéos',prayerReplies:'Réponses aux intentions de prière',reminders:'Rappels personnels',enable:'Activer les notifications du téléphone',status:'Choisissez les notifications paroissiales à recevoir. L’autorisation est facultative.'},
+        it:{announcements:'Avvisi del parroco',massSchedule:'Aggiornamenti degli orari delle Messe',parishLife:'Vita parrocchiale, attività e video',prayerReplies:'Risposte alle intenzioni di preghiera',reminders:'Promemoria personali',enable:'Attiva le notifiche del telefono',status:'Scegli quali notifiche parrocchiali ricevere. Il permesso è facoltativo.'}
+      }[currentLang];
+      const rows=[['announcements',words.announcements],['massSchedule',words.massSchedule],['parishLife',words.parishLife],['prayerReplies',words.prayerReplies],['reminders',words.reminders]];
+      const enable=window.ReactNativeWebView?'<button class="feature-tab" type="button" id="enable-parish-push">'+words.enable+'</button>':'';
+      document.getElementById('notifications-content').innerHTML=rows.map(([key,label])=>'<label class="schedule-entry" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>'+label+'</span><input data-notification-pref="'+key+'" type="checkbox" style="width:22px;height:22px;accent-color:var(--gold)" '+(p[key]?'checked':'')+'></label>').join('')+enable+'<p id="parish-push-status" class="prayer-audio-note" role="status">'+words.status+'</p><p class="prayer-audio-note">'+l.saved+'</p>';
+      document.querySelectorAll('[data-notification-pref]').forEach(input=>input.addEventListener('change',()=>setNotificationPreference(input.dataset.notificationPref,input.checked)));
+      const button=document.getElementById('enable-parish-push');if(button)button.addEventListener('click',()=>window.parishPush?.enable(button,document.getElementById('parish-push-status')));
     }
-    function setNotificationPreference(key,value){const p=getNotificationPrefs();p[key]=!!value;localStorage.setItem('parish-notification-preferences',JSON.stringify(p));}
+    function setNotificationPreference(key,value){
+      const p=getNotificationPrefs();p[key]=!!value;localStorage.setItem('parish-notification-preferences',JSON.stringify(p));
+      if(window.parishPush?.savePreferences)window.parishPush.savePreferences(p).catch(error=>console.warn('Could not sync notification preferences:',error));
+    }
     const churchHistoryLabels={
       ar:{title:'كنيستنا',back:'رجوع',name:'كنيسة سيّدة المعونات – ساقية المسك',location:'ساقية المسك، نطاق بحرصاف، قضاء المتن، جبل لبنان',intro:'كنيسة مارونية تاريخية مكرّسة للعذراء مريم تحت اسم سيّدة المعونات، وهي بيت صلاة وإيمان لأبناء الرعية.',history:'محطات تاريخية',points:['1812: شُيّدت الكنيسة في موقع كنيسة مار أنطونيوس.','1841: كرّسها المطران إلياس محاسب.','1910: أُزيلت القبة القديمة وأُنشئت القبة الحالية بدعم من أبناء البلدة والمغتربين.','الربع الأول من القرن العشرين: زُيّن داخل الكنيسة.','2012: زُيّن السقف بلوحات جدارية من عمل إ. روكّوز، وتضم الكنيسة أيقونات عديدة.'],contact:'اتصل بنا',map:'موقع الكنيسة على الخريطة',note:'المعلومات التاريخية مستندة إلى مراجع منشورة، ويمكن للرعية إضافة وثائقها وصورها.'},
       fr:{title:'Notre église',back:'Retour',name:'Église Notre-Dame du Secours – Saqiet El Misk',location:'Saqiet El Misk, secteur de Bhersaf, Metn, Mont-Liban',intro:'Église maronite historique dédiée à la Vierge Marie sous le vocable de Notre-Dame du Secours. Un lieu de prière et de foi pour la communauté.',history:'Repères historiques',points:['1812 : construction à l’emplacement de l’ancienne église Saint-Antoine.','1841 : consécration par l’évêque Elias Mhaseb.','1910 : l’ancienne coupole est remplacée par la coupole actuelle grâce aux dons des habitants et de la diaspora.','Premier quart du XXe siècle : décoration intérieure de l’église.','2012 : fresques d’I. Roukos sur la voûte ; l’église conserve également de nombreuses icônes.'],contact:'Contactez-nous',map:'Emplacement sur Google Maps',note:'Ces informations proviennent de sources historiques publiées. La paroisse pourra ajouter ses archives et photographies.'},
@@ -2513,6 +2529,10 @@ async function saveCmsEditor(){
   currentCmsKey=key;
   await setDoc(doc(db,"siteContent",key),{payload,updatedAt:serverTimestamp(),updatedBy:currentUser.email});
   status(lang().saved);
+  if(["announcements","parishLife","massSchedule"].includes(key)){
+   try{const idToken=await currentUser.getIdToken();const response=await fetch(PARISH_PUSH_API+"/notify-content",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify({key})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"Notification request failed ("+response.status+").");if(result.sent>0)status(lang().saved+" Push notifications sent: "+result.sent+(result.failed?", failed: "+result.failed:"")+(result.pendingApple?", iPhone setup pending: "+result.pendingApple:""));else status(lang().saved+" No eligible mobile devices received a notification yet.");}
+   catch(notificationError){status(lang().saved+" Content is published, but push notifications could not be sent: "+(notificationError.message||notificationError),true);}
+  }
   if((key==="parishLife"||key==="announcements")&&pendingImageKitDeletes.length){try{await deleteUnreferencedImageKitFiles();status(lang().saved+" Removed media that was no longer referenced.");}catch(deleteErr){status("Content saved, but ImageKit kept one or more photos because deletion could not be safely confirmed: "+(deleteErr.message||deleteErr),true);}}
  }catch(err){
   if(err?.code==="permission-denied"){
@@ -2582,34 +2602,35 @@ window.addEventListener("native-push-token",event=>{
  const detail=event.detail||{},callback=window.__pushPermissionCallbacks?.[detail.requestId];
  if(callback){delete window.__pushPermissionCallbacks[detail.requestId];callback(detail);}
 });
-async function enablePrayerReplyNotifications(button,statusNode){
- if(!window.ReactNativeWebView||!currentUser) return;
- button.disabled=true;
- if(statusNode)statusNode.textContent="…";
- try{
-  const requestId="push-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-  const result=await new Promise(resolve=>{
-   const timeout=setTimeout(()=>{delete window.__pushPermissionCallbacks[requestId];resolve({granted:false,error:"Notification permission request timed out."});},30000);
-   window.__pushPermissionCallbacks[requestId]=detail=>{clearTimeout(timeout);resolve(detail);};
-   window.ReactNativeWebView.postMessage(JSON.stringify({type:"ENABLE_PRAYER_NOTIFICATIONS",requestId}));
-  });
-  if(!result.granted){
-   if(statusNode)statusNode.textContent=result.error||"Notifications were not enabled. You can still submit your prayer request.";
-   return;
-  }
-  const idToken=await currentUser.getIdToken();
-  const response=await fetch(PARISH_PUSH_API+"/register-device",{
-   method:"POST",
-   headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},
-   body:JSON.stringify({uid:currentUser.uid,token:result.token,platform:result.platform})
-  });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||"Could not register this device ("+response.status+").");
-  if(statusNode)statusNode.textContent="Prayer reply notifications are enabled on this device.";
- }catch(error){
-  if(statusNode)statusNode.textContent=error.message||"Could not enable notifications.";
- }finally{button.disabled=false;}
+async function registerCurrentPushDevice(result){
+ if(!currentUser||!result?.granted||!result.token)throw new Error("Notification permission was not granted.");
+ const idToken=await currentUser.getIdToken();
+ const prefs=window.getNotificationPrefsLocal?window.getNotificationPrefsLocal():{announcements:true,massSchedule:true,parishLife:false,prayerReplies:true};
+ const response=await fetch(PARISH_PUSH_API+"/register-device",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify({uid:currentUser.uid,token:result.token,platform:result.platform,language:document.documentElement.lang||"en",preferences:prefs})});
+ const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Could not register this device ("+response.status+").");return data;
 }
+async function requestNativePushPermission(){
+ if(!window.ReactNativeWebView)throw new Error("Push notifications are available in the parish mobile app.");
+ const requestId="push-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+ return new Promise(resolve=>{const timeout=setTimeout(()=>{delete window.__pushPermissionCallbacks[requestId];resolve({granted:false,error:"Notification permission request timed out."});},30000);window.__pushPermissionCallbacks[requestId]=detail=>{clearTimeout(timeout);resolve(detail);};window.ReactNativeWebView.postMessage(JSON.stringify({type:"ENABLE_PRAYER_NOTIFICATIONS",requestId}));});
+}
+async function enablePrayerReplyNotifications(button,statusNode){
+ if(!window.ReactNativeWebView||!currentUser)return;button.disabled=true;if(statusNode)statusNode.textContent="…";
+ try{const result=await requestNativePushPermission();if(!result.granted){if(statusNode)statusNode.textContent=result.error||"Notifications were not enabled. You can still submit your prayer request.";return;}await registerCurrentPushDevice(result);if(statusNode)statusNode.textContent="Parish notifications are enabled on this device.";}
+ catch(error){if(statusNode)statusNode.textContent=error.message||"Could not enable notifications.";}finally{button.disabled=false;}
+}
+window.parishPush={
+ enable:async(button,statusNode)=>{
+  if(!currentUser){if(statusNode)statusNode.textContent="Please sign in to enable notifications.";return;}button.disabled=true;if(statusNode)statusNode.textContent="…";
+  try{const result=await requestNativePushPermission();if(!result.granted)throw new Error(result.error||"Notifications were not enabled.");await registerCurrentPushDevice(result);if(statusNode)statusNode.textContent="Notifications are enabled on this device.";}
+  catch(error){if(statusNode)statusNode.textContent=error.message||"Could not enable notifications.";}finally{button.disabled=false;}
+ },
+ savePreferences:async prefs=>{
+  if(!currentUser)return;const normalized={announcements:prefs.announcements!==false,massSchedule:prefs.massSchedule!==false,parishLife:prefs.parishLife===true,prayerReplies:prefs.prayerReplies!==false};
+  await setDoc(doc(db,"users",currentUser.uid),{notificationPreferences:normalized},{merge:true});
+  const devices=await getDocs(collection(db,"users",currentUser.uid,"devices"));await Promise.all(devices.docs.map(item=>updateDoc(item.ref,{preferences:normalized})));
+ }
+};
 async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined")throw new Error("Voice recording is not supported in this browser. Please use the audio file picker.");
  if(!await ensureNativeMicrophonePermission())throw new Error("Microphone permission was not granted.");
@@ -2711,7 +2732,7 @@ async function renderPrayerRequestForm(){
  try{
   const blocked=await getDoc(doc(db,"users",currentUser.uid));
   if(blocked.exists()&&blocked.data().prayerBlocked===true){area.innerHTML='<p class="empty-state">'+l.blocked+'</p>';return;}
-  const notifyText={ar:"تفعيل إشعارات ردّ الكاهن",en:"Enable priest reply notifications",fr:"Activer les notifications de réponse du curé",it:"Attiva le notifiche di risposta del parroco"}[document.documentElement.lang]||"Enable priest reply notifications";
+  const notifyText={ar:"تفعيل إشعارات الرعية",en:"Enable parish notifications",fr:"Activer les notifications paroissiales",it:"Attiva le notifiche parrocchiali"}[document.documentElement.lang]||"Enable parish notifications";
   const notificationButton=window.ReactNativeWebView?'<button class="feature-tab" type="button" id="enable-prayer-reply-notifications">'+notifyText+'</button><p id="prayer-notification-status" role="status" style="font-size:.82rem;line-height:1.6;color:#e8d5a9"></p>':"";
   area.innerHTML='<div id="my-prayer-replies" style="margin-bottom:18px"></div><form id="prayer-request-submit-form" style="display:grid;gap:10px"><label style="color:var(--gold-light)">'+l.email+'</label><input value="'+safe(currentUser.email)+'" readonly aria-readonly="true" style="width:100%;padding:12px;border-radius:9px;border:1px solid var(--gold);background:#102a52;color:#fff;font:inherit"><label for="prayer-request-message" style="color:var(--gold-light)">'+l.message+'</label><textarea id="prayer-request-message" required maxlength="5000" rows="7" style="width:100%;resize:vertical;padding:12px;border-radius:10px;border:1px solid var(--gold);background:#07152c;color:#fff;font:inherit;line-height:1.7" placeholder="'+l.message+'"></textarea>'+notificationButton+'<button class="feature-tab" type="submit">'+l.submit+'</button><p id="prayer-request-status" role="status" aria-live="polite" style="line-height:1.7"></p></form>';
   const enableButton=document.getElementById("enable-prayer-reply-notifications");
