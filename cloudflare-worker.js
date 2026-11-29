@@ -343,8 +343,12 @@ async function deleteImageKitFile(fileId, env) {
 async function handleRequest(request, env) {
   const origin = request.headers.get("Origin") || "";
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
-  if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Forbidden origin: " + (origin || "(missing)"), receivedOrigin: origin || "(missing)" }, 403, origin);
   const url = new URL(request.url);
+  // Android loads the bundled site from file://, which can omit the Origin header.
+  // Permit that headerless request only for device registration; Firebase ID-token
+  // verification in registerDevice remains mandatory. All other routes keep the allowlist.
+  const isHeaderlessDeviceRegistration = !origin && request.method === "POST" && url.pathname === "/register-device";
+  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessDeviceRegistration) return json({ error: "Forbidden origin: " + (origin || "(missing)"), receivedOrigin: origin || "(missing)" }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   if (url.pathname === "/register-device") return registerDevice(request, env, origin);
   if (url.pathname === "/notify-prayer-reply") return notifyPrayerReply(request, env, origin);
