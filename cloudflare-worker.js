@@ -245,7 +245,22 @@ async function notifyContentUpdate(request, env, origin) {
     return device.token && device.userId && enabled;
   });
   if (!devices.length) return json({ sent: 0, failed: 0, pendingApple: 0, message: "No registered devices have enabled this notification category." }, 200, origin);
-  return json(await deliverPushNotifications(devices, device => ({ title: titles[key][device.language] || titles[key].en, body: bodies[key][device.language] || bodies[key].en }), { type: "parish_content", section: key }, env), 200, origin);
+  const latestAnnouncement = key === "announcements" ? entries[0] : null;
+  const candidateVoiceUrl = latestAnnouncement?.voiceNote?.url;
+  const voiceNoteUrl = typeof candidateVoiceUrl === "string" && /^https:\/\/(?:[A-Za-z0-9-]+\.)*imagekit\.io\//i.test(candidateVoiceUrl)
+    ? candidateVoiceUrl : "";
+  const voiceBodies = {
+    ar: "نشر كاهن الرعية إعلاناً جديداً يتضمن تسجيلاً صوتياً. اضغط للاستماع.",
+    en: "A new parish announcement includes a voice note. Tap to listen.",
+    fr: "Une nouvelle annonce paroissiale contient un message vocal. Touchez pour écouter.",
+    it: "Un nuovo avviso parrocchiale include un messaggio vocale. Tocca per ascoltare."
+  };
+  const notificationData = { type: "parish_content", section: key };
+  if (voiceNoteUrl) notificationData.voiceNoteUrl = voiceNoteUrl;
+  return json(await deliverPushNotifications(devices, device => ({
+    title: titles[key][device.language] || titles[key].en,
+    body: voiceNoteUrl && key === "announcements" ? (voiceBodies[device.language] || voiceBodies.en) : (bodies[key][device.language] || bodies[key].en)
+  }), notificationData, env), 200, origin);
 }
 async function uploadAuth(env) {
   const token = crypto.randomUUID();
