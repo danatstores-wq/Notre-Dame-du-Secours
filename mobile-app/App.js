@@ -82,6 +82,7 @@ export default function App() {
           javaScriptEnabled
           mediaPlaybackRequiresUserAction={false}
           allowsInlineMediaPlayback
+          mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
           domStorageEnabled
           sharedCookiesEnabled
           thirdPartyCookiesEnabled
