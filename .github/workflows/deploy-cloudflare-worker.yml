@@ -14,16 +14,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify shared Firebase web key is configured
         env:
-          FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
         run: |
-          if [ -z "$FIREBASE_API_KEY" ]; then
+          if [ -z "$FIREBASE_WEB_API_KEY" ]; then
             echo "Missing VITE_FIREBASE_API_KEY in GitHub Actions secrets or variables."
             exit 1
           fi
       - uses: cloudflare/wrangler-action@v3
+        env:
+          FIREBASE_WEB_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           secrets: |
-            FIREBASE_WEB_API_KEY=${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
+            FIREBASE_WEB_API_KEY
           command: deploy
