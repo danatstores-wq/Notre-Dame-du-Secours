@@ -2375,7 +2375,7 @@ function renderParishLifeAdmin(){
    }
    entry.image=entry.images[0]?.url||"";entry.photo=entry.image;
    editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();
-   status("All photos uploaded and attached. Select Save Changes to publish them.");
+   status(({ar:"تم رفع جميع الصور وإرفاقها. اضغط على «حفظ التغييرات» لنشرها.",en:"All photos uploaded and attached. Select Save Changes to publish them.",fr:"Toutes les photos ont été téléversées et jointes. Sélectionnez « Enregistrer les modifications » pour les publier.",it:"Tutte le foto sono state caricate e allegate. Seleziona « Salva modifiche » per pubblicarle."})[document.documentElement.lang||"en"]||"All photos uploaded and attached. Select Save Changes to publish them.");
   }catch(err){status(err.message||authError(err),true);e.target.value="";}
  });
  panel.querySelectorAll("[data-life-image-delete]").forEach(button=>button.addEventListener("click",()=>{
