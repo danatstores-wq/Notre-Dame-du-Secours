@@ -1,20 +1,63 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ==========================================
+    // PRIEST AUTHORIZATION
+    // ==========================================
+
     function isPriest() {
       return request.auth != null
         && request.auth.token.email == 'notredamedusecours5@gmail.com'
         && request.auth.token.email_verified == true;
     }
 
+    // ==========================================
+    // NOTIFICATION PREFERENCE VALIDATION
+    // ==========================================
+
+    function validNotificationPreferences(prefs) {
+      return prefs is map
+        && prefs.keys().hasOnly([
+          'announcements',
+          'massSchedule',
+          'parishLife',
+          'prayerReplies'
+        ])
+        && (!('announcements' in prefs) || prefs.announcements is bool)
+        && (!('massSchedule' in prefs) || prefs.massSchedule is bool)
+        && (!('parishLife' in prefs) || prefs.parishLife is bool)
+        && (!('prayerReplies' in prefs) || prefs.prayerReplies is bool);
+    }
+
+    // ==========================================
+    // CHURCH CONTENT
+    // ==========================================
+
     match /siteContent/{contentId} {
+
+      // Everyone can read published church content.
       allow read: if true;
+
+      // Only the verified priest can manage content.
       allow create, update, delete: if isPriest();
     }
 
-    // Prayer requests: verified parishioners may submit their own request.
-    // Only the verified priest can review or delete requests.
+    // ==========================================
+    // PRAYER REQUESTS
+    // ==========================================
+
     match /prayerRequests/{requestId} {
+
+      // Users can submit prayer requests only when:
+      // 1. They are signed in.
+      // 2. Their email is verified.
+      // 3. They submit their own user ID and email.
+      // 4. Their message is not empty.
+      // 5. Their message does not exceed 5000 characters.
+      // 6. Their account is not blocked.
+
       allow create: if request.auth != null
         && request.auth.token.email_verified == true
         && request.resource.data.userId == request.auth.uid
@@ -23,55 +66,113 @@ service cloud.firestore {
         && request.resource.data.message.size() > 0
         && request.resource.data.message.size() <= 5000
         && (
-          !exists(/databases/$(database)/documents/users/$(request.auth.uid))
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.prayerBlocked != true
+          !exists(
+            /databases/$(database)/documents/users/$(request.auth.uid)
+          )
+          || get(
+            /databases/$(database)/documents/users/$(request.auth.uid)
+          ).data.prayerBlocked != true
         );
+
+      // The priest can read all prayer requests.
+      // Users can read only their own requests.
+
       allow read: if isPriest()
-        || (request.auth != null && resource.data.userId == request.auth.uid);
+        || (
+          request.auth != null
+          && resource.data.userId == request.auth.uid
+        );
+
+      // Only the priest can modify or delete prayer requests.
+
       allow update, delete: if isPriest();
     }
 
-    // Users can manage only their own device push tokens. The priest can read
-    // registered devices when sending a reply notification.
-    function validNotificationPreferences(prefs) {
-      return prefs is map
-        && prefs.keys().hasOnly(['announcements', 'massSchedule', 'parishLife', 'prayerReplies'])
-        && (!('announcements' in prefs) || prefs.announcements is bool)
-        && (!('massSchedule' in prefs) || prefs.massSchedule is bool)
-        && (!('parishLife' in prefs) || prefs.parishLife is bool)
-        && (!('prayerReplies' in prefs) || prefs.prayerReplies is bool);
-    }
+    // ==========================================
+    // USER DEVICE PUSH TOKENS
+    // ==========================================
 
     match /users/{userId}/devices/{deviceId} {
-      allow read: if isPriest() || (request.auth != null && request.auth.uid == userId);
+
+      // Users can read their own registered devices.
+      // The priest can read devices to send notifications.
+
+      allow read: if isPriest()
+        || (
+          request.auth != null
+          && request.auth.uid == userId
+        );
+
+      // Users can register or update only their own device tokens.
+      // Restrict the fields and validate their values.
+
       allow create, update: if request.auth != null
         && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['token', 'platform', 'language', 'preferences', 'updatedAt'])
+        && request.resource.data.keys().hasOnly([
+          'token',
+          'platform',
+          'language',
+          'preferences',
+          'updatedAt'
+        ])
         && request.resource.data.token is string
         && request.resource.data.token.size() >= 20
         && request.resource.data.token.size() <= 4096
         && request.resource.data.platform in ['android', 'ios']
         && request.resource.data.language in ['ar', 'en', 'fr', 'it']
         && validNotificationPreferences(request.resource.data.preferences);
-      allow delete: if request.auth != null && request.auth.uid == userId;
+
+      // Users can remove only their own device registration.
+
+      allow delete: if request.auth != null
+        && request.auth.uid == userId;
     }
 
-    // Users may update only their own notification preferences. Priest moderation remains priest-only.
+    // ==========================================
+    // USER ACCOUNTS AND MODERATION
+    // ==========================================
+
     match /users/{userId} {
-      allow get: if isPriest() || (request.auth != null && request.auth.uid == userId);
+
+      // Users can read their own moderation status.
+      // The priest can read all user records.
+
+      allow get: if isPriest()
+        || (
+          request.auth != null
+          && request.auth.uid == userId
+        );
+
+      // Only the priest can list all users.
+
       allow list: if isPriest();
-      allow create: if isPriest() || (
-        request.auth != null && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['notificationPreferences'])
-        && validNotificationPreferences(request.resource.data.notificationPreferences)
-      );
-      allow update: if isPriest() || (
-        request.auth != null && request.auth.uid == userId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notificationPreferences'])
-        && validNotificationPreferences(request.resource.data.notificationPreferences)
-      );
+
+      // Only the priest can create user records or manage moderation.
+      // A user may update only the notificationPreferences field
+      // on their own existing user record.
+
+      allow create: if isPriest();
+
+      allow update: if isPriest()
+        || (
+          request.auth != null
+          && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['notificationPreferences'])
+          && validNotificationPreferences(
+            request.resource.data.notificationPreferences
+          )
+        );
+
       allow delete: if isPriest();
     }
+
+    // ==========================================
+    // DEFAULT SECURITY
+    // ==========================================
+
+    // Deny access to every other collection
+    // unless explicitly permitted above.
 
     match /{document=**} {
       allow read, write: if false;
