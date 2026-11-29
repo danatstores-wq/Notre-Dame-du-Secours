@@ -2580,7 +2580,9 @@ const IMAGEKIT_DELETE_URL="https://notre-dame-du-secours-api.notredamedusecours5
 const PARISH_PUSH_API="https://notre-dame-du-secours-api.notredamedusecours5.workers.dev";
 let pendingImageKitDeletes=[];
 async function uploadMediaToImageKit(file,section,dateValue,kind){
- if(!isAdmin(currentUser))throw new Error("Only the verified priest account can upload media.");
+ const user=auth.currentUser;
+ if(user){await user.reload();currentUser=auth.currentUser;}
+ if(!isAdmin(currentUser))throw new Error("Only the verified priest account can upload media. Please sign out and sign in again if this continues.");
  const limits={image:8*1024*1024,audio:20*1024*1024,video:100*1024*1024};
  const valid=kind==="image"?file?.type?.startsWith("image/"):kind==="audio"?file?.type?.startsWith("audio/"):kind==="video"?file?.type?.startsWith("video/"):false;
  if(!file||!valid||file.size>limits[kind])throw new Error(kind==="image"?"Each photo must be an image no larger than 8 MB.":kind==="audio"?"Each voice note must be an audio file no larger than 20 MB.":"Each video must be a video file no larger than 100 MB.");
