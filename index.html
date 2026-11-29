@@ -2346,6 +2346,8 @@ function renderParishLifeAdmin(){
   const data=JSON.parse(editor.value||"{}"),removed=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);
   (removed?.images||[]).forEach(im=>{if(im?.fileId)pendingImageKitDeletes.push({fileId:im.fileId,url:im.url||""});});
   if(removed?.fileId)pendingImageKitDeletes.push({fileId:removed.fileId,url:removed.image||removed.photo||""});
+  if(removed?.voiceNote?.fileId)pendingImageKitDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});
+  if(removed?.video?.fileId)pendingImageKitDeletes.push({fileId:removed.video.fileId,url:removed.video.url||""});
   data[adminParishLifeSection]=(data[adminParishLifeSection]||[]).filter(x=>x.id!==adminParishLifeId);adminParishLifeId=null;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();
  });
 }
@@ -2387,7 +2389,9 @@ function renderAnnouncementsAdmin(){
   try{const uploaded=await uploadMediaToImageKit(f,"announcements",payload.announcements[idx]?.date||"","audio");const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();status("Voice note uploaded. Select Save Changes to publish it.");}catch(err){status(err.message||authError(err),true);}
  }));
  panel.querySelectorAll("[data-ann-delete]").forEach(button=>button.addEventListener("click",()=>{
-  const p=JSON.parse(editor.value||"{}");p.announcements.splice(Number(button.dataset.annDelete),1);editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();
+  const p=JSON.parse(editor.value||"{}"),removed=p.announcements[Number(button.dataset.annDelete)];
+  if(removed?.voiceNote?.fileId)pendingImageKitDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});
+  p.announcements.splice(Number(button.dataset.annDelete),1);editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();
  }));
  panel.querySelector("#announcement-admin-add").addEventListener("click",()=>{
   const p=JSON.parse(editor.value||"{}");if(!Array.isArray(p.announcements))p.announcements=[];
@@ -2499,7 +2503,7 @@ async function saveCmsEditor(){
   currentCmsKey=key;
   await setDoc(doc(db,"siteContent",key),{payload,updatedAt:serverTimestamp(),updatedBy:currentUser.email});
   status(lang().saved);
-  if(key==="parishLife"&&pendingImageKitDeletes.length){try{await deleteUnreferencedImageKitFiles();status(lang().saved+" Removed photos that were no longer referenced.");}catch(deleteErr){status("Content saved, but ImageKit kept one or more photos because deletion could not be safely confirmed: "+(deleteErr.message||deleteErr),true);}}
+  if((key==="parishLife"||key==="announcements")&&pendingImageKitDeletes.length){try{await deleteUnreferencedImageKitFiles();status(lang().saved+" Removed media that was no longer referenced.");}catch(deleteErr){status("Content saved, but ImageKit kept one or more photos because deletion could not be safely confirmed: "+(deleteErr.message||deleteErr),true);}}
  }catch(err){
   if(err?.code==="permission-denied"){
    const messages={
