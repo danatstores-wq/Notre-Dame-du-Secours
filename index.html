@@ -2383,10 +2383,10 @@ function renderAnnouncementsAdmin(){
  let payload;try{payload=JSON.parse(editor.value||"{}");}catch(e){panel.innerHTML="<p>"+t.badJson+"</p>";panel.style.display="block";return;}
  if(!Array.isArray(payload.announcements))payload.announcements=[];
  const labels={
-  ar:{heading:"إضافة وتعديل الإعلانات",add:"إضافة إعلان",remove:"حذف الإعلان",date:"التاريخ",expiry:"تاريخ انتهاء الإعلان",title:"العنوان",body:"نص الإعلان",ar:"العربية",en:"الإنجليزية",fr:"الفرنسية",it:"الإيطالية",hint:"أدخل الإعلان باللغات الأربع. ثم اضغط «حفظ التغييرات» لنشره."},
-  en:{heading:"Add and edit announcements",add:"Add announcement",remove:"Delete announcement",date:"Date",expiry:"Announcement expiry date",title:"Title",body:"Announcement text",ar:"Arabic",en:"English",fr:"French",it:"Italian",hint:"Complete the announcement in all four languages, then select Save Changes to publish it."},
-  fr:{heading:"Ajouter et modifier les annonces",add:"Ajouter une annonce",remove:"Supprimer l’annonce",date:"Date",expiry:"Date d’expiration de l’annonce",title:"Titre",body:"Texte de l’annonce",ar:"Arabe",en:"Anglais",fr:"Français",it:"Italien",hint:"Rédigez l’annonce dans les quatre langues, puis choisissez Enregistrer les modifications pour la publier."},
-  it:{heading:"Aggiungi e modifica gli avvisi",add:"Aggiungi avviso",remove:"Elimina avviso",date:"Data",expiry:"Data di scadenza dell’avviso",title:"Titolo",body:"Testo dell’avviso",ar:"Arabo",en:"Inglese",fr:"Francese",it:"Italiano",hint:"Compila l’avviso in tutte e quattro le lingue, poi seleziona Salva modifiche per pubblicarlo."}
+  ar:{heading:"إضافة وتعديل الإعلانات",add:"إضافة إعلان",remove:"حذف الإعلان",date:"التاريخ",expiry:"تاريخ انتهاء الإعلان",title:"العنوان",body:"نص الإعلان",ar:"العربية",en:"الإنجليزية",fr:"الفرنسية",it:"الإيطالية",hint:"أدخل الإعلان باللغات الأربع. ثم اضغط «حفظ التغييرات» لنشره.",recordVoice:"تسجيل ملاحظة صوتية",chooseAudio:"اختيار ملف صوتي",noFile:"لم يتم اختيار ملف",noVoiceNote:"لا توجد ملاحظة صوتية",voiceUploaded:"تم تحميل الملاحظة الصوتية. اضغط حفظ التغييرات لنشرها."},
+  en:{heading:"Add and edit announcements",add:"Add announcement",remove:"Delete announcement",date:"Date",expiry:"Announcement expiry date",title:"Title",body:"Announcement text",ar:"Arabic",en:"English",fr:"French",it:"Italian",hint:"Complete the announcement in all four languages, then select Save Changes to publish it.",recordVoice:"Record voice note",chooseAudio:"Choose an audio file",noFile:"No file chosen",noVoiceNote:"No voice note uploaded",voiceUploaded:"Voice note uploaded. Select Save Changes to publish it."},
+  fr:{heading:"Ajouter et modifier les annonces",add:"Ajouter une annonce",remove:"Supprimer l’annonce",date:"Date",expiry:"Date d’expiration de l’annonce",title:"Titre",body:"Texte de l’annonce",ar:"Arabe",en:"Anglais",fr:"Français",it:"Italien",hint:"Rédigez l’annonce dans les quatre langues, puis choisissez Enregistrer les modifications pour la publier.",recordVoice:"Enregistrer une note vocale",chooseAudio:"Choisir un fichier audio",noFile:"Aucun fichier choisi",noVoiceNote:"Aucune note vocale téléversée",voiceUploaded:"Note vocale téléversée. Choisissez Enregistrer les modifications pour la publier."},
+  it:{heading:"Aggiungi e modifica gli avvisi",add:"Aggiungi avviso",remove:"Elimina avviso",date:"Data",expiry:"Data di scadenza dell’avviso",title:"Titolo",body:"Testo dell’avviso",ar:"Arabo",en:"Inglese",fr:"Francese",it:"Italiano",hint:"Compila l’avviso in tutte e quattro le lingue, poi seleziona Salva modifiche per pubblicarlo.",recordVoice:"Registra una nota vocale",chooseAudio:"Scegli un file audio",noFile:"Nessun file selezionato",noVoiceNote:"Nessuna nota vocale caricata",voiceUploaded:"Nota vocale caricata. Seleziona Salva modifiche per pubblicarla."}
  }[document.documentElement.lang]||{heading:"Announcements",add:"Add announcement",remove:"Delete",date:"Date",title:"Title",body:"Text",ar:"Arabic",en:"English",fr:"French",it:"Italian"};
  let html="<h3 style='color:var(--gold-light)'>"+labels.heading+"</h3><p>"+labels.hint+"</p>";
  payload.announcements.forEach((item,i)=>{
@@ -2397,7 +2397,7 @@ function renderAnnouncementsAdmin(){
    html+="<label>"+labels.title+" ("+labels[language]+")<input data-ann-row='"+i+"' data-ann-field='title"+code+"' value='"+safe(item["title"+code]||"")+"' style='width:100%;padding:9px'></label>";
    html+="<label>"+labels.body+" ("+labels[language]+")<textarea data-ann-row='"+i+"' data-ann-field='body"+code+"' rows='3' style='width:100%;padding:9px'>"+safe(item["body"+code]||"")+"</textarea></label>";
   });
-  html+=(item.voiceNote?.url?'<audio controls preload="none" src="'+safe(item.voiceNote.url)+'" style="display:block;width:100%;margin:8px 0"></audio>':'<p>No voice note uploaded.</p>')+'<button type="button" class="feature-tab" data-ann-voice-record="'+i+'">Record voice note</button><label style="display:block;margin-top:8px">Or choose an audio file<input type="file" accept="audio/*" data-ann-audio-file="'+i+'" style="display:block;width:100%;padding:8px"></label>';
+  html+=(item.voiceNote?.url?'<audio controls preload="none" src="'+safe(item.voiceNote.url)+'" style="display:block;width:100%;margin:8px 0"></audio>':'<p>'+labels.noVoiceNote+'</p>')+'<button type="button" class="feature-tab" data-ann-voice-record="'+i+'">'+labels.recordVoice+'</button><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="feature-tab" data-ann-audio-pick="'+i+'">'+labels.chooseAudio+'</button><span data-ann-audio-name="'+i+'" aria-live="polite">'+labels.noFile+'</span><input type="file" accept="audio/*" data-ann-audio-file="'+i+'" hidden></div>';
   html+="<button class='feature-tab' type='button' data-ann-delete='"+i+"'>"+labels.remove+"</button></section>";
  });
  html+="<button class='feature-tab' type='button' id='announcement-admin-add'>"+labels.add+"</button>";
@@ -2410,9 +2410,10 @@ function renderAnnouncementsAdmin(){
   const idx=Number(button.dataset.annVoiceRecord),entry=payload.announcements[idx];if(!entry)return;
   try{await recordAndUploadVoiceNote(button,"announcements",entry.expiresOn||"",uploaded=>{const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();});}catch(err){status(err.message||authError(err),true);}
  }));
+ panel.querySelectorAll("[data-ann-audio-pick]").forEach(button=>button.addEventListener("click",()=>panel.querySelector('[data-ann-audio-file="'+button.dataset.annAudioPick+'"]')?.click()));
  panel.querySelectorAll("[data-ann-audio-file]").forEach(input=>input.addEventListener("change",async e=>{
-  const idx=Number(input.dataset.annAudioFile),f=e.target.files?.[0];if(!f)return;
-  try{const uploaded=await uploadMediaToImageKit(f,"announcements",payload.announcements[idx]?.expiresOn||"","audio");const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();status("Voice note uploaded. Select Save Changes to publish it.");}catch(err){status(err.message||authError(err),true);}
+  const idx=Number(input.dataset.annAudioFile),f=e.target.files?.[0],name=panel.querySelector('[data-ann-audio-name="'+idx+'"]');if(name)name.textContent=f?.name||labels.noFile;if(!f)return;
+  try{const uploaded=await uploadMediaToImageKit(f,"announcements",payload.announcements[idx]?.expiresOn||"","audio");const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();status(labels.voiceUploaded);}catch(err){status(err.message||authError(err),true);}
  }));
  panel.querySelectorAll("[data-ann-delete]").forEach(button=>button.addEventListener("click",()=>{
   const p=JSON.parse(editor.value||"{}"),removed=p.announcements[Number(button.dataset.annDelete)];
@@ -2631,19 +2632,28 @@ window.parishPush={
   const devices=await getDocs(collection(db,"users",currentUser.uid,"devices"));await Promise.all(devices.docs.map(item=>updateDoc(item.ref,{preferences:normalized})));
  }
 };
+function voiceUiText(key){
+ const words={
+  ar:{stop:"إيقاف التسجيل",saving:"جارٍ حفظ التسجيل…",uploading:"جارٍ تحميل الملاحظة الصوتية…",record:"تسجيل ملاحظة صوتية",uploaded:"تم تحميل الملاحظة الصوتية. اضغط حفظ التغييرات لنشرها.",failed:"فشل تسجيل الصوت.",empty:"التسجيل الصوتي فارغ."},
+  en:{stop:"Stop recording",saving:"Saving recording…",uploading:"Uploading voice note…",record:"Record voice note",uploaded:"Voice note uploaded. Select Save Changes to publish it.",failed:"Voice recording failed.",empty:"The voice recording is empty."},
+  fr:{stop:"Arrêter l’enregistrement",saving:"Enregistrement en cours…",uploading:"Téléversement de la note vocale…",record:"Enregistrer une note vocale",uploaded:"Note vocale téléversée. Choisissez Enregistrer les modifications pour la publier.",failed:"Échec de l’enregistrement vocal.",empty:"L’enregistrement vocal est vide."},
+  it:{stop:"Ferma registrazione",saving:"Salvataggio della registrazione…",uploading:"Caricamento della nota vocale…",record:"Registra una nota vocale",uploaded:"Nota vocale caricata. Seleziona Salva modifiche per pubblicarla.",failed:"Registrazione vocale non riuscita.",empty:"La registrazione vocale è vuota."}
+ };
+ return (words[document.documentElement.lang]||words.en)[key]||words.en[key]||key;
+}
 async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined")throw new Error("Voice recording is not supported in this browser. Please use the audio file picker.");
  if(!await ensureNativeMicrophonePermission())throw new Error("Microphone permission was not granted.");
- if(button.dataset.recording==="true"){button.dataset.stopRequested="true";button.textContent="Saving recording…";return;}
+ if(button.dataset.recording==="true"){button.dataset.stopRequested="true";button.textContent=voiceUiText("saving");return;}
  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
  const recorder=new MediaRecorder(stream),chunks=[];
- button.dataset.recording="true";button.textContent="Stop recording";
+ button.dataset.recording="true";button.textContent=voiceUiText("stop");
  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
- recorder.onerror=()=>{stream.getTracks().forEach(t=>t.stop());button.dataset.recording="false";button.textContent="Record voice note";status("Voice recording failed.",true);};
+ recorder.onerror=()=>{stream.getTracks().forEach(t=>t.stop());button.dataset.recording="false";button.textContent=voiceUiText("record");status(voiceUiText("failed"),true);};
  recorder.onstop=async()=>{
-  stream.getTracks().forEach(t=>t.stop());button.dataset.recording="false";button.textContent="Uploading voice note…";
-  try{const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});if(!blob.size)throw new Error("The voice recording is empty.");const uploaded=await uploadVoiceNoteToImageKit(blob,section,dateValue);await onUploaded(uploaded);button.textContent="Voice note uploaded";status("Voice note uploaded. Select Save Changes to publish it.");}
-  catch(err){button.textContent="Record voice note";status(err.message||authError(err),true);}
+  stream.getTracks().forEach(t=>t.stop());button.dataset.recording="false";button.textContent=voiceUiText("uploading");
+  try{const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});if(!blob.size)throw new Error(voiceUiText("empty"));const uploaded=await uploadVoiceNoteToImageKit(blob,section,dateValue);await onUploaded(uploaded);button.textContent=voiceUiText("uploaded");status(voiceUiText("uploaded"));}
+  undefined
  };
  recorder.start();
  button.onclick=()=>{if(button.dataset.recording==="true")recorder.stop();};
