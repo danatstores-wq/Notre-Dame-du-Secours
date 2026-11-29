@@ -32,15 +32,19 @@ async function lookupFirebaseUser(request, env) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ idToken })
   });
-  if (!response.ok) return null;
+  if (!response.ok) return { error: "Firebase token verification failed (HTTP " + response.status + "). Check the FIREBASE_WEB_API_KEY Worker secret." };
   const data = await response.json();
   const user = data.users && data.users[0];
-  if (!user || user.emailVerified !== true || user.disabled === true) return null;
+  if (!user) return { error: "Firebase did not return an account for this login. Please sign out and sign in again." };
+  if (user.disabled === true) return { error: "The Firebase account is disabled." };
+  if (user.emailVerified !== true) return { error: "Firebase reports that this account email is not verified. Sign out and sign in again after verifying it." };
   return { user, idToken };
 }
 async function verifyPriest(request, env) {
   const result = await lookupFirebaseUser(request, env);
-  return !!result && String(result.user.email || "").toLowerCase() === ADMIN_EMAIL;
+  if (result && result.error) return { ok: false, error: result.error };
+  if (!result || String(result.user.email || "").toLowerCase() !== ADMIN_EMAIL) return { ok: false, error: "The signed-in Firebase account is not the configured parish priest account." };
+  return { ok: true };
 }
 function firestoreFieldsToPlain(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, firestoreToPlain(value)]));
@@ -332,7 +336,8 @@ async function handleRequest(request, env) {
   if (url.pathname === "/register-device") return registerDevice(request, env, origin);
   if (url.pathname === "/notify-prayer-reply") return notifyPrayerReply(request, env, origin);
   if (url.pathname === "/notify-content") return notifyContentUpdate(request, env, origin);
-  if (!await verifyPriest(request, env)) return json({ error: "Only the verified parish priest can perform this action." }, 403, origin);
+  const priestCheck = await verifyPriest(request, env);
+  if (!priestCheck.ok) return json({ error: priestCheck.error }, 403, origin);
 
   if (url.pathname === "/upload-auth") {
     return json(await uploadAuth(env), 200, origin);
