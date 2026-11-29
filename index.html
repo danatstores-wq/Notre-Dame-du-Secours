@@ -1521,6 +1521,19 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       if(index===5){document.getElementById('home-view').classList.add('hidden');document.getElementById('prayer-requests-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderPrayerRequests();return;}
       if(index===6){openBible();return;}if(index===7){openSaintsCalendar();return;}if(index===8){openContact();return;}if(index===9){openChurchMap();return;}
     }
+    function openNotificationSection(section){
+      const map={massSchedule:0,announcements:3,parishLife:4,prayerRequests:5,prayer_reply:5};
+      const index=map[section];
+      if(typeof index!=='number')return;
+      document.querySelectorAll('.feature-screen.visible').forEach(screen=>screen.classList.remove('visible'));
+      document.getElementById('home-view').classList.add('hidden');
+      document.getElementById('bottom-nav').style.display='none';
+      openFeature(index);
+    }
+    window.addEventListener('parish-notification-open',event=>{
+      const section=event.detail?.section;
+      if(typeof section==='string')openNotificationSection(section);
+    });
     function closeRosary(){document.getElementById('rosary-screen').classList.remove('visible');document.getElementById('home-view').classList.remove('hidden');document.getElementById('bottom-nav').style.display='grid';}
     function backRosaryNavigation(){if(rosaryStarted){returnToRosaryMysteries();return;}closeRosary();}
     async function loadRosary(){const box=document.getElementById('rosary-content');box.textContent=rosaryLabels[currentLang].noAudio;try{if(window.BUNDLED_ROSARY_DATA){rosaryData=window.BUNDLED_ROSARY_DATA;}else{const response=await fetch('src/data/rosary.json',{cache:'no-store'});if(!response.ok)throw new Error('request failed');rosaryData=await response.json();}if(!rosaryData||!Array.isArray(rosaryData.mysteries)||!Array.isArray(rosaryData.prayerSequence))throw new Error('Rosary data is incomplete');renderRosary();}catch(e){console.error('Rosary data could not be loaded:',e);box.textContent=rosaryLabels[currentLang].unavailable;}}
