@@ -2324,7 +2324,7 @@ function renderParishLifeAdmin(){
  if(audioPickButton&&audioPicker)audioPickButton.addEventListener("click",()=>audioPicker.click());
  if(audioPicker)audioPicker.addEventListener("change",async e=>{
   const f=e.target.files?.[0];panel.querySelector("#life-audio-name").textContent=f?.name||labels.noFile;if(!f)return;
-  try{const uploaded=await uploadMediaToImageKit(f,adminParishLifeSection,item?.date||item?.startDate||"","audio");const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error("The selected parish item no longer exists.");entry.voiceNote=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status("Voice note uploaded. Select Save Changes to publish it.");}catch(err){status(err.message||authError(err),true);}
+  try{const uploaded=await uploadMediaToImageKit(f,adminParishLifeSection,item?.date||item?.startDate||"","audio");const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error("The selected parish item no longer exists.");entry.voiceNote=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status(voiceUiText("uploaded"));}catch(err){status(err.message||authError(err),true);}
  });
  const videoPicker=panel.querySelector("#life-video-file"),videoPickButton=panel.querySelector("#life-video-pick");
  if(videoPickButton&&videoPicker)videoPickButton.addEventListener("click",()=>videoPicker.click());
@@ -2634,16 +2634,16 @@ window.parishPush={
 };
 function voiceUiText(key){
  const words={
-  ar:{stop:"إيقاف التسجيل",saving:"جارٍ حفظ التسجيل…",uploading:"جارٍ تحميل الملاحظة الصوتية…",record:"تسجيل ملاحظة صوتية",uploaded:"تم تحميل الملاحظة الصوتية. اضغط حفظ التغييرات لنشرها.",failed:"فشل تسجيل الصوت.",empty:"التسجيل الصوتي فارغ."},
-  en:{stop:"Stop recording",saving:"Saving recording…",uploading:"Uploading voice note…",record:"Record voice note",uploaded:"Voice note uploaded. Select Save Changes to publish it.",failed:"Voice recording failed.",empty:"The voice recording is empty."},
-  fr:{stop:"Arrêter l’enregistrement",saving:"Enregistrement en cours…",uploading:"Téléversement de la note vocale…",record:"Enregistrer une note vocale",uploaded:"Note vocale téléversée. Choisissez Enregistrer les modifications pour la publier.",failed:"Échec de l’enregistrement vocal.",empty:"L’enregistrement vocal est vide."},
-  it:{stop:"Ferma registrazione",saving:"Salvataggio della registrazione…",uploading:"Caricamento della nota vocale…",record:"Registra una nota vocale",uploaded:"Nota vocale caricata. Seleziona Salva modifiche per pubblicarla.",failed:"Registrazione vocale non riuscita.",empty:"La registrazione vocale è vuota."}
+  ar:{stop:"إيقاف التسجيل",saving:"جارٍ حفظ التسجيل…",uploading:"جارٍ تحميل الملاحظة الصوتية…",record:"تسجيل ملاحظة صوتية",uploaded:"تم تحميل الملاحظة الصوتية. اضغط حفظ التغييرات لنشرها.",failed:"فشل تسجيل الصوت.",empty:"التسجيل الصوتي فارغ.",unsupported:"التسجيل الصوتي غير مدعوم في هذا المتصفح. يُرجى اختيار ملف صوتي.",permission:"لم يتم منح إذن استخدام الميكروفون."},
+  en:{stop:"Stop recording",saving:"Saving recording…",uploading:"Uploading voice note…",record:"Record voice note",uploaded:"Voice note uploaded. Select Save Changes to publish it.",failed:"Voice recording failed.",empty:"The voice recording is empty.",unsupported:"Voice recording is not supported in this browser. Please choose an audio file.",permission:"Microphone permission was not granted."},
+  fr:{stop:"Arrêter l’enregistrement",saving:"Enregistrement en cours…",uploading:"Téléversement de la note vocale…",record:"Enregistrer une note vocale",uploaded:"Note vocale téléversée. Choisissez Enregistrer les modifications pour la publier.",failed:"Échec de l’enregistrement vocal.",empty:"L’enregistrement vocal est vide.",unsupported:"L’enregistrement vocal n’est pas pris en charge par ce navigateur. Veuillez choisir un fichier audio.",permission:"L’autorisation d’utiliser le microphone n’a pas été accordée."},
+  it:{stop:"Ferma registrazione",saving:"Salvataggio della registrazione…",uploading:"Caricamento della nota vocale…",record:"Registra una nota vocale",uploaded:"Nota vocale caricata. Seleziona Salva modifiche per pubblicarla.",failed:"Registrazione vocale non riuscita.",empty:"La registrazione vocale è vuota.",unsupported:"La registrazione vocale non è supportata in questo browser. Scegli un file audio.",permission:"L’autorizzazione a usare il microfono non è stata concessa."}
  };
  return (words[document.documentElement.lang]||words.en)[key]||words.en[key]||key;
 }
 async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
- if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined")throw new Error("Voice recording is not supported in this browser. Please use the audio file picker.");
- if(!await ensureNativeMicrophonePermission())throw new Error("Microphone permission was not granted.");
+ if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined")throw new Error(voiceUiText("unsupported"));
+ if(!await ensureNativeMicrophonePermission())throw new Error(voiceUiText("permission"));
  if(button.dataset.recording==="true"){button.dataset.stopRequested="true";button.textContent=voiceUiText("saving");return;}
  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
  const recorder=new MediaRecorder(stream),chunks=[];
