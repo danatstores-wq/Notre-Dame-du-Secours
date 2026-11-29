@@ -117,6 +117,40 @@ async function registerDevice(request, env, origin) {
   }
   return json({ registered: true, platform }, 200, origin);
 }
+async function getApnsProviderToken(env) {
+  if (!env.APNS_TEAM_ID || !env.APNS_KEY_ID || !env.APNS_PRIVATE_KEY) {
+    throw new Error("APNs credentials are not configured in Cloudflare.");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64UrlText(JSON.stringify({ alg: "ES256", kid: env.APNS_KEY_ID }));
+  const claims = base64UrlText(JSON.stringify({ iss: env.APNS_TEAM_ID, iat: now }));
+  const unsigned = header + "." + claims;
+  const pem = env.APNS_PRIVATE_KEY.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const binary = atob(pem);
+  const keyBytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", keyBytes, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
+  return unsigned + "." + base64UrlBytes(new Uint8Array(signature));
+}
+async function sendApnsNotification(deviceToken, requestId, env, providerToken) {
+  if (!env.APNS_BUNDLE_ID) throw new Error("APNS_BUNDLE_ID is not configured in Cloudflare.");
+  const response = await fetch("https://api.push.apple.com/3/device/" + encodeURIComponent(deviceToken), {
+    method: "POST",
+    headers: {
+      "authorization": "bearer " + providerToken,
+      "apns-topic": env.APNS_BUNDLE_ID,
+      "apns-push-type": "alert",
+      "apns-priority": "10",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      aps: { alert: { title: "Notre-Dame-du-Secours", body: "The priest has replied to your prayer request." }, sound: "default" },
+      type: "prayer_reply",
+      requestId
+    })
+  });
+  if (!response.ok) throw new Error("APNs rejected a notification (" + response.status + "): " + (await response.text()).slice(0, 200));
+}
 async function notifyPrayerReply(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
@@ -142,24 +176,38 @@ async function notifyPrayerReply(request, env, origin) {
   const devicesData = await devicesResponse.json();
   const devices = (devicesData.documents || []).map(doc => firestoreFieldsToPlain(doc.fields)).filter(x => x.token);
   if (!devices.length) return json({ sent: 0, message: "No device has enabled prayer reply notifications." }, 200, origin);
-  const androidDevices = devices.filter(x => x.platform === "android");
-  if (!androidDevices.length) return json({ sent: 0, pendingApple: devices.filter(x => x.platform === "ios").length, message: "No Android device is registered. Apple delivery requires APNs credentials." }, 200, origin);
-  const accessToken = await getFcmAccessToken(env);
   let sent = 0, failed = 0;
-  for (const device of androidDevices) {
-    const response = await fetch("https://fcm.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/messages:send", {
-      method: "POST",
-      headers: { "Authorization": "Bearer " + accessToken, "Content-Type": "application/json" },
-      body: JSON.stringify({ message: {
-        token: device.token,
-        notification: { title: "Notre-Dame-du-Secours", body: "The priest has replied to your prayer request." },
-        data: { type: "prayer_reply", requestId },
-        android: { priority: "high", notification: { channel_id: "prayer-replies" } }
-      } })
-    });
-    if (response.ok) sent++; else failed++;
+  const androidDevices = devices.filter(x => x.platform === "android");
+  if (androidDevices.length) {
+    try {
+      const accessToken = await getFcmAccessToken(env);
+      for (const device of androidDevices) {
+        const response = await fetch("https://fcm.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/messages:send", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + accessToken, "Content-Type": "application/json" },
+          body: JSON.stringify({ message: {
+            token: device.token,
+            notification: { title: "Notre-Dame-du-Secours", body: "The priest has replied to your prayer request." },
+            data: { type: "prayer_reply", requestId },
+            android: { priority: "high", notification: { channel_id: "prayer-replies" } }
+          } })
+        });
+        if (response.ok) sent++; else failed++;
+      }
+    } catch (error) { failed += androidDevices.length; }
   }
-  return json({ sent, failed, pendingApple: devices.filter(x => x.platform === "ios").length }, 200, origin);
+  const appleDevices = devices.filter(x => x.platform === "ios");
+  if (appleDevices.length && env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID) {
+    try {
+      const providerToken = await getApnsProviderToken(env);
+      for (const device of appleDevices) {
+        try { await sendApnsNotification(device.token, requestId, env, providerToken); sent++; }
+        catch (error) { failed++; }
+      }
+    } catch (error) { failed += appleDevices.length; }
+  }
+  const pendingApple = appleDevices.length && !(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID) ? appleDevices.length : 0;
+  return json({ sent, failed, pendingApple }, 200, origin);
 }
 async function uploadAuth(env) {
   const token = crypto.randomUUID();
