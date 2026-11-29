@@ -151,8 +151,19 @@ service cloud.firestore {
       // A user may update only the notificationPreferences field
       // on their own existing user record.
 
-      allow create: if isPriest();
+      // The priest can create user records. A parishioner may create
+      // only their own minimal notification-preferences document.
+      allow create: if isPriest()
+        || (
+          request.auth != null
+          && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['notificationPreferences'])
+          && validNotificationPreferences(
+            request.resource.data.notificationPreferences
+          )
+        );
 
+      // Parishioners may change only their own notification preferences.
       allow update: if isPriest()
         || (
           request.auth != null
