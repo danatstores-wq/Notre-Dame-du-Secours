@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, Linking, PermissionsAndroid, Platform, Pressable,
+  ActivityIndicator, BackHandler, Linking, PermissionsAndroid, Platform, Pressable, Share,
   StatusBar, StyleSheet, Text, View,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -76,18 +76,22 @@ export default function App() {
   const handleParishVideo = async (url, action) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) {
+      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) {
         throw new Error('Invalid parish video URL');
       }
-      const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
+      if (action === 'share') {
+        await Share.share({ message: url, title: 'Notre-Dame-du-Secours - video' });
+        return;
+      }
+      const ext = (parsed.pathname.match(/\\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
       if (!download?.uri || !(await Sharing.isAvailableAsync())) {
-        throw new Error('Video sharing is not available on this device');
+        throw new Error('Video download is not available on this device');
       }
       await Sharing.shareAsync(download.uri, {
         mimeType: ext === 'mov' ? 'video/quicktime' : `video/${ext === 'm4v' ? 'mp4' : ext}`,
-        dialogTitle: action === 'download' ? 'Save parish video' : 'Share parish video',
+        dialogTitle: 'Save parish video',
       });
     } catch (error) {
       console.warn('Parish video action failed:', error?.message || error);
