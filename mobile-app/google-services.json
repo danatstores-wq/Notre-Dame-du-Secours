@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "569659613623",
+    "project_id": "notre-dame-du-secours",
+    "storage_bucket": "notre-dame-du-secours.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:569659613623:android:f3f4630d8df2a1b3568832",
+        "android_client_info": {
+          "package_name": "com.notredamedusecours.parish"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD_NxeUOgumZNFmSd1ro1iWo_1XOuJFBC8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
