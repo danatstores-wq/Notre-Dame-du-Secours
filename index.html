@@ -1847,36 +1847,41 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       catch(e){box.innerHTML='<p class="empty-state">'+parishLifeLabels[currentLang].error+'</p>';}
     }
     document.addEventListener('click',async function(event){
+      const videoDownloadButton=event.target.closest('.parish-video-download');
+      const videoShareButton=event.target.closest('.parish-video-share');
+      const videoButton=videoDownloadButton||videoShareButton;
       const saveButton=event.target.closest('.parish-photo-save');
       const shareButton=event.target.closest('.parish-photo-share');
-      const button=saveButton||shareButton;
+      const button=videoButton||saveButton||shareButton;
       if(!button)return;
-      const imageUrl=button.getAttribute('data-image');
-      if(!imageUrl)return;
+      const mediaUrl=button.getAttribute(videoButton?'data-video':'data-image');
+      if(!mediaUrl)return;
       const originalText=button.textContent;
       button.disabled=true;
       try{
         if(window.ReactNativeWebView&&window.ReactNativeWebView.postMessage){
-          window.ReactNativeWebView.postMessage(JSON.stringify({type:saveButton?'SAVE_PARISH_PHOTO':'SHARE_PARISH_PHOTO',url:imageUrl}));
+          window.ReactNativeWebView.postMessage(JSON.stringify({type:videoButton?(videoDownloadButton?'DOWNLOAD_PARISH_VIDEO':'SHARE_PARISH_VIDEO'):(saveButton?'SAVE_PARISH_PHOTO':'SHARE_PARISH_PHOTO'),url:mediaUrl}));
           return;
         }
-        const response=await fetch(imageUrl,{mode:'cors'});
-        if(!response.ok)throw new Error('Photo request failed');
+        const response=await fetch(mediaUrl,{mode:'cors'});
+        if(!response.ok)throw new Error('Media request failed');
         const blob=await response.blob();
-        const extension=((blob.type.split('/')[1]||'jpg').replace('jpeg','jpg'));
-        const file=new File([blob],'parish-photo.'+extension,{type:blob.type||'image/jpeg'});
-        if(saveButton){
+        const extension=((blob.type.split('/')[1]||(videoButton?'mp4':'jpg')).replace('jpeg','jpg'));
+        const file=new File([blob],(videoButton?'parish-video.':'parish-photo.')+extension,{type:blob.type||(videoButton?'video/mp4':'image/jpeg')});
+        if(saveButton||videoDownloadButton){
           const objectUrl=URL.createObjectURL(blob),link=document.createElement('a');
-          link.href=objectUrl;link.download='parish-photo.'+extension;document.body.appendChild(link);link.click();link.remove();
+          link.href=objectUrl;link.download=(videoButton?'parish-video.':'parish-photo.')+extension;document.body.appendChild(link);link.click();link.remove();
           setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);
         }else if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
           await navigator.share({files:[file],title:'Notre-Dame-du-Secours'});
+        }else if(navigator.share){
+          await navigator.share({title:'Notre-Dame-du-Secours',url:mediaUrl});
         }else{
-          window.open(imageUrl,'_blank','noopener');
+          window.open(mediaUrl,'_blank','noopener');
         }
       }catch(error){
         if(error&&error.name==='AbortError')return;
-        window.open(imageUrl,'_blank','noopener');
+        window.open(mediaUrl,'_blank','noopener');
       }finally{
         button.disabled=false;
         button.textContent=originalText;
@@ -1894,12 +1899,12 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
         const date=item.date||item.startDate||'';
         const images=Array.isArray(item.images)&&item.images.length?item.images.map(x=>typeof x==="string"?{url:x}:x):((item.image||item.photo)?[{url:item.image||item.photo}]:[]);
         const photoLabels={
-          ar:{save:'حفظ الصورة',share:'مشاركة الصورة'},
-          en:{save:'Save photo',share:'Share photo'},
-          fr:{save:'Enregistrer la photo',share:'Partager la photo'},
-          it:{save:'Salva foto',share:'Condividi foto'}
-        }[currentLang]||{save:'Save photo',share:'Share photo'};
-        const imageHtml=parishLifeTab===3?(item.video?.url?'<video controls preload="metadata" src="'+escapeHtml(item.video.url)+'" style="display:block;width:100%;max-height:260px;margin:8px 0;border-radius:10px;background:#000"></video>':'') : images.map(im=>{const image=im.url||'';return image?'<div style="margin:8px 0"><img src="'+escapeHtml(image)+'" alt="" style="width:100%;max-height:230px;object-fit:cover;border-radius:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px"><button type="button" class="feature-tab parish-photo-save" data-image="'+escapeHtml(image)+'" aria-label="'+photoLabels.save+'" style="display:inline-flex;align-items:center;justify-content:center">'+photoLabels.save+' ↓</button><button type="button" class="feature-tab parish-photo-share" data-image="'+escapeHtml(image)+'" aria-label="'+photoLabels.share+'" style="display:inline-flex;align-items:center;justify-content:center">'+photoLabels.share+' ↗</button></div></div>':'';}).join('');
+          ar:{save:'حفظ الصورة',share:'مشاركة الصورة',downloadVideo:'تنزيل الفيديو',shareVideo:'مشاركة الفيديو'},
+          en:{save:'Save photo',share:'Share photo',downloadVideo:'Download video',shareVideo:'Share video'},
+          fr:{save:'Enregistrer la photo',share:'Partager la photo',downloadVideo:'Télécharger la vidéo',shareVideo:'Partager la vidéo'},
+          it:{save:'Salva foto',share:'Condividi foto',downloadVideo:'Scarica video',shareVideo:'Condividi video'}
+        }[currentLang]||{save:'Save photo',share:'Share photo',downloadVideo:'Download video',shareVideo:'Share video'};
+        const imageHtml=parishLifeTab===3?(item.video?.url?'<video controls preload="metadata" src="'+escapeHtml(item.video.url)+'" style="display:block;width:100%;max-height:260px;margin:8px 0;border-radius:10px;background:#000"></video><div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px"><button type="button" class="feature-tab parish-video-download" data-video="'+escapeHtml(item.video.url)+'">'+photoLabels.downloadVideo+' ↓</button><button type="button" class="feature-tab parish-video-share" data-video="'+escapeHtml(item.video.url)+'">'+photoLabels.shareVideo+' ↗</button></div>':'') : images.map(im=>{const image=im.url||'';return image?'<div style="margin:8px 0"><img src="'+escapeHtml(image)+'" alt="" style="width:100%;max-height:230px;object-fit:cover;border-radius:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px"><button type="button" class="feature-tab parish-photo-save" data-image="'+escapeHtml(image)+'" aria-label="'+photoLabels.save+'" style="display:inline-flex;align-items:center;justify-content:center">'+photoLabels.save+' ↓</button><button type="button" class="feature-tab parish-photo-share" data-image="'+escapeHtml(image)+'" aria-label="'+photoLabels.share+'" style="display:inline-flex;align-items:center;justify-content:center">'+photoLabels.share+' ↗</button></div></div>':'';}).join('');
         const voiceHtml=item.voiceNote?.url?'<div style="margin:10px 0"><audio controls preload="none" src="'+escapeHtml(item.voiceNote.url)+'" style="width:100%"></audio></div>':'';
         return '<article class="schedule-entry">'+imageHtml+'<h3 style="color:var(--gold-light)">'+escapeHtml(title)+'</h3>'+(description?'<p style="margin-top:8px;line-height:1.8">'+escapeHtml(description)+'</p>':'')+voiceHtml+(date?'<small>'+escapeHtml(date)+'</small>':'')+'</article>';
       }).join('');
@@ -2259,10 +2264,10 @@ function renderParishLifeAdmin(){
  let p;try{p=JSON.parse(editor.value||"{}");}catch(e){panel.innerHTML="<p>"+lang().badJson+"</p>";panel.style.display="block";return;}
  const sections=["groups","activities","galleries","videos"];
  const labels={
- ar:{heading:"إدارة حياة الرعية",hint:"أضف وعدّل المجموعات والنشاطات ومعارض الصور والفيديوهات. املأ المعلومات باللغات الأربع، ثم اضغط حفظ التغييرات.",groups:"المجموعات",activities:"النشاطات",galleries:"معارض الصور",videos:"الفيديوهات",choose:"اختر عنصراً",add:"إضافة",remove:"حذف",title:"العنوان / الاسم",description:"الوصف",date:"التاريخ",image:"رابط الصورة",empty:"لا توجد عناصر في هذا القسم.",confirm:"هل تريد حذف هذا العنصر؟",langs:{ar:"العربية",fr:"الفرنسية",it:"الإيطالية",en:"الإنجليزية"}},
- en:{heading:"Manage Parish Life",hint:"Add and edit groups, activities, photo galleries and videos. Complete the information in all four languages, then select Save Changes.",groups:"Groups",activities:"Activities",galleries:"Photo galleries",videos:"Videos",choose:"Select an item",add:"Add item",remove:"Delete item",title:"Title / name",description:"Description",date:"Date",image:"Image URL",empty:"There are no items in this section.",confirm:"Delete this item?",langs:{ar:"Arabic",fr:"French",it:"Italian",en:"English"}},
- fr:{heading:"Gérer la vie paroissiale",hint:"Ajoutez et modifiez les groupes, activités, galeries photos et vidéos. Complétez les informations dans les quatre langues, puis enregistrez.",groups:"Groupes",activities:"Activités",galleries:"Galeries photos",videos:"Vidéos",choose:"Choisir un élément",add:"Ajouter",remove:"Supprimer",title:"Titre / nom",description:"Description",date:"Date",image:"URL de l’image",empty:"Aucun élément dans cette section.",confirm:"Supprimer cet élément ?",langs:{ar:"Arabe",fr:"Français",it:"Italien",en:"Anglais"}},
- it:{heading:"Gestisci la vita parrocchiale",hint:"Aggiungi e modifica gruppi, attività, gallerie fotografiche e video. Completa le informazioni in tutte e quattro le lingue, poi salva.",groups:"Gruppi",activities:"Attività",galleries:"Gallerie fotografiche",videos:"Video",choose:"Seleziona un elemento",add:"Aggiungi",remove:"Elimina",title:"Titolo / nome",description:"Descrizione",date:"Data",image:"URL immagine",empty:"Non ci sono elementi in questa sezione.",confirm:"Eliminare questo elemento?",langs:{ar:"Arabo",fr:"Francese",it:"Italiano",en:"Inglese"}}
+ ar:{heading:"إدارة حياة الرعية",hint:"أضف وعدّل المجموعات والنشاطات ومعارض الصور والفيديوهات. املأ المعلومات باللغات الأربع، ثم اضغط حفظ التغييرات.",groups:"المجموعات",activities:"النشاطات",galleries:"معارض الصور",videos:"الفيديوهات",chooseAudio:"اختر ملفاً صوتياً",chooseVideo:"تحميل فيديو",noFile:"لم يتم اختيار ملف",choose:"اختر عنصراً",add:"إضافة",remove:"حذف",title:"العنوان / الاسم",description:"الوصف",date:"التاريخ",image:"رابط الصورة",empty:"لا توجد عناصر في هذا القسم.",confirm:"هل تريد حذف هذا العنصر؟",langs:{ar:"العربية",fr:"الفرنسية",it:"الإيطالية",en:"الإنجليزية"}},
+ en:{heading:"Manage Parish Life",hint:"Add and edit groups, activities, photo galleries and videos. Complete the information in all four languages, then select Save Changes.",groups:"Groups",activities:"Activities",galleries:"Photo galleries",videos:"Videos",chooseAudio:"Choose an audio file",chooseVideo:"Load video",noFile:"No file chosen",choose:"Select an item",add:"Add item",remove:"Delete item",title:"Title / name",description:"Description",date:"Date",image:"Image URL",empty:"There are no items in this section.",confirm:"Delete this item?",langs:{ar:"Arabic",fr:"French",it:"Italian",en:"English"}},
+ fr:{heading:"Gérer la vie paroissiale",hint:"Ajoutez et modifiez les groupes, activités, galeries photos et vidéos. Complétez les informations dans les quatre langues, puis enregistrez.",groups:"Groupes",activities:"Activités",galleries:"Galeries photos",videos:"Vidéos",chooseAudio:"Choisir un fichier audio",chooseVideo:"Charger une vidéo",noFile:"Aucun fichier choisi",choose:"Choisir un élément",add:"Ajouter",remove:"Supprimer",title:"Titre / nom",description:"Description",date:"Date",image:"URL de l’image",empty:"Aucun élément dans cette section.",confirm:"Supprimer cet élément ?",langs:{ar:"Arabe",fr:"Français",it:"Italien",en:"Anglais"}},
+ it:{heading:"Gestisci la vita parrocchiale",hint:"Aggiungi e modifica gruppi, attività, gallerie fotografiche e video. Completa le informazioni in tutte e quattro le lingue, poi salva.",groups:"Gruppi",activities:"Attività",galleries:"Gallerie fotografiche",videos:"Video",chooseAudio:"Scegli un file audio",chooseVideo:"Carica video",noFile:"Nessun file selezionato",choose:"Seleziona un elemento",add:"Aggiungi",remove:"Elimina",title:"Titolo / nome",description:"Descrizione",date:"Data",image:"URL immagine",empty:"Non ci sono elementi in questa sezione.",confirm:"Eliminare questo elemento?",langs:{ar:"Arabo",fr:"Francese",it:"Italiano",en:"Inglese"}}
  }[lc]||{heading:"Manage Parish Life",hint:"Edit content in all four languages and save.",groups:"Groups",activities:"Activities",galleries:"Photo galleries",videos:"Videos",choose:"Select an item",add:"Add item",remove:"Delete item",title:"Title / name",description:"Description",date:"Date",image:"Image URL",empty:"No items.",confirm:"Delete this item?",langs:{ar:"Arabic",fr:"French",it:"Italian",en:"English"}};
  const list=Array.isArray(p[adminParishLifeSection])?p[adminParishLifeSection]:[];
  if(!list.some(x=>x.id===adminParishLifeId))adminParishLifeId=list[0]?.id||null;
@@ -2280,9 +2285,9 @@ function renderParishLifeAdmin(){
   html+='<label style="display:block;margin:10px 0">'+labels.date+'<input type="date" data-life-field="date" value="'+safe(item.date||item.startDate||"")+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label>';
   if(adminParishLifeSection!=="videos"){
    html+='<label style="display:block;margin:10px 0">'+labels.image+'<input data-life-field="image" value="'+safe(item.image||item.photo||"")+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label><label style="display:block;margin:10px 0">Choose photos (select multiple)<input id="life-image-file" type="file" accept="image/*" multiple style="display:block;width:100%;padding:8px;margin-top:5px"></label><div style="display:grid;gap:7px;margin:8px 0">'+(Array.isArray(item.images)?item.images:((item.image||item.photo)?[{url:item.image||item.photo,fileId:item.fileId||"",name:"Existing photo"}]:[])).map((im,n)=>'<div style="display:flex;align-items:center;gap:8px"><img src="'+safe(im.url||im)+'" style="width:54px;height:54px;object-fit:cover;border-radius:8px"><span style="flex:1;overflow-wrap:anywhere">'+safe(im.name||("Photo "+(n+1)))+'</span><button type="button" class="feature-tab" data-life-image-delete="'+n+'">Remove</button></div>').join("")+'</div>';
-   html+='<div style="margin:12px 0;padding:10px;border:1px solid rgba(229,182,87,.35);border-radius:10px"><strong>Voice note</strong>'+(item.voiceNote?.url?'<audio controls preload="none" src="'+safe(item.voiceNote.url)+'" style="display:block;width:100%;margin:8px 0"></audio>':'<p>No voice note uploaded.</p>')+'<button type="button" class="feature-tab" id="life-voice-record">Record voice note</button><label style="display:block;margin-top:8px">Or choose an audio file<input id="life-audio-file" type="file" accept="audio/*" style="display:block;width:100%;padding:8px"></label></div>';
+   html+='<div style="margin:12px 0;padding:10px;border:1px solid rgba(229,182,87,.35);border-radius:10px"><strong>Voice note</strong>'+(item.voiceNote?.url?'<audio controls preload="none" src="'+safe(item.voiceNote.url)+'" style="display:block;width:100%;margin:8px 0"></audio>':'<p>No voice note uploaded.</p>')+'<button type="button" class="feature-tab" id="life-voice-record">Record voice note</button><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="feature-tab" id="life-audio-pick">'+labels.chooseAudio+'</button><span id="life-audio-name" aria-live="polite">'+labels.noFile+'</span><input id="life-audio-file" type="file" accept="audio/*" hidden></div></div>';
   }else{
-   html+='<div style="margin:12px 0;padding:10px;border:1px solid rgba(229,182,87,.35);border-radius:10px"><strong>Video file</strong>'+(item.video?.url?'<video controls preload="metadata" src="'+safe(item.video.url)+'" style="display:block;width:100%;max-height:220px;margin:8px 0"></video>':'<p>No video uploaded.</p>')+'<label style="display:block;margin-top:8px">Choose video<input id="life-video-file" type="file" accept="video/*" style="display:block;width:100%;padding:8px"></label></div>';
+   html+='<div style="margin:12px 0;padding:10px;border:1px solid rgba(229,182,87,.35);border-radius:10px"><strong>Video file</strong>'+(item.video?.url?'<video controls preload="metadata" src="'+safe(item.video.url)+'" style="display:block;width:100%;max-height:220px;margin:8px 0"></video>':'<p>No video uploaded.</p>')+'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="feature-tab" id="life-video-pick">'+labels.chooseVideo+'</button><span id="life-video-name" aria-live="polite">'+labels.noFile+'</span><input id="life-video-file" type="file" accept="video/*" hidden></div></div>';
   }
   html+='<button type="button" class="feature-tab" id="life-admin-delete">'+labels.remove+'</button></div>';
  }else html+='<p class="empty-state">'+labels.empty+'</p>';
@@ -2298,14 +2303,16 @@ function renderParishLifeAdmin(){
  if(voiceButton)voiceButton.addEventListener("click",async()=>{
   try{await recordAndUploadVoiceNote(voiceButton,adminParishLifeSection,item?.date||item?.startDate||"",uploaded=>{const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error("The selected parish item no longer exists.");entry.voiceNote=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();});}catch(err){status(err.message||authError(err),true);}
  });
- const audioPicker=panel.querySelector("#life-audio-file");
+ const audioPicker=panel.querySelector("#life-audio-file"),audioPickButton=panel.querySelector("#life-audio-pick");
+ if(audioPickButton&&audioPicker)audioPickButton.addEventListener("click",()=>audioPicker.click());
  if(audioPicker)audioPicker.addEventListener("change",async e=>{
-  const f=e.target.files?.[0];if(!f)return;
+  const f=e.target.files?.[0];panel.querySelector("#life-audio-name").textContent=f?.name||labels.noFile;if(!f)return;
   try{const uploaded=await uploadMediaToImageKit(f,adminParishLifeSection,item?.date||item?.startDate||"","audio");const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error("The selected parish item no longer exists.");entry.voiceNote=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status("Voice note uploaded. Select Save Changes to publish it.");}catch(err){status(err.message||authError(err),true);}
  });
- const videoPicker=panel.querySelector("#life-video-file");
+ const videoPicker=panel.querySelector("#life-video-file"),videoPickButton=panel.querySelector("#life-video-pick");
+ if(videoPickButton&&videoPicker)videoPickButton.addEventListener("click",()=>videoPicker.click());
  if(videoPicker)videoPicker.addEventListener("change",async e=>{
-  const f=e.target.files?.[0];if(!f)return;
+  const f=e.target.files?.[0];panel.querySelector("#life-video-name").textContent=f?.name||labels.noFile;if(!f)return;
   try{status("Uploading video…");const uploaded=await uploadMediaToImageKit(f,"videos",item?.date||item?.startDate||"","video");const data=JSON.parse(editor.value||"{}"),entry=(data.videos||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error("The selected video item no longer exists.");entry.video=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status("Video uploaded. Select Save Changes to publish it.");}catch(err){status(err.message||authError(err),true);}
  });
  const imagePicker=panel.querySelector("#life-image-file");
