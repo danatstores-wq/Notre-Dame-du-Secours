@@ -7,6 +7,7 @@ import { WebView } from 'react-native-webview';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import * as Notifications from 'expo-notifications';
 
 const WEBSITE_URL = 'https://danatstores-wq.github.io/Notre-Dame-du-Secours/';
 const ANDROID_BUNDLED_SITE = 'file:///android_asset/site/index.html';
@@ -122,6 +123,41 @@ export default function App() {
                 sharePhoto(message.url);
               } else if ((message.type === 'DOWNLOAD_PARISH_VIDEO' || message.type === 'SHARE_PARISH_VIDEO') && typeof message.url === 'string') {
                 handleParishVideo(message.url, message.type === 'DOWNLOAD_PARISH_VIDEO' ? 'download' : 'share');
+              } else if (message.type === 'ENABLE_PRAYER_NOTIFICATIONS' && typeof message.requestId === 'string') {
+                try {
+                  if (Platform.OS === 'android') {
+                    await Notifications.setNotificationChannelAsync('prayer-replies', {
+                      name: 'Prayer request replies',
+                      importance: Notifications.AndroidImportance.DEFAULT,
+                    });
+                  }
+                  let permission = await Notifications.getPermissionsAsync();
+                  if (!permission.granted && permission.canAskAgain) {
+                    permission = await Notifications.requestPermissionsAsync();
+                  }
+                  if (!permission.granted) {
+                    const detail = JSON.stringify({ requestId: message.requestId, granted: false });
+                    webViewRef.current?.injectJavaScript(
+                      "window.dispatchEvent(new CustomEvent('native-push-token',{detail:" + detail + "})); true;",
+                    );
+                  } else {
+                    const nativeToken = await Notifications.getDevicePushTokenAsync();
+                    const detail = JSON.stringify({
+                      requestId: message.requestId,
+                      granted: true,
+                      token: nativeToken.data,
+                      platform: Platform.OS,
+                    });
+                    webViewRef.current?.injectJavaScript(
+                      "window.dispatchEvent(new CustomEvent('native-push-token',{detail:" + detail + "})); true;",
+                    );
+                  }
+                } catch (pushError) {
+                  const detail = JSON.stringify({ requestId: message.requestId, granted: false, error: pushError?.message || 'Push registration failed.' });
+                  webViewRef.current?.injectJavaScript(
+                    "window.dispatchEvent(new CustomEvent('native-push-token',{detail:" + detail + "})); true;",
+                  );
+                }
               } else if (message.type === 'REQUEST_MICROPHONE_PERMISSION' && typeof message.requestId === 'string') {
                 let granted = Platform.OS !== 'android';
                 if (Platform.OS === 'android') {
