@@ -2,6 +2,12 @@ name: Build Notre-Dame-du-Secours Android APK
  
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "mobile-app/App.js"
+      - "index.html"
 
 permissions:
   contents: read
