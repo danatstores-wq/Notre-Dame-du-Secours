@@ -1947,10 +1947,10 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     }
 
     const profileLabels={
-      ar:{title:'ملفي الشخصي',back:'رجوع',guest:'زائر',intro:'يمكنك استخدام محتوى الرعية دون إنشاء حساب. ستتم إضافة تسجيل الدخول وإنشاء الحساب وإدارة بياناتك هنا بعد تفعيل Firebase Authentication بشكل آمن.',status:'الحسابات غير مفعّلة بعد',details:'ستظهر هنا بيانات ملفك الشخصي وإعدادات حسابك بعد ربط تسجيل الدخول الآمن.'},
-      fr:{title:'Mon profil',back:'Retour',guest:'Visiteur',intro:'Vous pouvez consulter le contenu paroissial sans créer de compte. La connexion, la création de compte et la gestion de vos informations seront ajoutées ici après l’activation sécurisée de Firebase Authentication.',status:'Les comptes ne sont pas encore activés',details:'Les informations de votre profil et les paramètres du compte apparaîtront ici après la mise en place de la connexion sécurisée.'},
-      it:{title:'Il mio profilo',back:'Indietro',guest:'Ospite',intro:'Puoi utilizzare i contenuti della parrocchia senza creare un account. Accesso, registrazione e gestione dei dati saranno aggiunti qui dopo l’attivazione sicura di Firebase Authentication.',status:'Gli account non sono ancora attivi',details:'Le informazioni del profilo e le impostazioni dell’account appariranno qui dopo l’integrazione dell’accesso sicuro.'},
-      en:{title:'My Profile',back:'Back',guest:'Guest',intro:'You can use the parish app without creating an account. Sign-in, account registration and profile management will be added here when Firebase Authentication is securely connected.',status:'Accounts are not enabled yet',details:'Your profile information and account settings will appear here after secure sign-in is integrated.'}
+      ar:{title:'ملفي الشخصي',back:'رجوع',guest:'زائر',loading:'جارٍ تحميل تسجيل الدخول الآمن…',loadError:'تعذّر تحميل تسجيل الدخول الآمن. تحقّق من اتصال الإنترنت ثم أعد فتح الملف الشخصي.',status:'الحسابات غير مفعّلة بعد',details:'ستظهر هنا بيانات ملفك الشخصي وإعدادات حسابك بعد ربط تسجيل الدخول الآمن.'},
+      fr:{title:'Mon profil',back:'Retour',guest:'Visiteur',loading:'Chargement de la connexion sécurisée…',loadError:'Impossible de charger la connexion sécurisée. Vérifiez Internet puis rouvrez le profil.',status:'Les comptes ne sont pas encore activés',details:'Les informations de votre profil et les paramètres du compte apparaîtront ici après la mise en place de la connexion sécurisée.'},
+      it:{title:'Il mio profilo',back:'Indietro',guest:'Ospite',loading:'Caricamento dell’accesso sicuro…',loadError:'Impossibile caricare l’accesso sicuro. Controlla la connessione e riapri il profilo.',status:'Gli account non sono ancora attivi',details:'Le informazioni del profilo e le impostazioni dell’account appariranno qui dopo l’integrazione dell’accesso sicuro.'},
+      en:{title:'My Profile',back:'Back',guest:'Guest',loading:'Loading secure sign-in…',loadError:'Secure sign-in could not load. Check your internet connection and reopen Profile.',status:'Accounts are not enabled yet',details:'Your profile information and account settings will appear here after secure sign-in is integrated.'}
     };
     function openProfile(){
       document.querySelectorAll('.feature-screen').forEach(x=>x.classList.remove('visible'));
@@ -1964,7 +1964,15 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       document.getElementById('profile-title').textContent=l.title;
       document.getElementById('profile-back').textContent=l.back;
       if(window.parishAuth){window.parishAuth.renderProfile();return;}
-      document.getElementById('profile-content').innerHTML='<div class="empty-state">'+l.status+'</div>';
+      const box=document.getElementById('profile-content');
+      box.innerHTML='<div class="empty-state">'+l.loading+'</div>';
+      if(window.__parishAuthWaitTimer)clearTimeout(window.__parishAuthWaitTimer);
+      window.__parishAuthWaitTimer=setTimeout(()=>{
+        if(window.parishAuth){window.parishAuth.renderProfile();return;}
+        if(document.getElementById('profile-screen')?.classList.contains('visible')){
+          box.innerHTML='<div class="empty-state">'+l.loadError+'</div>';
+        }
+      },10000);
     }
     function closeProfile(){
       document.getElementById('profile-screen').classList.remove('visible');
@@ -2763,6 +2771,8 @@ window.parishPrayerRequests={render:renderPrayerRequestForm};
 
 onAuthStateChanged(auth,user=>{currentUser=user;profileShell();if(document.getElementById("prayer-requests-screen")?.classList.contains("visible"))renderPrayerRequestForm();});
 window.parishAuth={renderProfile:profileShell};
+if(window.__parishAuthWaitTimer){clearTimeout(window.__parishAuthWaitTimer);window.__parishAuthWaitTimer=null;}
+window.dispatchEvent(new Event("parish-auth-ready"));
 window.parishCms={
  async load(key){try{const snap=await getDoc(doc(db,"siteContent",key));return snap.exists()?snap.data().payload:null;}catch(e){console.warn("Cloud content unavailable",e);return null;}}
 };
