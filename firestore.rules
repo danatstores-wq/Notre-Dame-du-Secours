@@ -33,22 +33,44 @@ service cloud.firestore {
 
     // Users can manage only their own device push tokens. The priest can read
     // registered devices when sending a reply notification.
+    function validNotificationPreferences(prefs) {
+      return prefs is map
+        && prefs.keys().hasOnly(['announcements', 'massSchedule', 'parishLife', 'prayerReplies'])
+        && (!('announcements' in prefs) || prefs.announcements is bool)
+        && (!('massSchedule' in prefs) || prefs.massSchedule is bool)
+        && (!('parishLife' in prefs) || prefs.parishLife is bool)
+        && (!('prayerReplies' in prefs) || prefs.prayerReplies is bool);
+    }
+
     match /users/{userId}/devices/{deviceId} {
       allow read: if isPriest() || (request.auth != null && request.auth.uid == userId);
       allow create, update: if request.auth != null
         && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'language', 'preferences', 'updatedAt'])
         && request.resource.data.token is string
         && request.resource.data.token.size() >= 20
         && request.resource.data.token.size() <= 4096
-        && request.resource.data.platform in ['android', 'ios'];
+        && request.resource.data.platform in ['android', 'ios']
+        && request.resource.data.language in ['ar', 'en', 'fr', 'it']
+        && validNotificationPreferences(request.resource.data.preferences);
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Users can read their own moderation status. Only the priest can change it.
+    // Users may update only their own notification preferences. Priest moderation remains priest-only.
     match /users/{userId} {
       allow get: if isPriest() || (request.auth != null && request.auth.uid == userId);
       allow list: if isPriest();
-      allow create, update, delete: if isPriest();
+      allow create: if isPriest() || (
+        request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['notificationPreferences'])
+        && validNotificationPreferences(request.resource.data.notificationPreferences)
+      );
+      allow update: if isPriest() || (
+        request.auth != null && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notificationPreferences'])
+        && validNotificationPreferences(request.resource.data.notificationPreferences)
+      );
+      allow delete: if isPriest();
     }
 
     match /{document=**} {
