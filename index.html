@@ -1403,7 +1403,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     function changeEnglishBibleChapter(value){englishBibleChapter=Number(value)||1;loadEnglishBibleChapter();}
     async function loadEnglishBibleChapter(){
       const box=document.getElementById('en-bible-verses');if(!box)return;
-      box.innerHTML='<p class="empty-state">Loading chapter…</p>';
+      box.innerHTML='<p class="empty-state">Caricamento del capitolo…</p>';
       try{
         const key='en-'+englishBibleBook.slug+'-'+englishBibleChapter;
         let data=await bibleCacheGet(key);
@@ -1471,7 +1471,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
         host.innerHTML='';
         return;
       }
-      host.innerHTML='<p class="empty-state">جارٍ تحميل فهرس الكتاب المقدّس… / Chargement… / Caricamento…</p>';
+      host.innerHTML='<p class="empty-state">Caricamento dell’indice della Bibbia…</p>';
       try{
         if(!bibleIndex){
           const response=await fetchBibleAsset(IT_BIBLE_BASE+'index.json');if(!response.ok)throw new Error('Index unavailable');bibleIndex=await response.json();if(!Array.isArray(bibleIndex)||bibleIndex.length!==73)throw new Error('Unexpected Catholic Bible index');await bibleCacheSet('it-index',bibleIndex);
@@ -1479,7 +1479,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
         if(!bibleBook)bibleBook=bibleIndex[0];
         renderBibleReader();
       }catch(error){
-        host.innerHTML='<p class="empty-state">تعذّر تحميل الفهرس حالياً. حاول مجدداً عند الاتصال بالإنترنت.</p>';
+        host.innerHTML='<p class="empty-state">Impossibile caricare l’indice. Riprova quando sei connesso a Internet.</p>';
       }
     }
     function renderBibleReader(){
@@ -1487,7 +1487,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       if(!host||!bibleIndex||!bibleBook)return;
       const options=bibleIndex.map(b=>'<option value="'+b.s+'" '+(b.s===bibleBook.s?'selected':'')+'>'+escapeHtml(b.n)+'</option>').join('');
       const chapters=Array.from({length:bibleBook.c},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===bibleChapter?'selected':'')+'>'+(i+1)+'</option>').join('');
-      host.innerHTML='<button id="bible-download-all" class="feature-tab" type="button" onclick="downloadItalianBible()">Download complete Bible for offline reading</button><p id="bible-download-status" class="bible-note" aria-live="polite">The complete 73-book text can be saved on this device for offline reading.</p><div class="bible-controls"><select id="bible-book-select" aria-label="Book" onchange="changeBibleBook(this.value)">'+options+'</select><select id="bible-chapter-select" aria-label="Chapter" onchange="changeBibleChapter(this.value)">'+chapters+'</select></div><div id="bible-verses" class="bible-verses"><p class="empty-state">Loading chapter…</p></div><p class="bible-note" style="margin-top:14px">'+bibleLabels.it.attribution+'</p>';
+      host.innerHTML='<button id="bible-download-all" class="feature-tab" type="button" onclick="downloadItalianBible()">Scarica tutta la Bibbia per la lettura offline</button><p id="bible-download-status" class="bible-note" aria-live="polite">Il testo completo dei 73 libri può essere salvato su questo dispositivo per la lettura offline.</p><div class="bible-controls"><select id="bible-book-select" aria-label="Libro" onchange="changeBibleBook(this.value)">'+options+'</select><select id="bible-chapter-select" aria-label="Capitolo" onchange="changeBibleChapter(this.value)">'+chapters+'</select></div><div id="bible-verses" class="bible-verses"><p class="empty-state">Caricamento del capitolo…</p></div><p class="bible-note" style="margin-top:14px">'+bibleLabels.it.attribution+'</p>';
       loadBibleChapter();
     }
     function changeBibleBook(code){bibleBook=bibleIndex.find(b=>b.s===code)||bibleIndex[0];bibleChapter=1;renderBibleReader();}
@@ -1500,7 +1500,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
         let data=await bibleCacheGet(cacheKey);
         if(!data){let localBook=await bibleCacheGet('it-book-'+bibleBook.s);if(!localBook){const response=await fetchBibleAsset(IT_BIBLE_BASE+'books/'+encodeURIComponent(bibleBook.s)+'.json');if(!response.ok)throw new Error('Book unavailable');localBook=await response.json();if(!localBook||!Array.isArray(localBook.chapters))throw new Error('Invalid book data');await bibleCacheSet('it-book-'+bibleBook.s,localBook);}const chapterVerses=localBook.chapters[bibleChapter-1]||[];data={n:localBook.name||bibleBook.n,v:chapterVerses.map((t,i)=>({n:i+1,t}))};if(!data.v.length)throw new Error('Invalid chapter data');await bibleCacheSet(cacheKey,data);}
         box.innerHTML='<h3 class="bible-chapter-title">'+escapeHtml(data.n||bibleBook.n)+' — '+bibleChapter+'</h3>'+data.v.map(v=>'<p class="bible-verse"><sup>'+v.n+'</sup> '+escapeHtml(v.t)+'</p>').join('');
-      }catch(error){box.innerHTML='<p class="empty-state">Chapter unavailable. Connect to the internet and try again.</p>';}
+      }catch(error){box.innerHTML='<p class="empty-state">Capitolo non disponibile. Connettiti a Internet e riprova.</p>';}
     }
 
     const rosaryLabels={
