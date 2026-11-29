@@ -244,7 +244,12 @@ async function notifyContentUpdate(request, env, origin) {
   const queryUrl = new URL(base + ":runQuery"); queryUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
   const queryResponse = await fetch(queryUrl, { method: "POST", headers: { "Authorization": "Bearer " + auth.idToken, "Content-Type": "application/json" },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "devices", allDescendants: true }], limit: 1000 } }) });
-  if (!queryResponse.ok) return json({ error: "Could not load registered parishioner devices." }, 502, origin);
+  if (!queryResponse.ok) {
+    const detail = (await queryResponse.text()).slice(0, 900);
+    return json({
+      error: "Could not load registered parishioner devices (Firestore HTTP " + queryResponse.status + "): " + detail
+    }, 502, origin);
+  }
   const rows = await queryResponse.json();
   const devices = rows.filter(row => row.document).map(row => {
     const device = firestoreFieldsToPlain(row.document.fields);
