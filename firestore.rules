@@ -179,6 +179,18 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // DEVICE COLLECTION-GROUP QUERY (NOTIFICATIONS)
+    // ==========================================
+
+    // The notification Worker queries the "devices" collection group
+    // across users. Collection-group queries require a recursive match.
+    // Only the verified priest may list/read devices through this query.
+    // Parishioners retain access only through their own /users/{userId}/devices path.
+    match /{path=**}/devices/{deviceId} {
+      allow read: if isPriest();
+    }
+
+    // ==========================================
     // DEFAULT SECURITY
     // ==========================================
 
