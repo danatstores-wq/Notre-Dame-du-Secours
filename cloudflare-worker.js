@@ -54,7 +54,7 @@ function firestoreFieldsToPlain(fields) {
 function base64UrlBytes(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 function base64UrlText(value) {
   return base64UrlBytes(new TextEncoder().encode(value));
@@ -72,7 +72,7 @@ async function getFcmAccessToken(env) {
     exp: now + 3600
   }));
   const unsigned = header + "." + claims;
-  const pem = service.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, "");
+  const pem = service.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   const binary = atob(pem);
   const keyBytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
