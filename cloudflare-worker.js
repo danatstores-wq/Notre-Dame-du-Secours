@@ -4,7 +4,7 @@ const FIREBASE_PROJECT = "notre-dame-du-secours";
 const IMAGEKIT_API = "https://api.imagekit.io/v1";
 
 function cors(origin) {
-  const allowed = origin === APP_ORIGIN ? origin : "null";
+  const allowed = origin === APP_ORIGIN || origin === "null" ? origin : "null";
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -272,7 +272,7 @@ async function deleteImageKitFile(fileId, env) {
 async function handleRequest(request, env) {
   const origin = request.headers.get("Origin") || "";
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
-  if (origin !== APP_ORIGIN) return json({ error: "Forbidden origin" }, 403, origin);
+  if (origin !== APP_ORIGIN && origin !== "null") return json({ error: "Forbidden origin" }, 403, origin);
   const url = new URL(request.url);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   if (url.pathname === "/register-device") return registerDevice(request, env, origin);
