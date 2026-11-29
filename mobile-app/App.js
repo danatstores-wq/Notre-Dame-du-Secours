@@ -41,6 +41,27 @@ export default function App() {
     return true;
   }, []);
 
+  const handleParishVideo = async (url, action) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) {
+        throw new Error('Invalid parish video URL');
+      }
+      const ext = (parsed.pathname.match(/\\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
+      const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${ext}`;
+      const download = await FileSystem.downloadAsync(url, fileUri);
+      if (!download?.uri || !(await Sharing.isAvailableAsync())) {
+        throw new Error('Video sharing is not available on this device');
+      }
+      await Sharing.shareAsync(download.uri, {
+        mimeType: ext === 'mov' ? 'video/quicktime' : `video/${ext === 'm4v' ? 'mp4' : ext}`,
+        dialogTitle: action === 'download' ? 'Save parish video' : 'Share parish video',
+      });
+    } catch (error) {
+      console.warn('Parish video action failed:', error?.message || error);
+    }
+  };
+
   const sharePhoto = async (url) => {
     try {
       const parsed = new URL(url);
@@ -99,6 +120,8 @@ export default function App() {
               const message = JSON.parse(event.nativeEvent.data || '{}');
               if (message.type === 'SHARE_PARISH_PHOTO' && typeof message.url === 'string') {
                 sharePhoto(message.url);
+              } else if ((message.type === 'DOWNLOAD_PARISH_VIDEO' || message.type === 'SHARE_PARISH_VIDEO') && typeof message.url === 'string') {
+                handleParishVideo(message.url, message.type === 'DOWNLOAD_PARISH_VIDEO' ? 'download' : 'share');
               } else if (message.type === 'REQUEST_MICROPHONE_PERMISSION' && typeof message.requestId === 'string') {
                 let granted = Platform.OS !== 'android';
                 if (Platform.OS === 'android') {
