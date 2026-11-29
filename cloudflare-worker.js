@@ -92,6 +92,7 @@ async function getFcmAccessToken(env) {
 }
 async function registerDevice(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
+  if (auth && auth.error) return json({ error: auth.error }, 401, origin);
   if (!auth) return json({ error: "Please sign in with a verified account." }, 401, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
@@ -186,6 +187,7 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
 }
 async function notifyPrayerReply(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
+  if (auth && auth.error) return json({ error: auth.error }, 401, origin);
   if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "Only the verified parish priest can send reply notifications." }, 403, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
@@ -213,6 +215,7 @@ async function notifyPrayerReply(request, env, origin) {
 }
 async function notifyContentUpdate(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
+  if (auth && auth.error) return json({ error: auth.error }, 401, origin);
   if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "Only the verified parish priest can publish parish notifications." }, 403, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
