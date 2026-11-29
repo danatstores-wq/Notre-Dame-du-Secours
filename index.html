@@ -411,14 +411,34 @@
     html.android-device .bottom-nav {
       left: 50%;
       right: auto;
-      /* Center the menu within the app and keep it at the same maximum width
-         as the regular layout. Only the navigation bar is changed here. */
       bottom: 0 !important;
       width: min(100%, 430px);
       max-width: 430px;
+      height: 60px;
+      min-height: 60px;
       box-sizing: border-box;
       transform: translateX(-50%);
-      padding: 8px 4px max(8px, env(safe-area-inset-bottom, 0px));
+      padding: 5px 4px;
+      align-items: center;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    html.android-device .bottom-nav .nav-item {
+      min-width: 0;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.68rem;
+      line-height: 1.1;
+    }
+    html.android-device .bottom-nav .nav-item img,
+    html.android-device .bottom-nav .nav-profile-icon {
+      width: 22px;
+      height: 22px;
+    }
+    html.android-device .home-view { padding-bottom: 64px; }
+    html.android-device .cards-grid {
+      height: min(378px, max(0px, calc(60dvh - 60px)));
+      max-height: calc(60dvh - 60px);
+      padding-bottom: 4px;
     }
     /* Dashboard spacing is controlled by the native safe-area wrapper, not pixel offsets. */
     html.android-device .feature-screen.visible {
