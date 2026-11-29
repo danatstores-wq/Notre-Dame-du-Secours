@@ -31,6 +31,19 @@ service cloud.firestore {
       allow update, delete: if isPriest();
     }
 
+    // Users can manage only their own device push tokens. The priest can read
+    // registered devices when sending a reply notification.
+    match /users/{userId}/devices/{deviceId} {
+      allow read: if isPriest() || (request.auth != null && request.auth.uid == userId);
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.token is string
+        && request.resource.data.token.size() >= 20
+        && request.resource.data.token.size() <= 4096
+        && request.resource.data.platform in ['android', 'ios'];
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
     // Users can read their own moderation status. Only the priest can change it.
     match /users/{userId} {
       allow get: if isPriest() || (request.auth != null && request.auth.uid == userId);
