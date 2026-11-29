@@ -42,27 +42,42 @@ export default function App() {
     return () => subscription.remove();
   }, [goBack]);
 
-  useEffect(() => {
-    const openVoiceNoteFromNotification = (response) => {
-      const url = response?.notification?.request?.content?.data?.voiceNoteUrl;
-      if (typeof url !== 'string') return;
+  const pendingNotificationRoute = useRef(null);
+  const routeFromNotification = useCallback((response) => {
+    const data = response?.notification?.request?.content?.data || {};
+    const section = data.section || (data.type === 'prayer_reply' ? 'prayerRequests' : '');
+    if (!section) return;
+    pendingNotificationRoute.current = section;
+    if (webViewRef.current) {
+      const payload = JSON.stringify({ section });
+      webViewRef.current.injectJavaScript(
+        "window.dispatchEvent(new CustomEvent('parish-notification-open',{detail:" + payload + "})); true;",
+      );
+      pendingNotificationRoute.current = null;
+    }
+    const url = data.voiceNoteUrl;
+    if (typeof url === 'string') {
       try {
         const parsed = new URL(url);
-        if (parsed.protocol !== 'https:' || !(parsed.hostname === 'imagekit.io' || parsed.hostname.endsWith('.imagekit.io'))) return;
-        Linking.openURL(url).catch((error) => console.warn('Could not open announcement voice note:', error?.message || error));
+        if (parsed.protocol === 'https:' && (parsed.hostname === 'imagekit.io' || parsed.hostname.endsWith('.imagekit.io'))) {
+          Linking.openURL(url).catch((error) => console.warn('Could not open announcement voice note:', error?.message || error));
+        }
       } catch (error) {
         console.warn('Invalid announcement voice-note link:', error?.message || error);
       }
-    };
-    const subscription = Notifications.addNotificationResponseReceivedListener(openVoiceNoteFromNotification);
+    }
+  }, []);
+
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener(routeFromNotification);
     Notifications.getLastNotificationResponseAsync().then((response) => {
       if (response) {
-        openVoiceNoteFromNotification(response);
+        routeFromNotification(response);
         Notifications.clearLastNotificationResponseAsync().catch(() => {});
       }
     }).catch(() => {});
     return () => subscription.remove();
-  }, []);
+  }, [routeFromNotification]);
 
   const handleNavigation = useCallback((request) => {
     const url = request.url || '';
@@ -220,7 +235,17 @@ export default function App() {
           }}
           onNavigationStateChange={(state) => setCanGoBack(state.canGoBack)}
           onLoadStart={() => { setHasError(false); setIsLoading(true); }}
-          onLoadEnd={() => setIsLoading(false)}
+          onLoadEnd={() => {
+            setIsLoading(false);
+            if (pendingNotificationRoute.current) {
+              const section = pendingNotificationRoute.current;
+              pendingNotificationRoute.current = null;
+              const payload = JSON.stringify({ section });
+              webViewRef.current?.injectJavaScript(
+                "window.dispatchEvent(new CustomEvent('parish-notification-open',{detail:" + payload + "})); true;",
+              );
+            }
+          }}
           onError={() => { setIsLoading(false); setHasError(true); }}
           onContentProcessDidTerminate={retry}
           pullToRefreshEnabled
