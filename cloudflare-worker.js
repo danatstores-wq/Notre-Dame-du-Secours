@@ -343,7 +343,7 @@ async function deleteImageKitFile(fileId, env) {
 async function handleRequest(request, env) {
   const origin = request.headers.get("Origin") || "";
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
-  if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Forbidden origin", receivedOrigin: origin || "(missing)" }, 403, origin);
+  if (!ALLOWED_ORIGINS.has(origin)) return json({ error: "Forbidden origin: " + (origin || "(missing)"), receivedOrigin: origin || "(missing)" }, 403, origin);
   const url = new URL(request.url);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   if (url.pathname === "/register-device") return registerDevice(request, env, origin);
