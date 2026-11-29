@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, Linking, Platform, Pressable,
+  ActivityIndicator, BackHandler, Linking, PermissionsAndroid, Platform, Pressable,
   StatusBar, StyleSheet, Text, View,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -94,11 +94,31 @@ export default function App() {
           mixedContentMode="always"
           cacheEnabled
           onShouldStartLoadWithRequest={handleNavigation}
-          onMessage={(event) => {
+          onMessage={async (event) => {
             try {
               const message = JSON.parse(event.nativeEvent.data || '{}');
-              if (message.type === 'SHARE_PARISH_PHOTO' && typeof message.url === 'string') sharePhoto(message.url);
-            } catch (error) { console.warn('Invalid WebView share message'); }
+              if (message.type === 'SHARE_PARISH_PHOTO' && typeof message.url === 'string') {
+                sharePhoto(message.url);
+              } else if (message.type === 'REQUEST_MICROPHONE_PERMISSION' && typeof message.requestId === 'string') {
+                let granted = Platform.OS !== 'android';
+                if (Platform.OS === 'android') {
+                  const result = await PermissionsAndroid.request(
+                    PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+                    {
+                      title: 'Microphone permission',
+                      message: 'Allow the parish priest to record voice notes for announcements and parish life.',
+                      buttonPositive: 'Allow',
+                      buttonNegative: 'Cancel',
+                    },
+                  );
+                  granted = result === PermissionsAndroid.RESULTS.GRANTED;
+                }
+                const detail = JSON.stringify({ requestId: message.requestId, granted });
+                webViewRef.current?.injectJavaScript(
+                  "window.dispatchEvent(new CustomEvent('native-mic-permission',{detail:" + detail + "})); true;",
+                );
+              }
+            } catch (error) { console.warn('Invalid WebView message:', error?.message || error); }
           }}
           onNavigationStateChange={(state) => setCanGoBack(state.canGoBack)}
           onLoadStart={() => { setHasError(false); setIsLoading(true); }}
