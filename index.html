@@ -1884,6 +1884,14 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
           window.ReactNativeWebView.postMessage(JSON.stringify({type:videoButton?(videoDownloadButton?'DOWNLOAD_PARISH_VIDEO':'SHARE_PARISH_VIDEO'):(saveButton?'SAVE_PARISH_PHOTO':'SHARE_PARISH_PHOTO'),url:mediaUrl}));
           return;
         }
+        if(videoShareButton){
+          if(navigator.share){
+            await navigator.share({title:'Notre-Dame-du-Secours',text:'Notre-Dame-du-Secours - video',url:mediaUrl});
+          }else{
+            window.open(mediaUrl,'_blank','noopener');
+          }
+          return;
+        }
         const response=await fetch(mediaUrl,{mode:'cors'});
         if(!response.ok)throw new Error('Media request failed');
         const blob=await response.blob();
