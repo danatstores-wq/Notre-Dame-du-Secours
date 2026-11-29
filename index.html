@@ -1172,7 +1172,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       const button=document.getElementById('bible-download-all'),status=document.getElementById('bible-download-status');
       if(!button||!status||!bibleIndex)return;
       button.disabled=true;let done=0,total=bibleIndex.reduce((sum,b)=>sum+b.c,0);
-      status.textContent='Preparing the complete 73-book Bible for offline reading on this device…';
+      status.textContent='Preparazione della Bibbia completa di 73 libri per la lettura offline su questo dispositivo…';
       try{
         await bibleDbSet('meta','it-index',bibleIndex);
         for(const book of bibleIndex){
@@ -1181,18 +1181,18 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
             let data=await bibleDbGet('chapters',key);
             if(!data){
               let localBook=await bibleDbGet('chapters','it-book-'+book.s);
-            if(!localBook){const response=await fetch(IT_BIBLE_BASE+'books/'+encodeURIComponent(book.s)+'.json');if(!response.ok)throw new Error('Download stopped at '+book.n);localBook=await response.json();if(!localBook||!Array.isArray(localBook.chapters))throw new Error('Invalid book: '+book.n);await bibleDbSet('chapters','it-book-'+book.s,localBook);}
+            if(!localBook){const response=await fetch(IT_BIBLE_BASE+'books/'+encodeURIComponent(book.s)+'.json');if(!response.ok)throw new Error('Download interrotto al libro '+book.n);localBook=await response.json();if(!localBook||!Array.isArray(localBook.chapters))throw new Error('Libro non valido: '+book.n);await bibleDbSet('chapters','it-book-'+book.s,localBook);}
             const chapterVerses=localBook.chapters[chapter-1]||[];data={n:localBook.name||book.n,v:chapterVerses.map((t,i)=>({n:i+1,t}))};
-            if(!data.v.length)throw new Error('Invalid chapter: '+book.n+' '+chapter);
+            if(!data.v.length)throw new Error('Capitolo non valido: '+book.n+' '+chapter);
             await bibleDbSet('chapters',key,data);
             }
-            done++;status.textContent='Saving offline: '+done+' / '+total+' chapters ('+Math.round(done/total*100)+'%)';
+            done++;status.textContent='Salvataggio offline: '+done+' / '+total+' capitoli ('+Math.round(done/total*100)+'%)';
           }
         }
         await bibleDbSet('meta','it-complete',{books:73,chapters:total,completedAt:new Date().toISOString()});
-        status.textContent='Complete: all 73 books ('+total+' chapters) are saved on this device for offline reading.';
-        button.textContent='Bible saved offline';
-      }catch(error){status.textContent='Download paused: '+(error.message||'connection problem')+'. Tap to continue; saved chapters will be kept.';button.disabled=false;}
+        status.textContent='Completato: tutti i 73 libri ('+total+' capitoli) sono salvati su questo dispositivo per la lettura offline.';
+        button.textContent='Bibbia salvata offline';
+      }catch(error){status.textContent='Download sospeso: '+(error.message||'problema di connessione')+'. Tocca per continuare; i capitoli già salvati saranno conservati.';button.disabled=false;}
     }
     const FR_BIBLE_BASE='./bibles/fr/';
     let frenchBibleIndex=null,frenchBibleBook=null,frenchBibleChapter=1;
