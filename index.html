@@ -2359,15 +2359,16 @@ function renderAnnouncementsAdmin(){
  let payload;try{payload=JSON.parse(editor.value||"{}");}catch(e){panel.innerHTML="<p>"+t.badJson+"</p>";panel.style.display="block";return;}
  if(!Array.isArray(payload.announcements))payload.announcements=[];
  const labels={
-  ar:{heading:"إضافة وتعديل الإعلانات",add:"إضافة إعلان",remove:"حذف الإعلان",date:"التاريخ",title:"العنوان",body:"نص الإعلان",ar:"العربية",en:"الإنجليزية",fr:"الفرنسية",it:"الإيطالية",hint:"أدخل الإعلان باللغات الأربع. ثم اضغط «حفظ التغييرات» لنشره."},
-  en:{heading:"Add and edit announcements",add:"Add announcement",remove:"Delete announcement",date:"Date",title:"Title",body:"Announcement text",ar:"Arabic",en:"English",fr:"French",it:"Italian",hint:"Complete the announcement in all four languages, then select Save Changes to publish it."},
-  fr:{heading:"Ajouter et modifier les annonces",add:"Ajouter une annonce",remove:"Supprimer l’annonce",date:"Date",title:"Titre",body:"Texte de l’annonce",ar:"Arabe",en:"Anglais",fr:"Français",it:"Italien",hint:"Rédigez l’annonce dans les quatre langues, puis choisissez Enregistrer les modifications pour la publier."},
-  it:{heading:"Aggiungi e modifica gli avvisi",add:"Aggiungi avviso",remove:"Elimina avviso",date:"Data",title:"Titolo",body:"Testo dell’avviso",ar:"Arabo",en:"Inglese",fr:"Francese",it:"Italiano",hint:"Compila l’avviso in tutte e quattro le lingue, poi seleziona Salva modifiche per pubblicarlo."}
+  ar:{heading:"إضافة وتعديل الإعلانات",add:"إضافة إعلان",remove:"حذف الإعلان",date:"التاريخ",expiry:"تاريخ انتهاء الإعلان",title:"العنوان",body:"نص الإعلان",ar:"العربية",en:"الإنجليزية",fr:"الفرنسية",it:"الإيطالية",hint:"أدخل الإعلان باللغات الأربع. ثم اضغط «حفظ التغييرات» لنشره."},
+  en:{heading:"Add and edit announcements",add:"Add announcement",remove:"Delete announcement",date:"Date",expiry:"Announcement expiry date",title:"Title",body:"Announcement text",ar:"Arabic",en:"English",fr:"French",it:"Italian",hint:"Complete the announcement in all four languages, then select Save Changes to publish it."},
+  fr:{heading:"Ajouter et modifier les annonces",add:"Ajouter une annonce",remove:"Supprimer l’annonce",date:"Date",expiry:"Date d’expiration de l’annonce",title:"Titre",body:"Texte de l’annonce",ar:"Arabe",en:"Anglais",fr:"Français",it:"Italien",hint:"Rédigez l’annonce dans les quatre langues, puis choisissez Enregistrer les modifications pour la publier."},
+  it:{heading:"Aggiungi e modifica gli avvisi",add:"Aggiungi avviso",remove:"Elimina avviso",date:"Data",expiry:"Data di scadenza dell’avviso",title:"Titolo",body:"Testo dell’avviso",ar:"Arabo",en:"Inglese",fr:"Francese",it:"Italiano",hint:"Compila l’avviso in tutte e quattro le lingue, poi seleziona Salva modifiche per pubblicarlo."}
  }[document.documentElement.lang]||{heading:"Announcements",add:"Add announcement",remove:"Delete",date:"Date",title:"Title",body:"Text",ar:"Arabic",en:"English",fr:"French",it:"Italian"};
  let html="<h3 style='color:var(--gold-light)'>"+labels.heading+"</h3><p>"+labels.hint+"</p>";
  payload.announcements.forEach((item,i)=>{
   html+="<section class='schedule-entry' style='display:grid;gap:9px;margin:10px 0;padding:12px'>";
   html+="<label>"+labels.date+"<input type='date' data-ann-row='"+i+"' data-ann-field='date' value='"+safe(item.date||"")+"' style='width:100%;padding:9px'></label>";
+  html+="<label>"+labels.expiry+"<input type='date' data-ann-row='"+i+"' data-ann-field='expiresOn' value='"+safe(item.expiresOn||"")+"' style='width:100%;padding:9px'></label>";
   [["AR","ar"],["EN","en"],["FR","fr"],["IT","it"]].forEach(([code,language])=>{
    html+="<label>"+labels.title+" ("+labels[language]+")<input data-ann-row='"+i+"' data-ann-field='title"+code+"' value='"+safe(item["title"+code]||"")+"' style='width:100%;padding:9px'></label>";
    html+="<label>"+labels.body+" ("+labels[language]+")<textarea data-ann-row='"+i+"' data-ann-field='body"+code+"' rows='3' style='width:100%;padding:9px'>"+safe(item["body"+code]||"")+"</textarea></label>";
@@ -2383,11 +2384,11 @@ function renderAnnouncementsAdmin(){
  }));
  panel.querySelectorAll("[data-ann-voice-record]").forEach(button=>button.addEventListener("click",async()=>{
   const idx=Number(button.dataset.annVoiceRecord),entry=payload.announcements[idx];if(!entry)return;
-  try{await recordAndUploadVoiceNote(button,"announcements",entry.date||"",uploaded=>{const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();});}catch(err){status(err.message||authError(err),true);}
+  try{await recordAndUploadVoiceNote(button,"announcements",entry.expiresOn||"",uploaded=>{const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();});}catch(err){status(err.message||authError(err),true);}
  }));
  panel.querySelectorAll("[data-ann-audio-file]").forEach(input=>input.addEventListener("change",async e=>{
   const idx=Number(input.dataset.annAudioFile),f=e.target.files?.[0];if(!f)return;
-  try{const uploaded=await uploadMediaToImageKit(f,"announcements",payload.announcements[idx]?.date||"","audio");const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();status("Voice note uploaded. Select Save Changes to publish it.");}catch(err){status(err.message||authError(err),true);}
+  try{const uploaded=await uploadMediaToImageKit(f,"announcements",payload.announcements[idx]?.expiresOn||"","audio");const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();status("Voice note uploaded. Select Save Changes to publish it.");}catch(err){status(err.message||authError(err),true);}
  }));
  panel.querySelectorAll("[data-ann-delete]").forEach(button=>button.addEventListener("click",()=>{
   const p=JSON.parse(editor.value||"{}"),removed=p.announcements[Number(button.dataset.annDelete)];
@@ -2534,8 +2535,9 @@ async function uploadMediaToImageKit(file,section,dateValue,kind){
  form.append("file",file);form.append("fileName",Date.now()+"-"+safeName);
  form.append("folder","/parish-media");form.append("useUniqueFileName","true");
  const tags=[];
- if(section==="activities"&&/^\d{4}-\d{2}-\d{2}$/.test(dateValue||"")){
-  const d=new Date(dateValue+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+30);
+ const retentionDays=section==="announcements"?30:(section==="activities"||section==="videos"?30:0);
+ if(retentionDays&&/^\d{4}-\d{2}-\d{2}$/.test(dateValue||"")){
+  const d=new Date(dateValue+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+retentionDays);
   tags.push("parish_delete_after_"+d.toISOString().slice(0,10).replace(/-/g,""));
  }
  form.append("tags",JSON.stringify(tags));
