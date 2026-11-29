@@ -2552,8 +2552,23 @@ async function uploadVoiceNoteToImageKit(blob,section,dateValue){
  const file=new File([blob],"voice-note-"+Date.now()+".webm",{type:blob.type||"audio/webm"});
  return uploadMediaToImageKit(file,section,dateValue,"audio");
 }
+async function ensureNativeMicrophonePermission(){
+ if(!window.ReactNativeWebView)return true;
+ const requestId="mic-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+ return new Promise(resolve=>{
+  const timeout=setTimeout(()=>{delete window.__micPermissionCallbacks?.[requestId];resolve(false);},15000);
+  window.__micPermissionCallbacks=window.__micPermissionCallbacks||{};
+  window.__micPermissionCallbacks[requestId]=granted=>{clearTimeout(timeout);resolve(!!granted);};
+  window.ReactNativeWebView.postMessage(JSON.stringify({type:"REQUEST_MICROPHONE_PERMISSION",requestId}));
+ });
+}
+window.addEventListener("native-mic-permission",event=>{
+ const detail=event.detail||{},callback=window.__micPermissionCallbacks?.[detail.requestId];
+ if(callback){delete window.__micPermissionCallbacks[detail.requestId];callback(detail.granted===true);}
+});
 async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined")throw new Error("Voice recording is not supported in this browser. Please use the audio file picker.");
+ if(!await ensureNativeMicrophonePermission())throw new Error("Microphone permission was not granted.");
  if(button.dataset.recording==="true"){button.dataset.stopRequested="true";button.textContent="Saving recording…";return;}
  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
  const recorder=new MediaRecorder(stream),chunks=[];
