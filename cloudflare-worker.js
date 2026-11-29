@@ -238,7 +238,12 @@ async function notifyContentUpdate(request, env, origin) {
     const parts = row.document.name.split("/documents/users/")[1] || "";
     device.userId = parts.split("/")[0];
     return device;
-  }).filter(device => device.token && device.userId && device.preferences?.[categories[key]] !== false);
+  }).filter(device => {
+    const enabled = device.preferences && typeof device.preferences[categories[key]] === "boolean"
+      ? device.preferences[categories[key]]
+      : key !== "parishLife";
+    return device.token && device.userId && enabled;
+  });
   if (!devices.length) return json({ sent: 0, failed: 0, pendingApple: 0, message: "No registered devices have enabled this notification category." }, 200, origin);
   return json(await deliverPushNotifications(devices, device => ({ title: titles[key][device.language] || titles[key].en, body: bodies[key][device.language] || bodies[key].en }), { type: "parish_content", section: key }, env), 200, origin);
 }
