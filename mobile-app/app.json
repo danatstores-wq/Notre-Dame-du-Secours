@@ -8,7 +8,10 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.notredamedusecours.parish"
+      "bundleIdentifier": "com.notredamedusecours.parish",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "The parish priest can record voice notes for announcements and parish life."
+      }
     },
     "android": {
       "package": "com.notredamedusecours.parish",
@@ -17,7 +20,11 @@
       "adaptiveIcon": {
         "foregroundImage": "../assets/Icon.png",
         "backgroundColor": "#101A31"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "icon": "../assets/Icon.png"
   }
