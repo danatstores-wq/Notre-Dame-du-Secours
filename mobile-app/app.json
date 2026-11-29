@@ -24,8 +24,12 @@
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS"
-      ]
+      ],
+      "googleServicesFile": "./google-services.json"
     },
-    "icon": "../assets/Icon.png"
+    "icon": "../assets/Icon.png",
+    "plugins": [
+      "expo-notifications"
+    ]
   }
 }
