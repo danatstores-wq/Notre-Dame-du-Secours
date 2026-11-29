@@ -53,7 +53,7 @@ async function listSiteContent(env) {
     url.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const response = await fetch(url);
-    if (!response.ok) throw new Error("Could not verify published photo references in Firestore (" + response.status + ").");
+    if (!response.ok) throw new Error("Could not verify published media references in Firestore (" + response.status + ").");
     const data = await response.json();
     docs.push(...(data.documents || []));
     pageToken = data.nextPageToken || "";
