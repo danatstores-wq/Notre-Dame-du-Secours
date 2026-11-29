@@ -160,7 +160,7 @@ async function sendApnsNotification(deviceToken, notification, data, env, provid
   if (!response.ok) throw new Error("APNs rejected a notification (" + response.status + "): " + (await response.text()).slice(0, 200));
 }
 async function deliverPushNotifications(devices, notificationForDevice, data, env) {
-  let sent = 0, failed = 0, pendingApple = 0, fcmToken = null, apnsToken = null;
+  let sent = 0, failed = 0, pendingApple = 0, fcmToken = null, apnsToken = null, deliveryError = "";
   for (const device of devices) {
     if (!device.token) continue;
     const notification = notificationForDevice(device);
@@ -173,17 +173,17 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
             data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
             android: { priority: "high", notification: { channel_id: "parish-updates" } } } })
         });
-        if (response.ok) sent++; else failed++;
-      } catch (error) { failed++; }
+        if (response.ok) sent++; else { failed++; deliveryError = "FCM HTTP " + response.status + ": " + (await response.text()).slice(0, 300); }
+      } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
     } else if (device.platform === "ios") {
       if (!(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID)) { pendingApple++; continue; }
       try {
         if (!apnsToken) apnsToken = await getApnsProviderToken(env);
         await sendApnsNotification(device.token, notification, data, env, apnsToken); sent++;
-      } catch (error) { failed++; }
+      } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
     }
   }
-  return { sent, failed, pendingApple };
+  return { sent, failed, pendingApple, ...(deliveryError ? { deliveryError } : {}) };
 }
 async function notifyPrayerReply(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
