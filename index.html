@@ -2684,7 +2684,7 @@ async function enablePrayerReplyNotifications(button,statusNode){
  catch(error){if(statusNode)statusNode.textContent=error.message||parishPushText("failed");}finally{button.disabled=false;}
 }
 window.parishNotifications = (() => {
- let unsubscribe = null, cached = [];
+ let unsubscribe = null, cached = [], activeUid = "";
  const labels = {
   ar:{title:"صندوق الإشعارات",empty:"لا توجد إشعارات حالياً.",signin:"سجّل الدخول لعرض سجل إشعاراتك.",all:"تحديد الكل كمقروء",announcements:"إعلانات",massSchedule:"مواعيد القداديس",parishLife:"حياة الرعية",prayerReplies:"ردود طلبات الصلاة",read:"مقروء",unread:"غير مقروء"},
   en:{title:"Notification inbox",empty:"No notifications yet.",signin:"Sign in to see your notification history.",all:"Mark all as read",announcements:"Announcements",massSchedule:"Mass schedule",parishLife:"Parish life",prayerReplies:"Prayer replies",read:"Read",unread:"Unread"},
@@ -2710,8 +2710,10 @@ window.parishNotifications = (() => {
  }
  function refreshBadge(){sendBadge(cached.filter(item=>!item.read).length);}
  function start(){
+  const uid=currentUser?.uid||"";
+  if(unsubscribe&&activeUid===uid){render();refreshBadge();return;}
   if(unsubscribe){unsubscribe();unsubscribe=null;}
-  cached=[];
+  activeUid=uid;cached=[];
   if(!currentUser){render();sendBadge(0);return;}
   const q=query(collection(db,"users",currentUser.uid,"notificationInbox"),orderBy("createdAt","desc"),limit(50));
   unsubscribe=onSnapshot(q,snapshot=>{
@@ -2878,7 +2880,7 @@ async function renderPrayerRequestForm(){
 }
 window.parishPrayerRequests={render:renderPrayerRequestForm};
 
-onAuthStateChanged(auth,user=>{currentUser=user;profileShell();if(document.getElementById("prayer-requests-screen")?.classList.contains("visible"))renderPrayerRequestForm();});
+onAuthStateChanged(auth,user=>{currentUser=user;profileShell();window.parishNotifications?.start();if(document.getElementById("prayer-requests-screen")?.classList.contains("visible"))renderPrayerRequestForm();});
 window.parishAuth={renderProfile:profileShell};
 if(window.__parishAuthWaitTimer){clearTimeout(window.__parishAuthWaitTimer);window.__parishAuthWaitTimer=null;}
 window.dispatchEvent(new Event("parish-auth-ready"));
