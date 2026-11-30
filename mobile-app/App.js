@@ -114,21 +114,30 @@ export default function App() {
     }
   };
 
-  const sharePhoto = async (url) => {
+  const saveParishPhoto = async (url) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) {
-        throw new Error('Invalid photo URL');
-      }
-      const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
+      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
+      const ext = (parsed.pathname.match(/\\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri || !(await Sharing.isAvailableAsync())) {
-        throw new Error('Sharing is not available on this device');
-      }
-      await Sharing.shareAsync(download.uri, { mimeType: `image/${ext === 'jpg' ? 'jpeg' : ext}`, dialogTitle: 'Share parish photo' });
+      if (!download?.uri || !(await Sharing.isAvailableAsync())) throw new Error('Photo could not be downloaded or saved on this device');
+      await Sharing.shareAsync(download.uri, {
+        mimeType: `image/${ext === 'jpg' ? 'jpeg' : ext}`,
+        dialogTitle: 'Save parish photo',
+      });
     } catch (error) {
-      console.warn('Photo sharing failed:', error?.message || error);
+      console.warn('Parish photo download failed:', error?.message || error);
+    }
+  };
+
+  const shareParishPhoto = async (url) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
+      await Share.share({ message: url, title: 'Notre-Dame-du-Secours - photo' });
+    } catch (error) {
+      console.warn('Parish photo sharing failed:', error?.message || error);
     }
   };
 
@@ -173,8 +182,10 @@ export default function App() {
               if (message.type === 'SYNC_NOTIFICATION_BADGE' && typeof message.count === 'number' && Number.isFinite(message.count)) {
                 const badgeCount = Math.max(0, Math.min(999, Math.trunc(Number(message.count))));
                 Notifications.setBadgeCountAsync(badgeCount).catch((error) => console.warn('Could not sync notification badge:', error?.message || error));
+              } else if (message.type === 'SAVE_PARISH_PHOTO' && typeof message.url === 'string') {
+                saveParishPhoto(message.url);
               } else if (message.type === 'SHARE_PARISH_PHOTO' && typeof message.url === 'string') {
-                sharePhoto(message.url);
+                shareParishPhoto(message.url);
               } else if ((message.type === 'DOWNLOAD_PARISH_VIDEO' || message.type === 'SHARE_PARISH_VIDEO') && typeof message.url === 'string') {
                 handleParishVideo(message.url, message.type === 'DOWNLOAD_PARISH_VIDEO' ? 'download' : 'share');
               } else if (message.type === 'ENABLE_PRAYER_NOTIFICATIONS' && typeof message.requestId === 'string') {
