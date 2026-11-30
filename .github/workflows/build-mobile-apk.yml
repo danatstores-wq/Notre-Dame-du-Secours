@@ -65,7 +65,6 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/notre-dame-release.keystore
         run: |
@@ -80,7 +79,6 @@ jobs:
               "ANDROID_KEYSTORE_BASE64",
               "ANDROID_KEYSTORE_PASSWORD",
               "ANDROID_KEY_ALIAS",
-              "ANDROID_KEY_PASSWORD",
           ]
           missing = [name for name in required if not os.environ.get(name)]
           if missing:
@@ -127,7 +125,7 @@ jobs:
                       storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
                       storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                       keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                      // The owner confirmed the key and store use the same password.\n                      // Reuse the validated store password to avoid a stale/mismatched duplicate secret.\n                      keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                   }
               }
               buildTypes {
