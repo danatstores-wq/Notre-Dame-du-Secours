@@ -2715,12 +2715,12 @@ window.parishNotifications = (() => {
   if(unsubscribe&&activeUid===uid){render();refreshBadge();return;}
   if(unsubscribe){unsubscribe();unsubscribe=null;}
   activeUid=uid;cached=[];
-  if(!currentUser){render();sendBadge(0);return;}
+  if(!currentUser){render();return;}
   const q=query(collection(db,"users",currentUser.uid,"notificationInbox"),orderBy("createdAt","desc"),limit(50));
   unsubscribe=onSnapshot(q,snapshot=>{
    cached=snapshot.docs.map(item=>({id:item.id,...item.data()}));
    render();refreshBadge();
-  },error=>{console.warn("Notification inbox unavailable:",error);render();sendBadge(0);});
+  },error=>{console.warn("Notification inbox unavailable:",error);render();});
  }
  async function markRead(id){
   if(!currentUser||!id)return;
