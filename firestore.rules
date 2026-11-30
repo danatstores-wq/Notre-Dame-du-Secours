@@ -190,7 +190,8 @@ service cloud.firestore {
         || (
           request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.keys().hasOnly(['notificationPreferences'])
+          && request.resource.data.keys().hasOnly(['notificationPreferences', 'language'])
+          && request.resource.data.language in ['ar', 'en', 'fr', 'it']
           && validNotificationPreferences(
             request.resource.data.notificationPreferences
           )
@@ -202,10 +203,9 @@ service cloud.firestore {
           request.auth != null
           && request.auth.uid == userId
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['notificationPreferences'])
-          && validNotificationPreferences(
-            request.resource.data.notificationPreferences
-          )
+            .hasOnly(['notificationPreferences', 'language'])
+          && (!('notificationPreferences' in request.resource.data) || validNotificationPreferences(request.resource.data.notificationPreferences))
+          && (!('language' in request.resource.data) || request.resource.data.language in ['ar', 'en', 'fr', 'it'])
         );
 
       allow delete: if isPriest();
