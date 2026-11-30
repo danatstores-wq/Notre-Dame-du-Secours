@@ -122,7 +122,6 @@ export default function App() {
       const permission = await MediaLibrary.requestPermissionsAsync(false, ['video']);
       if (!permission.granted) throw new Error('Allow photo and video access to save parish videos');
       await MediaLibrary.saveToLibraryAsync(download.uri);
-      Alert.alert('Saved', 'The parish photo was saved to your device gallery.');
       Alert.alert('Saved', 'The parish video was saved to your device gallery.');
     } catch (error) {
       console.warn('Parish video action failed:', error?.message || error);
@@ -141,6 +140,7 @@ export default function App() {
       const permission = await MediaLibrary.requestPermissionsAsync(false, ['photo']);
       if (!permission.granted) throw new Error('Allow photo access to save parish photos');
       await MediaLibrary.saveToLibraryAsync(download.uri);
+      Alert.alert('Saved', 'The parish photo was saved to your device gallery.');
     } catch (error) {
       console.warn('Parish photo download failed:', error?.message || error);
       Alert.alert('Photo not saved', error?.message || 'Could not save this parish photo.');
