@@ -455,8 +455,9 @@ async function notifyContentUpdate(request, env, origin) {
   return json({ ...delivery, ...inbox, registeredAccounts: accounts.length, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
 }
 async function uploadAuth(env) {
+  // Keep the ImageKit upload signature short-lived to reduce the abuse window.
   const token = crypto.randomUUID();
-  const expire = Math.floor(Date.now() / 1000) + 60 * 10;
+  const expire = Math.floor(Date.now() / 1000) + 60 * 2;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.IMAGEKIT_PRIVATE_KEY), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
   const signatureBytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(token + expire));
   const signature = Array.from(new Uint8Array(signatureBytes)).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -567,6 +568,8 @@ async function handleRequest(request, env) {
   if (!adminLimit.allowed) return json({ error: "Too many administrative requests. Please wait and try again." }, 429, origin);
 
   if (url.pathname === "/upload-auth") {
+    const uploadLimit = await enforceRateLimit(env, "user:" + priestCheck.uid, "media-upload-auth", 5, 60000);
+    if (!uploadLimit.allowed) return json({ error: "Upload authorization limit reached. Please wait before uploading again." }, 429, origin);
     return json(await uploadAuth(env), 200, origin);
   }
   if (url.pathname === "/delete-file") {
