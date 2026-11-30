@@ -182,9 +182,9 @@ async function createNotificationInboxEntries(idToken, userIds, category, sectio
       if (response.ok) {
         created++;
         try { const badge = await badgeCounterRequest(env, uid, "increment", [notificationId]); badgeCounts[uid] = badge.count; }
-        catch (error) { console.warn("Notification badge increment failed for", uid, String(error?.message || error).slice(0, 200)); }
-      } else { failed++; console.warn("Notification inbox write failed:", response.status, (await response.text()).slice(0, 240)); }
-    } catch (error) { failed++; console.warn("Notification inbox write error:", String(error?.message || error).slice(0, 240)); }
+        catch { console.warn("Notification badge increment failed."); }
+      } else { failed++; console.warn("Notification inbox write failed (HTTP " + response.status + ")."); }
+    } catch { failed++; console.warn("Notification inbox write encountered a network error."); }
   }
   return { inboxCreated: created, inboxFailed: failed, badgeCounts };
 }
@@ -592,13 +592,13 @@ async function cleanupExpiredFiles(env) {
 export default {
   async fetch(request, env) {
     try { return await handleRequest(request, env); }
-    catch (error) {
-      console.error("Parish API request failed:", error);
+    catch {
+      console.error("Parish API request failed; internal error details suppressed.");
       const origin = request.headers.get("Origin") || "";
       return json({ error: "The request could not be completed. Please try again." }, 500, origin);
     }
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(cleanupExpiredFiles(env).catch(error => console.error("Scheduled media cleanup failed:", error)));
+    ctx.waitUntil(cleanupExpiredFiles(env).catch(() => console.error("Scheduled media cleanup failed; internal error details suppressed.")));
   }
 };
