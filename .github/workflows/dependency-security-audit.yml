@@ -6,6 +6,7 @@ on:
     paths:
       - 'mobile-app/package.json'
       - 'mobile-app/package-lock.json'
+      - '.github/workflows/dependency-security-audit.yml'
   pull_request:
     branches: [main]
     paths:
