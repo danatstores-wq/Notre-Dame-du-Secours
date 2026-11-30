@@ -1,11 +1,9 @@
 name: Fix Android bottom menu sizing
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/fix-android-bottom-menu.yml'
+  workflow_dispatch:
 permissions:
   contents: write
+  pull-requests: write
 jobs:
   apply-css-fix:
     runs-on: ubuntu-latest
@@ -40,18 +38,17 @@ jobs:
           '''
           if '</style>' not in html:
               raise SystemExit('Expected inline style closing tag missing; refusing to modify.')
-          html = html.replace('</style>', css + '\n</style>', 1)
+          html = html.replace('</style>', css + '\\n</style>', 1)
           p.write_text(html, encoding='utf-8')
           print('Injected Android menu fix.')
           PY
-      - name: Commit CSS fix
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add index.html
-          if git diff --cached --quiet; then
-            echo 'No changes to commit.'
-          else
-            git commit -m 'Fix Android bottom menu height and dashboard spacing'
-            git push
-          fi
+      - name: Propose CSS fix through a pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/fix-android-bottom-menu
+          delete-branch: true
+          commit-message: 'Fix Android bottom menu height and dashboard spacing'
+          title: 'Fix Android bottom menu sizing'
+          body: 'Automated targeted CSS change. Review before merging.'
+          add-paths: index.html
