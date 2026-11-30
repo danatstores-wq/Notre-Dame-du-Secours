@@ -2,11 +2,13 @@ name: Build English Catholic Bible
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'scripts/build-english-bible.mjs'
       - '.github/workflows/build-english-bible.yml'
 permissions:
   contents: write
+  pull-requests: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,16 +16,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Generate complete English Catholic Bible
         run: node scripts/build-english-bible.mjs
-      - name: Commit bundled Bible data
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add bibles/en
-          if ! git diff --cached --quiet; then
-            git commit -m "Add complete English Douay-Rheims Catholic Bible"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
+      - name: Propose bundled Bible data through a pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/update-english-bible
+          delete-branch: true
+          commit-message: 'Add complete English Douay-Rheims Catholic Bible'
+          title: 'Update bundled English Catholic Bible'
+          body: 'Automated Bible data update. Review the generated changes before merging.'
+          add-paths: bibles/en/
