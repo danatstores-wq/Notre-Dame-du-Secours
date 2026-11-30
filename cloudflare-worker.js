@@ -309,14 +309,14 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
             data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
             android: { priority: "high", notification: { channel_id: "parish-updates", ...(Number.isInteger(badgeCounts[device.userId]) ? { notification_count: badgeCounts[device.userId] } : {}) } } } })
         });
-        if (response.ok) sent++; else { failed++; deliveryError = "FCM HTTP " + response.status + ": " + (await response.text()).slice(0, 300); }
-      } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
+        if (response.ok) sent++; else { failed++; deliveryError = "FCM HTTP " + response.status + ". Please check server logs."; }
+      } catch { failed++; deliveryError = "FCM delivery failed. Please check server logs."; }
     } else if (device.platform === "ios") {
       if (!(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID)) { pendingApple++; continue; }
       try {
         if (!apnsToken) apnsToken = await getApnsProviderToken(env);
         await sendApnsNotification(device.token, notification, data, env, apnsToken, badgeCounts[device.userId]); sent++;
-      } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
+      } catch { failed++; deliveryError = "Apple push delivery failed. Please check server logs."; }
     }
   }
   return { sent, failed, pendingApple, ...(deliveryError ? { deliveryError } : {}) };
@@ -325,6 +325,8 @@ async function notifyPrayerReply(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error) return json({ error: auth.error }, 401, origin);
   if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "Only the verified parish priest can send reply notifications." }, 403, origin);
+  const adminLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "admin-actions", 20, 60000);
+  if (!adminLimit.allowed) return json({ error: "Too many administrative requests. Please wait and try again." }, 429, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
   const requestId = String(body.requestId || "");
@@ -363,6 +365,8 @@ async function notifyContentUpdate(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error) return json({ error: auth.error }, 401, origin);
   if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "Only the verified parish priest can publish parish notifications." }, 403, origin);
+  const adminLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "admin-actions", 20, 60000);
+  if (!adminLimit.allowed) return json({ error: "Too many administrative requests. Please wait and try again." }, 429, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
   const key = String(body.key || ""), categories = { announcements: "announcements", parishLife: "parishLife", massSchedule: "massSchedule" };
