@@ -116,7 +116,9 @@ export default function App() {
         const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
         const fileUri = `${FileSystem.cacheDirectory}parish-video-share-${Date.now()}.${ext}`;
         const download = await FileSystem.downloadAsync(url, fileUri);
-        if (!download?.uri) throw new Error('Video download failed');
+        if (!download?.uri || download.status < 200 || download.status >= 300) {
+          throw new Error('The video could not be downloaded from the parish server');
+        }
         await Sharing.shareAsync(download.uri, {
           mimeType: ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4',
           dialogTitle: 'Share parish video',
@@ -127,14 +129,19 @@ export default function App() {
       const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri) throw new Error('Video download failed');
+      if (!download?.uri || download.status < 200 || download.status >= 300) {
+        throw new Error('The video could not be downloaded from the parish server');
+      }
       const permission = await MediaLibrary.requestPermissionsAsync(false, ['video']);
       if (!permission.granted) throw new Error('Allow photo and video access to save parish videos');
       await MediaLibrary.saveToLibraryAsync(download.uri);
       Alert.alert('Saved', 'The parish video was saved to your device gallery.');
     } catch (error) {
       console.warn('Parish video action failed:', error?.message || error);
-      Alert.alert('Video not saved', error?.message || 'Could not save this parish video.');
+      Alert.alert(
+        action === 'share' ? 'Video not shared' : 'Video not saved',
+        error?.message || (action === 'share' ? 'Could not share this parish video.' : 'Could not save this parish video.'),
+      );
     }
   };
 
@@ -145,7 +152,9 @@ export default function App() {
       const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri) throw new Error('Photo download failed');
+      if (!download?.uri || download.status < 200 || download.status >= 300) {
+        throw new Error('The photo could not be downloaded from the parish server');
+      }
       const permission = await MediaLibrary.requestPermissionsAsync(false, ['photo']);
       if (!permission.granted) throw new Error('Allow photo access to save parish photos');
       await MediaLibrary.saveToLibraryAsync(download.uri);
@@ -172,6 +181,7 @@ export default function App() {
       });
     } catch (error) {
       console.warn('Parish photo sharing failed:', error?.message || error);
+      Alert.alert('Photo not shared', error?.message || 'Could not share this parish photo.');
     }
   };
 
