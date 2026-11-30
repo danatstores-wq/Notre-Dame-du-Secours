@@ -225,6 +225,8 @@ async function registerDevice(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error) return json({ error: auth.error }, 401, origin);
   if (!auth) return json({ error: "Please sign in with a verified account." }, 401, origin);
+  const registrationLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "device-registration", 20, 60000);
+  if (!registrationLimit.allowed) return json({ error: "Too many device registration requests. Please wait and try again." }, 429, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
   const uid = String(body.uid || "");
