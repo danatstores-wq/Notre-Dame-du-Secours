@@ -55,6 +55,32 @@ function firestoreFieldsToPlain(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, firestoreToPlain(value)]));
 }
 
+async function listParishionerAccounts(idToken, env) {
+  const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/users";
+  const users = [];
+  let pageToken = "";
+  let pages = 0;
+  do {
+    const url = new URL(base);
+    url.searchParams.set("pageSize", "1000");
+    url.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const response = await fetch(url, { headers: { "Authorization": "Bearer " + idToken } });
+    if (!response.ok) return { error: "Could not list registered parishioner accounts (Firestore HTTP " + response.status + "): " + (await response.text()).slice(0, 500) };
+    const page = await response.json();
+    for (const document of page.documents || []) {
+      const uid = (document.name || "").split("/documents/users/")[1] || "";
+      if (!uid || uid.includes("/")) continue;
+      const fields = firestoreFieldsToPlain(document.fields);
+      users.push({ uid, language: ["ar", "en", "fr", "it"].includes(fields.language) ? fields.language : "en" });
+    }
+    pageToken = page.nextPageToken || "";
+    pages++;
+  } while (pageToken && pages < 100);
+  if (pageToken) return { error: "The parish account list exceeded the safe pagination limit." };
+  return { users };
+}
+
 async function createNotificationInboxEntries(idToken, userIds, category, section, translations, data, env) {
   const uniqueUsers = [...new Set((userIds || []).filter(Boolean))];
   let created = 0, failed = 0;
@@ -288,6 +314,9 @@ async function notifyContentUpdate(request, env, origin) {
     }, 502, origin);
   }
   const rows = await queryResponse.json();
+  const accountResult = await listParishionerAccounts(auth.idToken, env);
+  if (accountResult.error) return json({ error: accountResult.error }, 502, origin);
+  const accounts = accountResult.users || [];
   const devices = rows.filter(row => row.document).map(row => {
     const device = firestoreFieldsToPlain(row.document.fields);
     const parts = row.document.name.split("/documents/users/")[1] || "";
@@ -325,14 +354,20 @@ async function notifyContentUpdate(request, env, origin) {
     body: voiceNoteUrl && key === "announcements" ? (voiceBodies[device.language] || voiceBodies.en) : (bodies[key][device.language] || bodies[key].en)
   }), notificationData, env);
   const inboxTranslations = {};
+  for (const account of accounts) {
+    const language = account.language;
+    inboxTranslations[account.uid] = { language, copy: { title: titles[key][language] || titles[key].en, body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en) } };
+  }
+  // Device language is a fallback for older accounts not yet backfilled by login.
   for (const device of recipientDevices) {
     const userId = device.userId;
     if (!userId || inboxTranslations[userId]) continue;
     const language = ["ar", "en", "fr", "it"].includes(device.language) ? device.language : "en";
     inboxTranslations[userId] = { language, copy: { title: titles[key][language] || titles[key].en, body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en) } };
   }
-  const inbox = await createNotificationInboxEntries(auth.idToken, recipientDevices.map(device => device.userId), key, key, inboxTranslations, notificationData, env);
-  return json({ ...delivery, ...inbox, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
+  const allRecipientIds = [...new Set([...accounts.map(account => account.uid), ...recipientDevices.map(device => device.userId)])];
+  const inbox = await createNotificationInboxEntries(auth.idToken, allRecipientIds, key, key, inboxTranslations, notificationData, env);
+  return json({ ...delivery, ...inbox, registeredAccounts: accounts.length, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
 }
 async function uploadAuth(env) {
   const token = crypto.randomUUID();
