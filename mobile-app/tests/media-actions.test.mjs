@@ -18,7 +18,7 @@ function getParishMediaClickHandler() {
   const endMarker = '\n    });\n    function renderParishLife';
   const end = html.indexOf(endMarker, expressionStart);
   assert.notEqual(end, -1, 'parish media click listener has an expected end boundary');
-  return html.slice(expressionStart, end).trim();
+  return html.slice(expressionStart, end).trim() + '}';
 }
 
 async function clickNativeButton(className, attribute, url) {
