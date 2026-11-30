@@ -43,6 +43,22 @@ export default function App() {
   const [canGoBack, setCanGoBack] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const [mediaDownloadProgress, setMediaDownloadProgress] = useState(null);
+
+  const downloadMediaWithProgress = async (url, fileUri, label) => {
+    setMediaDownloadProgress({ label, percent: 0 });
+    const task = FileSystem.createDownloadResumable(url, fileUri, {}, (progress) => {
+      const total = progress.totalBytesExpectedToWrite || 0;
+      const written = progress.totalBytesWritten || 0;
+      const percent = total > 0 ? Math.min(100, Math.round((written / total) * 100)) : null;
+      setMediaDownloadProgress({ label, percent });
+    });
+    try {
+      return await task.downloadAsync();
+    } finally {
+      setMediaDownloadProgress(null);
+    }
+  };
 
   const goBack = useCallback(() => {
     if (canGoBack && webViewRef.current) {
@@ -117,7 +133,7 @@ export default function App() {
 
       const requestedExt = parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1]?.toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${requestedExt || 'mp4'}`;
-      const download = await FileSystem.downloadAsync(url, fileUri);
+      const download = await downloadMediaWithProgress(url, fileUri, 'Downloading parish video…');
       if (!download?.uri || download.status < 200 || download.status >= 300) {
         throw new Error(`The video download failed (HTTP ${download?.status || 'no response'})`);
       }
@@ -158,7 +174,7 @@ export default function App() {
       if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
       const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-${Date.now()}.${ext}`;
-      const download = await FileSystem.downloadAsync(url, fileUri);
+      const download = await downloadMediaWithProgress(url, fileUri, 'Downloading parish photo…');
       if (!download?.uri || download.status < 200 || download.status >= 300) {
         throw new Error('The photo could not be downloaded from the parish server');
       }
@@ -179,7 +195,7 @@ export default function App() {
       if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device');
       const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-share-${Date.now()}.${ext}`;
-      const download = await FileSystem.downloadAsync(url, fileUri);
+      const download = await downloadMediaWithProgress(url, fileUri, 'Preparing parish photo to share…');
       if (!download?.uri || download.status < 200 || download.status >= 300) {
         throw new Error('The photo could not be downloaded from the parish server');
       }
@@ -330,6 +346,18 @@ export default function App() {
           startInLoadingState={false}
           renderLoading={() => null}
         />
+        {mediaDownloadProgress && (
+          <View style={styles.downloadOverlay} accessibilityRole="progressbar">
+            <View style={styles.downloadCard}>
+              <ActivityIndicator size="large" color={GOLD} />
+              <Text style={styles.downloadTitle}>{mediaDownloadProgress.label}</Text>
+              <View style={styles.downloadTrack}>
+                <View style={[styles.downloadFill, mediaDownloadProgress.percent != null && { width: mediaDownloadProgress.percent + '%' }]} />
+              </View>
+              <Text style={styles.downloadPercent}>{mediaDownloadProgress.percent == null ? 'Downloading…' : mediaDownloadProgress.percent + '%'}</Text>
+            </View>
+          </View>
+        )}
         {isLoading && !hasError && (
           <View style={styles.loadingOverlay} pointerEvents="none">
             <ActivityIndicator size="large" color={GOLD} />
@@ -354,6 +382,18 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: BACKGROUND },
   container: { flex: 1, backgroundColor: BACKGROUND },
   webView: { flex: 1, backgroundColor: BACKGROUND },
+  downloadOverlay: {
+    ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(8, 13, 25, 0.72)', zIndex: 10,
+  },
+  downloadCard: {
+    width: '82%', maxWidth: 340, padding: 24, borderRadius: 16,
+    backgroundColor: '#17243e', alignItems: 'center',
+  },
+  downloadTitle: { color: '#ffffff', fontSize: 16, fontWeight: '600', textAlign: 'center', marginTop: 14, marginBottom: 18 },
+  downloadTrack: { width: '100%', height: 8, borderRadius: 4, backgroundColor: '#34445f', overflow: 'hidden' },
+  downloadFill: { height: 8, borderRadius: 4, backgroundColor: GOLD, width: '4%' },
+  downloadPercent: { color: '#d6d9e0', fontSize: 14, marginTop: 10 },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject, alignItems: 'center',
     justifyContent: 'center', backgroundColor: BACKGROUND,
