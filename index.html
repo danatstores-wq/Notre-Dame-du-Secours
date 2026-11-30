@@ -1515,12 +1515,12 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     let rosaryAutoMode=false,rosaryAudio=null,rosaryAudioToken=0,rosaryAutoTimer=null;
     const rosaryWeekdays=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
     function openFeature(index){
-      if(index===0){document.getElementById('home-view').classList.add('hidden');document.getElementById('mass-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderMassScreen();loadMassData();return;}
+      if(index===0){window.parishNotifications?.markSectionRead('massSchedule');document.getElementById('home-view').classList.add('hidden');document.getElementById('mass-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderMassScreen();loadMassData();return;}
       if(index===1){document.getElementById('home-view').classList.add('hidden');document.getElementById('rosary-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadRosary();return;}
       if(index===2){document.getElementById('home-view').classList.add('hidden');document.getElementById('prayer-library-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadPrayerLibrary();return;}
-      if(index===3){document.getElementById('home-view').classList.add('hidden');document.getElementById('announcements-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadAnnouncements();return;}
-      if(index===4){document.getElementById('home-view').classList.add('hidden');document.getElementById('parish-life-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadParishLife();return;}
-      if(index===5){document.getElementById('home-view').classList.add('hidden');document.getElementById('prayer-requests-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderPrayerRequests();return;}
+      if(index===3){window.parishNotifications?.markSectionRead('announcements');document.getElementById('home-view').classList.add('hidden');document.getElementById('announcements-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadAnnouncements();return;}
+      if(index===4){window.parishNotifications?.markSectionRead('parishLife');document.getElementById('home-view').classList.add('hidden');document.getElementById('parish-life-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadParishLife();return;}
+      if(index===5){window.parishNotifications?.markSectionRead('prayerRequests');document.getElementById('home-view').classList.add('hidden');document.getElementById('prayer-requests-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderPrayerRequests();return;}
       if(index===6){openBible();return;}if(index===7){openSaintsCalendar();return;}if(index===8){openContact();return;}if(index===9){openChurchMap();return;}
     }
     function openNotificationSection(section){
@@ -1534,7 +1534,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     }
     window.addEventListener('parish-notification-open',event=>{
       const section=event.detail?.section;
-      if(typeof section==='string')openNotificationSection(section);
+      if(typeof section==='string'){window.parishNotifications?.markSectionRead(section);openNotificationSection(section);}
     });
     function closeRosary(){document.getElementById('rosary-screen').classList.remove('visible');document.getElementById('home-view').classList.remove('hidden');document.getElementById('bottom-nav').style.display='grid';}
     function backRosaryNavigation(){if(rosaryStarted){returnToRosaryMysteries();return;}closeRosary();}
@@ -2045,8 +2045,9 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       }[currentLang];
       const rows=[['announcements',words.announcements],['massSchedule',words.massSchedule],['parishLife',words.parishLife],['prayerReplies',words.prayerReplies],['reminders',words.reminders]];
       const enable=window.ReactNativeWebView?'<button class="feature-tab" type="button" id="enable-parish-push">'+words.enable+'</button>':'';
-      document.getElementById('notifications-content').innerHTML=rows.map(([key,label])=>'<label class="schedule-entry" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>'+label+'</span><input data-notification-pref="'+key+'" type="checkbox" style="width:22px;height:22px;accent-color:var(--gold)" '+(p[key]?'checked':'')+'></label>').join('')+enable+'<p id="parish-push-status" class="prayer-audio-note" role="status">'+words.status+'</p><p class="prayer-audio-note">'+l.saved+'</p>';
+      document.getElementById('notifications-content').innerHTML=rows.map(([key,label])=>'<label class="schedule-entry" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>'+label+'</span><input data-notification-pref="'+key+'" type="checkbox" style="width:22px;height:22px;accent-color:var(--gold)" '+(p[key]?'checked':'')+'></label>').join('')+enable+'<p id="parish-push-status" class="prayer-audio-note" role="status">'+words.status+'</p><p class="prayer-audio-note">'+l.saved+'</p><section class="schedule-entry" style="margin-top:18px"><h3 id="notification-inbox-title"></h3><button type="button" class="feature-tab" id="notification-mark-all"></button><div id="notification-inbox-list"></div></section>';
       document.querySelectorAll('[data-notification-pref]').forEach(input=>input.addEventListener('change',()=>setNotificationPreference(input.dataset.notificationPref,input.checked)));
+      const inboxLabels={ar:{title:"صندوق الإشعارات",all:"تحديد الكل كمقروء"},en:{title:"Notification inbox",all:"Mark all as read"},fr:{title:"Boîte de notifications",all:"Tout marquer comme lu"},it:{title:"Casella notifiche",all:"Segna tutto come letto"}}[currentLang]||{title:"Notification inbox",all:"Mark all as read"};document.getElementById("notification-inbox-title").textContent=inboxLabels.title;document.getElementById("notification-mark-all").textContent=inboxLabels.all;document.getElementById("notification-mark-all").onclick=()=>window.parishNotifications?.markAll();window.parishNotifications?.start();
       const button=document.getElementById('enable-parish-push');if(button)button.addEventListener('click',()=>window.parishPush?.enable(button,document.getElementById('parish-push-status')));
     }
     function setNotificationPreference(key,value){
@@ -2136,7 +2137,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, addDoc, getDocs, query, orderBy, where, deleteDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, addDoc, getDocs, query, orderBy, where, deleteDoc, onSnapshot, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 
 const firebaseConfig = {
@@ -2209,12 +2210,12 @@ function profileShell(){
   });
   document.getElementById("parish-login-form").addEventListener("submit",async e=>{
    e.preventDefault();const email=document.getElementById("parish-login-email").value.trim(),password=document.getElementById("parish-login-password").value;
-   try{status(t.working);const remember=document.getElementById("parish-remember-me").checked;await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);const cred=await signInWithEmailAndPassword(auth,email,password);await cred.user.reload();if(!cred.user.emailVerified){await signOut(auth);status(t.verify,true);return;}const moderation=await getDoc(doc(db,"users",cred.user.uid));if(moderation.exists()&&moderation.data().prayerBlocked===true){await signOut(auth);const blockedText={ar:"تم حظر هذا الحساب من قبل إدارة الرعية. يرجى التواصل مع الكاهن.",fr:"Ce compte a été bloqué par la paroisse. Veuillez contacter le curé.",it:"Questo account è stato bloccato dalla parrocchia. Contatta il parroco.",en:"This account has been blocked by the parish. Please contact the priest."};status(blockedText[document.documentElement.lang]||blockedText.en,true);return;}status(t.signed);}
+   try{status(t.working);const remember=document.getElementById("parish-remember-me").checked;await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);const cred=await signInWithEmailAndPassword(auth,email,password);await cred.user.reload();if(!cred.user.emailVerified){await signOut(auth);status(t.verify,true);return;}const moderation=await getDoc(doc(db,"users",cred.user.uid));if(!moderation.exists()){await setDoc(doc(db,"users",cred.user.uid),{notificationPreferences:{announcements:true,massSchedule:true,parishLife:false,prayerReplies:true},language:document.documentElement.lang||"en"});}else{await updateDoc(doc(db,"users",cred.user.uid),{language:document.documentElement.lang||"en"});}if(moderation.exists()&&moderation.data().prayerBlocked===true){await signOut(auth);const blockedText={ar:"تم حظر هذا الحساب من قبل إدارة الرعية. يرجى التواصل مع الكاهن.",fr:"Ce compte a été bloqué par la paroisse. Veuillez contacter le curé.",it:"Questo account è stato bloccato dalla parrocchia. Contatta il parroco.",en:"This account has been blocked by the parish. Please contact the priest."};status(blockedText[document.documentElement.lang]||blockedText.en,true);return;}status(t.signed);}
    catch(err){status(authError(err),true);}
   });
   document.getElementById("parish-register-form").addEventListener("submit",async e=>{
    e.preventDefault();const name=document.getElementById("parish-register-name").value.trim(),email=document.getElementById("parish-register-email").value.trim(),password=document.getElementById("parish-register-password").value;
-   try{status(t.working);const cred=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(cred.user,{displayName:name});await sendEmailVerification(cred.user);await signOut(auth);status(t.verify);}
+   try{status(t.working);const cred=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(cred.user,{displayName:name});await setDoc(doc(db,"users",cred.user.uid),{notificationPreferences:{announcements:true,massSchedule:true,parishLife:false,prayerReplies:true},language:document.documentElement.lang||"en"});await sendEmailVerification(cred.user);await signOut(auth);status(t.verify);}
    catch(err){status(authError(err),true);}
   });
   document.getElementById("parish-reset-button").addEventListener("click",async()=>{
@@ -2683,6 +2684,92 @@ async function enablePrayerReplyNotifications(button,statusNode){
  try{const result=await requestNativePushPermission();if(!result.granted){if(statusNode)statusNode.textContent=result.error||parishPushText("disabled");return;}await registerCurrentPushDevice(result);if(statusNode)statusNode.textContent=parishPushText("enabled");}
  catch(error){if(statusNode)statusNode.textContent=error.message||parishPushText("failed");}finally{button.disabled=false;}
 }
+window.parishNotifications = (() => {
+ let unsubscribe = null, cached = [], activeUid = "";
+ const labels = {
+  ar:{title:"صندوق الإشعارات",empty:"لا توجد إشعارات حالياً.",signin:"سجّل الدخول لعرض سجل إشعاراتك.",all:"تحديد الكل كمقروء",announcements:"إعلانات",massSchedule:"مواعيد القداديس",parishLife:"حياة الرعية",prayerReplies:"ردود طلبات الصلاة",read:"مقروء",unread:"غير مقروء"},
+  en:{title:"Notification inbox",empty:"No notifications yet.",signin:"Sign in to see your notification history.",all:"Mark all as read",announcements:"Announcements",massSchedule:"Mass schedule",parishLife:"Parish life",prayerReplies:"Prayer replies",read:"Read",unread:"Unread"},
+  fr:{title:"Boîte de notifications",empty:"Aucune notification pour le moment.",signin:"Connectez-vous pour consulter votre historique.",all:"Tout marquer comme lu",announcements:"Annonces",massSchedule:"Horaires des Messes",parishLife:"Vie paroissiale",prayerReplies:"Réponses aux intentions",read:"Lu",unread:"Non lu"},
+  it:{title:"Casella notifiche",empty:"Nessuna notifica al momento.",signin:"Accedi per vedere la cronologia delle notifiche.",all:"Segna tutto come letto",announcements:"Avvisi",massSchedule:"Orari Messe",parishLife:"Vita parrocchiale",prayerReplies:"Risposte alle preghiere",read:"Letto",unread:"Da leggere"}
+ };
+ function sendBadge(count){
+  const value=Math.max(0,Number(count)||0);
+  try{if(window.navigator?.setAppBadge)window.navigator.setAppBadge(value).catch(()=>{});}catch{}
+  try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({type:"SYNC_NOTIFICATION_BADGE",count:value}));}catch{}
+ }
+ function render(){
+  const box=document.getElementById("notification-inbox-list");if(!box)return;
+  const l=labels[currentLang]||labels.en;
+  if(!currentUser){box.innerHTML='<p class="prayer-audio-note">'+l.signin+'</p>';return;}
+  if(!cached.length){box.innerHTML='<p class="prayer-audio-note">'+l.empty+'</p>';return;}
+  box.innerHTML=cached.map(item=>{
+   const title=escapeHtml(item.title||l.title),body=escapeHtml(item.body||"");
+   const category=l[item.category]||l.title;
+   return '<article class="schedule-entry" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><strong>'+title+'</strong><span style="font-size:.75rem;color:var(--gold-light)">'+(item.read?l.read:l.unread)+'</span></div><p style="line-height:1.7;margin:7px 0">'+body+'</p><p class="prayer-audio-note">'+category+'</p><button class="feature-tab" data-inbox-open="'+escapeHtml(item.id)+'" data-inbox-section="'+escapeHtml(item.section||"announcements")+'">'+(currentLang==="ar"?"فتح":currentLang==="fr"?"Ouvrir":currentLang==="it"?"Apri":"Open")+'</button></article>';
+  }).join("");
+  box.querySelectorAll("[data-inbox-open]").forEach(button=>button.addEventListener("click",()=>open(button.dataset.inboxOpen,button.dataset.inboxSection)));
+ }
+ async function badgeRequest(action,ids=[]){
+  if(!currentUser)return null;
+  const token=await currentUser.getIdToken();
+  const response=await fetch(PARISH_PUSH_API+"/notification-badge",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,ids})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"Badge sync failed.");
+  return result;
+ }
+ async function refreshBadge(){
+  if(!currentUser){sendBadge(0);return;}
+  try{const result=await badgeRequest("get");if(result)sendBadge(result.count);}
+  catch(error){console.warn("Could not refresh authoritative notification badge:",error);sendBadge(cached.filter(item=>!item.read).length);}
+ }
+ function start(){
+  const uid=currentUser?.uid||"";
+  if(unsubscribe&&activeUid===uid){render();refreshBadge();return;}
+  if(unsubscribe){unsubscribe();unsubscribe=null;}
+  activeUid=uid;cached=[];
+  // Clear the previous account's app-icon badge immediately on sign-out or account switch.
+  if(!currentUser){sendBadge(0);render();return;}
+  sendBadge(0);
+  const q=query(collection(db,"users",currentUser.uid,"notificationInbox"),orderBy("createdAt","desc"),limit(50));
+  unsubscribe=onSnapshot(q,snapshot=>{
+   cached=snapshot.docs.map(item=>({id:item.id,...item.data()}));
+   render();refreshBadge();
+  },error=>{console.warn("Notification inbox unavailable:",error);render();});
+ }
+ async function markRead(id){
+  if(!currentUser||!id)return;
+  const ref=doc(db,"users",currentUser.uid,"notificationInbox",id);
+  try{
+   await updateDoc(ref,{read:true,readAt:serverTimestamp()});
+   await badgeRequest("read",[id]);
+   await refreshBadge();
+  }catch(error){console.warn("Could not mark notification read:",error);}
+ }
+ async function open(id,section){
+  await markRead(id);
+  const route=section==="prayerReplies"?"prayerRequests":section;
+  window.dispatchEvent(new CustomEvent("parish-notification-open",{detail:{section:route}}));
+ }
+ async function markManyRead(items){
+  if(!currentUser||!items.length)return;
+  const batch=writeBatch(db);
+  items.forEach(item=>batch.update(doc(db,"users",currentUser.uid,"notificationInbox",item.id),{read:true,readAt:serverTimestamp()}));
+  try{
+   await batch.commit();
+   await badgeRequest("read",items.map(item=>item.id));
+   await refreshBadge();
+  }catch(error){console.warn("Could not mark notification group read:",error);}
+ }
+ async function markAll(){
+  if(!currentUser)return;
+  await markManyRead(cached.filter(item=>!item.read));
+ }
+ async function markSectionRead(section){
+  if(!currentUser||!section)return;
+  await markManyRead(cached.filter(item=>!item.read&&item.section===section));
+ }
+ return {start,open,markAll,markSectionRead,refreshBadge};
+})();
 window.parishPush={
  enable:async(button,statusNode)=>{
   if(!currentUser){if(statusNode)statusNode.textContent=parishPushText("signin");return;}button.disabled=true;if(statusNode)statusNode.textContent="…";
@@ -2691,7 +2778,7 @@ window.parishPush={
  },
  savePreferences:async prefs=>{
   if(!currentUser)return;const normalized={announcements:prefs.announcements!==false,massSchedule:prefs.massSchedule!==false,parishLife:prefs.parishLife===true,prayerReplies:prefs.prayerReplies!==false};
-  await setDoc(doc(db,"users",currentUser.uid),{notificationPreferences:normalized},{merge:true});
+  await setDoc(doc(db,"users",currentUser.uid),{notificationPreferences:normalized,language:document.documentElement.lang||"en"},{merge:true});
   const devices=await getDocs(collection(db,"users",currentUser.uid,"devices"));await Promise.all(devices.docs.map(item=>updateDoc(item.ref,{preferences:normalized})));
  }
 };
@@ -2825,7 +2912,7 @@ async function renderPrayerRequestForm(){
 }
 window.parishPrayerRequests={render:renderPrayerRequestForm};
 
-onAuthStateChanged(auth,user=>{currentUser=user;profileShell();if(document.getElementById("prayer-requests-screen")?.classList.contains("visible"))renderPrayerRequestForm();});
+onAuthStateChanged(auth,user=>{currentUser=user;profileShell();window.parishNotifications?.start();if(document.getElementById("prayer-requests-screen")?.classList.contains("visible"))renderPrayerRequestForm();});
 window.parishAuth={renderProfile:profileShell};
 if(window.__parishAuthWaitTimer){clearTimeout(window.__parishAuthWaitTimer);window.__parishAuthWaitTimer=null;}
 window.dispatchEvent(new Event("parish-auth-ready"));

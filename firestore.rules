@@ -89,6 +89,39 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // USER NOTIFICATION INBOX
+    // ==========================================
+
+    match /users/{userId}/notificationInbox/{notificationId} {
+      // A parishioner can read only their own notification history.
+      allow get, list: if request.auth != null && request.auth.uid == userId;
+
+      // The verified priest/Worker creates notification records.
+      // Records are immutable except for the owner's read state.
+      allow create: if isPriest()
+        && request.resource.data.keys().hasOnly([
+          'category', 'section', 'title', 'body', 'createdAt', 'read', 'data'
+        ])
+        && request.resource.data.category in ['announcements', 'massSchedule', 'parishLife', 'prayerReplies']
+        && request.resource.data.section in ['announcements', 'massSchedule', 'parishLife', 'prayerRequests']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.body is string
+        && request.resource.data.body.size() <= 2000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.read == false
+        && request.resource.data.data is map;
+
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+        && request.resource.data.read == true
+        && request.resource.data.readAt is timestamp;
+
+      allow delete: if isPriest();
+    }
+
+    // ==========================================
     // USER DEVICE PUSH TOKENS
     // ==========================================
 
@@ -157,7 +190,8 @@ service cloud.firestore {
         || (
           request.auth != null
           && request.auth.uid == userId
-          && request.resource.data.keys().hasOnly(['notificationPreferences'])
+          && request.resource.data.keys().hasOnly(['notificationPreferences', 'language'])
+          && request.resource.data.language in ['ar', 'en', 'fr', 'it']
           && validNotificationPreferences(
             request.resource.data.notificationPreferences
           )
@@ -169,10 +203,9 @@ service cloud.firestore {
           request.auth != null
           && request.auth.uid == userId
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['notificationPreferences'])
-          && validNotificationPreferences(
-            request.resource.data.notificationPreferences
-          )
+            .hasOnly(['notificationPreferences', 'language'])
+          && (!('notificationPreferences' in request.resource.data) || validNotificationPreferences(request.resource.data.notificationPreferences))
+          && (!('language' in request.resource.data) || request.resource.data.language in ['ar', 'en', 'fr', 'it'])
         );
 
       allow delete: if isPriest();

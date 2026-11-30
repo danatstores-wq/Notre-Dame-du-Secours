@@ -1,3 +1,44 @@
+
+// Durable, per-parishioner unread badge counter. A notification ID can be
+// incremented once and decremented once, so repeated reads cannot underflow.
+export class NotificationBadgeCounter {
+  constructor(state) { this.state = state; }
+  async fetch(request) {
+    if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    let body;
+    try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
+    return this.state.storage.transaction(async txn => {
+      const count = Number(await txn.get("unreadCount") || 0);
+      if (body.action === "get") return Response.json({ count });
+      const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter(id => typeof id === "string" && /^[A-Za-z0-9_-]{8,150}$/.test(id)))].slice(0, 450) : [];
+      let next = count, changed = 0;
+      if (body.action === "increment") {
+        for (const id of ids) {
+          const key = "unread:" + id;
+          if (!(await txn.get(key))) { await txn.put(key, true); next++; changed++; }
+        }
+      } else if (body.action === "read") {
+        for (const id of ids) {
+          const key = "unread:" + id;
+          if (await txn.get(key)) { await txn.delete(key); next = Math.max(0, next - 1); changed++; }
+        }
+      } else return Response.json({ error: "Invalid badge action" }, { status: 400 });
+      await txn.put("unreadCount", next);
+      return Response.json({ count: next, changed });
+    });
+  }
+}
+async function badgeCounterRequest(env, uid, action, ids = []) {
+  const id = env.NOTIFICATION_BADGES.idFromName(uid);
+  const stub = env.NOTIFICATION_BADGES.get(id);
+  const response = await stub.fetch("https://notification-badge.internal/", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, ids })
+  });
+  if (!response.ok) throw new Error("Notification badge counter failed (" + response.status + ").");
+  return response.json();
+}
+
 const APP_ORIGIN = "https://danatstores-wq.github.io";
 const ALLOWED_ORIGINS = new Set([APP_ORIGIN, "null", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1", "https://appassets.androidplatform.net"]);
 const ADMIN_EMAIL = "notredamedusecours5@gmail.com";
@@ -53,6 +94,65 @@ async function verifyPriest(request, env) {
 }
 function firestoreFieldsToPlain(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, firestoreToPlain(value)]));
+}
+
+async function listParishionerAccounts(idToken, env) {
+  const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/users";
+  const users = [];
+  let pageToken = "";
+  let pages = 0;
+  do {
+    const url = new URL(base);
+    url.searchParams.set("pageSize", "1000");
+    url.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const response = await fetch(url, { headers: { "Authorization": "Bearer " + idToken } });
+    if (!response.ok) return { error: "Could not list registered parishioner accounts (Firestore HTTP " + response.status + "): " + (await response.text()).slice(0, 500) };
+    const page = await response.json();
+    for (const document of page.documents || []) {
+      const uid = (document.name || "").split("/documents/users/")[1] || "";
+      if (!uid || uid.includes("/")) continue;
+      const fields = firestoreFieldsToPlain(document.fields);
+      users.push({ uid, language: ["ar", "en", "fr", "it"].includes(fields.language) ? fields.language : "en" });
+    }
+    pageToken = page.nextPageToken || "";
+    pages++;
+  } while (pageToken && pages < 100);
+  if (pageToken) return { error: "The parish account list exceeded the safe pagination limit." };
+  return { users };
+}
+
+async function createNotificationInboxEntries(idToken, userIds, category, section, translations, data, env) {
+  const uniqueUsers = [...new Set((userIds || []).filter(Boolean))];
+  let created = 0, failed = 0;
+  const badgeCounts = {};
+  const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/";
+  for (const uid of uniqueUsers) {
+    const recipientCopy = translations[uid] || translations.default || {};
+    const language = recipientCopy.language || "en";
+    const copy = recipientCopy.copy || translations[language] || translations.default || { title: "Parish notification", body: "A new parish notification is available." };
+    const notificationId = crypto.randomUUID();
+    const url = new URL(base + "users/" + encodeURIComponent(uid) + "/notificationInbox/" + notificationId);
+    url.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+    const fields = {
+      category: { stringValue: category },
+      section: { stringValue: section },
+      title: { stringValue: copy.title },
+      body: { stringValue: copy.body },
+      createdAt: { timestampValue: new Date().toISOString() },
+      read: { booleanValue: false },
+      data: { mapValue: { fields: Object.fromEntries(Object.entries(data || {}).filter(([key, value]) => typeof value === "string").map(([key, value]) => [key, { stringValue: value }])) } }
+    };
+    try {
+      const response = await fetch(url, { method: "PATCH", headers: { "Authorization": "Bearer " + idToken, "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
+      if (response.ok) {
+        created++;
+        try { const badge = await badgeCounterRequest(env, uid, "increment", [notificationId]); badgeCounts[uid] = badge.count; }
+        catch (error) { console.warn("Notification badge increment failed for", uid, String(error?.message || error).slice(0, 200)); }
+      } else { failed++; console.warn("Notification inbox write failed:", response.status, (await response.text()).slice(0, 240)); }
+    } catch (error) { failed++; console.warn("Notification inbox write error:", String(error?.message || error).slice(0, 240)); }
+  }
+  return { inboxCreated: created, inboxFailed: failed, badgeCounts };
 }
 function base64UrlBytes(bytes) {
   let binary = "";
@@ -141,7 +241,7 @@ async function getApnsProviderToken(env) {
   const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
   return unsigned + "." + base64UrlBytes(new Uint8Array(signature));
 }
-async function sendApnsNotification(deviceToken, notification, data, env, providerToken) {
+async function sendApnsNotification(deviceToken, notification, data, env, providerToken, badgeCount) {
   if (!env.APNS_BUNDLE_ID) throw new Error("APNS_BUNDLE_ID is not configured in Cloudflare.");
   const response = await fetch("https://api.push.apple.com/3/device/" + encodeURIComponent(deviceToken), {
     method: "POST",
@@ -153,13 +253,13 @@ async function sendApnsNotification(deviceToken, notification, data, env, provid
       "content-type": "application/json"
     },
     body: JSON.stringify({
-      aps: { alert: { title: notification.title, body: notification.body }, sound: "default" },
+      aps: { alert: { title: notification.title, body: notification.body }, sound: "default", ...(Number.isInteger(badgeCount) ? { badge: badgeCount } : {}) },
       ...data
     })
   });
   if (!response.ok) throw new Error("APNs rejected a notification (" + response.status + "): " + (await response.text()).slice(0, 200));
 }
-async function deliverPushNotifications(devices, notificationForDevice, data, env) {
+async function deliverPushNotifications(devices, notificationForDevice, data, env, badgeCounts = {}) {
   let sent = 0, failed = 0, pendingApple = 0, fcmToken = null, apnsToken = null, deliveryError = "";
   for (const device of devices) {
     if (!device.token) continue;
@@ -171,7 +271,7 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
           method: "POST", headers: { "Authorization": "Bearer " + fcmToken, "Content-Type": "application/json" },
           body: JSON.stringify({ message: { token: device.token, notification,
             data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
-            android: { priority: "high", notification: { channel_id: "parish-updates" } } } })
+            android: { priority: "high", notification: { channel_id: "parish-updates", ...(Number.isInteger(badgeCounts[device.userId]) ? { notification_count: badgeCounts[device.userId] } : {}) } } } })
         });
         if (response.ok) sent++; else { failed++; deliveryError = "FCM HTTP " + response.status + ": " + (await response.text()).slice(0, 300); }
       } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
@@ -179,7 +279,7 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
       if (!(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID)) { pendingApple++; continue; }
       try {
         if (!apnsToken) apnsToken = await getApnsProviderToken(env);
-        await sendApnsNotification(device.token, notification, data, env, apnsToken); sent++;
+        await sendApnsNotification(device.token, notification, data, env, apnsToken, badgeCounts[device.userId]); sent++;
       } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
     }
   }
@@ -203,15 +303,25 @@ async function notifyPrayerReply(request, env, origin) {
   devicesUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY); devicesUrl.searchParams.set("pageSize", "100");
   const devicesResponse = await fetch(devicesUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
   if (!devicesResponse.ok) return json({ error: "Could not load the requester's registered devices." }, 502, origin);
-  const devices = ((await devicesResponse.json()).documents || []).map(doc => firestoreFieldsToPlain(doc.fields))
-    .filter(device => device.token && device.preferences?.prayerReplies !== false);
+  const deviceDocs = (await devicesResponse.json()).documents || [];
+  const devices = deviceDocs.map(doc => {
+    const device = firestoreFieldsToPlain(doc.fields);
+    const path = doc.name.split("/documents/users/")[1] || "";
+    device.userId = path.split("/")[0];
+    return device;
+  }).filter(device => device.token && device.preferences?.prayerReplies !== false);
   const translations = {
     ar: { title: "كنيسة سيدة المعونات", body: "أرسل كاهن الرعية رداً على طلب الصلاة." },
     en: { title: "Notre-Dame-du-Secours", body: "The parish priest has replied to your prayer request." },
     fr: { title: "Notre-Dame-du-Secours", body: "Le curé a répondu à votre intention de prière." },
     it: { title: "Notre-Dame-du-Secours", body: "Il parroco ha risposto alla tua intenzione di preghiera." }
   };
-  return json(await deliverPushNotifications(devices, device => translations[device.language] || translations.en, { type: "prayer_reply", requestId }, env), 200, origin);
+  const recipientLanguage = devices.find(device => device.userId === requestData.userId)?.language || "en";
+  const inboxCopy = { [requestData.userId]: { language: recipientLanguage, copy: translations[recipientLanguage] || translations.en } };
+  const notificationData = { type: "prayer_reply", section: "prayerRequests", requestId };
+  const inbox = await createNotificationInboxEntries(auth.idToken, [requestData.userId], "prayerReplies", "prayerRequests", inboxCopy, notificationData, env);
+  const delivery = await deliverPushNotifications(devices, device => translations[device.language] || translations.en, notificationData, env, inbox.badgeCounts);
+  return json({ ...delivery, ...inbox }, 200, origin);
 }
 async function notifyContentUpdate(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
@@ -251,6 +361,9 @@ async function notifyContentUpdate(request, env, origin) {
     }, 502, origin);
   }
   const rows = await queryResponse.json();
+  const accountResult = await listParishionerAccounts(auth.idToken, env);
+  if (accountResult.error) return json({ error: accountResult.error }, 502, origin);
+  const accounts = accountResult.users || [];
   const devices = rows.filter(row => row.document).map(row => {
     const device = firestoreFieldsToPlain(row.document.fields);
     const parts = row.document.name.split("/documents/users/")[1] || "";
@@ -262,7 +375,15 @@ async function notifyContentUpdate(request, env, origin) {
       : key !== "parishLife";
     return device.token && device.userId && enabled;
   });
-  if (!devices.length) return json({ sent: 0, failed: 0, pendingApple: 0, message: "No registered devices have enabled this notification category." }, 200, origin);
+  // Push preferences control delivery only. Keep the in-app inbox available
+  // to every account with a registered device, even when that category's push
+  // toggle is disabled or the device cannot currently receive push.
+  const recipientDevices = rows.filter(row => row.document).map(row => {
+    const device = firestoreFieldsToPlain(row.document.fields);
+    const parts = row.document.name.split("/documents/users/")[1] || "";
+    device.userId = parts.split("/")[0];
+    return device;
+  }).filter(device => device.userId);
   const latestAnnouncement = key === "announcements" ? entries[0] : null;
   const candidateVoiceUrl = latestAnnouncement?.voiceNote?.url;
   const voiceNoteUrl = typeof candidateVoiceUrl === "string" && /^https:\/\/(?:[A-Za-z0-9-]+\.)*imagekit\.io\//i.test(candidateVoiceUrl)
@@ -275,11 +396,25 @@ async function notifyContentUpdate(request, env, origin) {
   };
   const notificationData = { type: "parish_content", section: key };
   if (voiceNoteUrl) notificationData.voiceNoteUrl = voiceNoteUrl;
+  const inboxTranslations = {};
+  for (const account of accounts) {
+    const language = account.language;
+    inboxTranslations[account.uid] = { language, copy: { title: titles[key][language] || titles[key].en, body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en) } };
+  }
+  // Device language is a fallback for older accounts not yet backfilled by login.
+  for (const device of recipientDevices) {
+    const userId = device.userId;
+    if (!userId || inboxTranslations[userId]) continue;
+    const language = ["ar", "en", "fr", "it"].includes(device.language) ? device.language : "en";
+    inboxTranslations[userId] = { language, copy: { title: titles[key][language] || titles[key].en, body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en) } };
+  }
+  const allRecipientIds = [...new Set([...accounts.map(account => account.uid), ...recipientDevices.map(device => device.userId)])];
+  const inbox = await createNotificationInboxEntries(auth.idToken, allRecipientIds, key, key, inboxTranslations, notificationData, env);
   const delivery = await deliverPushNotifications(devices, device => ({
     title: titles[key][device.language] || titles[key].en,
     body: voiceNoteUrl && key === "announcements" ? (voiceBodies[device.language] || voiceBodies.en) : (bodies[key][device.language] || bodies[key].en)
-  }), notificationData, env);
-  return json({ ...delivery, registeredDevices: rows.filter(row => row.document).length, eligibleDevices: devices.length }, 200, origin);
+  }), notificationData, env, inbox.badgeCounts);
+  return json({ ...delivery, ...inbox, registeredAccounts: accounts.length, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
 }
 async function uploadAuth(env) {
   const token = crypto.randomUUID();
@@ -354,6 +489,19 @@ async function handleRequest(request, env) {
   if (url.pathname === "/register-device") return registerDevice(request, env, origin);
   if (url.pathname === "/notify-prayer-reply") return notifyPrayerReply(request, env, origin);
   if (url.pathname === "/notify-content") return notifyContentUpdate(request, env, origin);
+  if (url.pathname === "/notification-badge") {
+    const auth = await lookupFirebaseUser(request, env);
+    if (auth?.error) return json({ error: auth.error }, 401, origin);
+    if (!auth) return json({ error: "Please sign in first." }, 401, origin);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
+    if (body.action === "read") {
+      if (!Array.isArray(body.ids) || body.ids.length > 450 || body.ids.some(id => typeof id !== "string" || !/^[A-Za-z0-9_-]{8,150}$/.test(id))) return json({ error: "Invalid notification IDs." }, 400, origin);
+      return json(await badgeCounterRequest(env, auth.user.localId, "read", body.ids), 200, origin);
+    }
+    if (body.action === "get") return json(await badgeCounterRequest(env, auth.user.localId, "get"), 200, origin);
+    return json({ error: "Invalid badge action." }, 400, origin);
+  }
   const priestCheck = await verifyPriest(request, env);
   if (!priestCheck.ok) return json({ error: priestCheck.error }, 403, origin);
 
