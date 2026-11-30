@@ -193,6 +193,13 @@ export default function App() {
           onShouldStartLoadWithRequest={handleNavigation}
           onMessage={async (event) => {
             try {
+              // Never expose native capabilities to messages from an untrusted page.
+              // Android's bundled parish site is intentionally loaded from this exact file:// path.
+              const messageSource = event.nativeEvent?.url || '';
+              if (!isTrustedParishUrl(messageSource)) {
+                console.warn('Ignored WebView message from an untrusted URL.');
+                return;
+              }
               const message = JSON.parse(event.nativeEvent.data || '{}');
               if (message.type === 'SYNC_NOTIFICATION_BADGE' && typeof message.count === 'number' && Number.isFinite(message.count)) {
                 const badgeCount = Math.max(0, Math.min(999, Math.trunc(Number(message.count))));
