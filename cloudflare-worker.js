@@ -138,7 +138,10 @@ async function listParishionerAccounts(idToken, env) {
     url.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const response = await fetch(url, { headers: { "Authorization": "Bearer " + idToken } });
-    if (!response.ok) return { error: "Could not list registered parishioner accounts (Firestore HTTP " + response.status + "): " + (await response.text()).slice(0, 500) };
+    if (!response.ok) {
+      console.warn("Firestore parishioner account lookup failed (HTTP " + response.status + ").");
+      return { error: "Could not load parishioner accounts. Please try again." };
+    }
     const page = await response.json();
     for (const document of page.documents || []) {
       const uid = (document.name || "").split("/documents/users/")[1] || "";
@@ -388,10 +391,8 @@ async function notifyContentUpdate(request, env, origin) {
   const queryResponse = await fetch(queryUrl, { method: "POST", headers: { "Authorization": "Bearer " + auth.idToken, "Content-Type": "application/json" },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "devices", allDescendants: true }], limit: 1000 } }) });
   if (!queryResponse.ok) {
-    const detail = (await queryResponse.text()).slice(0, 900);
-    return json({
-      error: "Could not load registered parishioner devices (Firestore HTTP " + queryResponse.status + "): " + detail
-    }, 502, origin);
+    console.warn("Firestore device lookup failed (HTTP " + queryResponse.status + ").");
+    return json({ error: "Could not load parishioner devices. Please try again." }, 502, origin);
   }
   const rows = await queryResponse.json();
   const accountResult = await listParishionerAccounts(auth.idToken, env);
