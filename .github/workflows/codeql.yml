@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Validate Cloudflare Worker JavaScript syntax
+        run: node --input-type=module --check < cloudflare-worker.js
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
