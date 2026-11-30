@@ -113,7 +113,7 @@ export default function App() {
       }
       if (action === 'share') {
         if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device');
-        const ext = (parsed.pathname.match(/\\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
+        const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
         const fileUri = `${FileSystem.cacheDirectory}parish-video-share-${Date.now()}.${ext}`;
         const download = await FileSystem.downloadAsync(url, fileUri);
         if (!download?.uri) throw new Error('Video download failed');
@@ -161,7 +161,7 @@ export default function App() {
       const parsed = new URL(url);
       if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
       if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device');
-      const ext = (parsed.pathname.match(/\\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
+      const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-share-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
       if (!download?.uri) throw new Error('Photo download failed');
