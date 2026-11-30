@@ -107,14 +107,14 @@ export default function App() {
   const handleParishVideo = async (url, action) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) {
+      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) {
         throw new Error('Invalid parish video URL');
       }
       if (action === 'share') {
         await Share.share({ message: url, title: 'Notre-Dame-du-Secours - video' });
         return;
       }
-      const ext = (parsed.pathname.match(/\\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
+      const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
       if (!download?.uri || !(await Sharing.isAvailableAsync())) {
@@ -132,8 +132,8 @@ export default function App() {
   const saveParishPhoto = async (url) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
-      const ext = (parsed.pathname.match(/\\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
+      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
+      const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
       if (!download?.uri || !(await Sharing.isAvailableAsync())) throw new Error('Photo could not be downloaded or saved on this device');
@@ -149,7 +149,7 @@ export default function App() {
   const shareParishPhoto = async (url) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
+      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
       await Share.share({ message: url, title: 'Notre-Dame-du-Secours - photo' });
     } catch (error) {
       console.warn('Parish photo sharing failed:', error?.message || error);
