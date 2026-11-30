@@ -60,8 +60,9 @@ async function createNotificationInboxEntries(idToken, userIds, category, sectio
   let created = 0, failed = 0;
   const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/";
   for (const uid of uniqueUsers) {
-    const language = translations[uid]?.language || "en";
-    const copy = translations[uid]?.copy || translations.default || { title: "Parish notification", body: "A new parish notification is available." };
+    const recipientCopy = translations[uid] || translations.default || {};
+    const language = recipientCopy.language || "en";
+    const copy = recipientCopy.copy || translations[language] || translations.default || { title: "Parish notification", body: "A new parish notification is available." };
     const notificationId = crypto.randomUUID();
     const url = new URL(base + "users/" + encodeURIComponent(uid) + "/notificationInbox/" + notificationId);
     url.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
@@ -244,7 +245,8 @@ async function notifyPrayerReply(request, env, origin) {
     it: { title: "Notre-Dame-du-Secours", body: "Il parroco ha risposto alla tua intenzione di preghiera." }
   };
   const delivery = await deliverPushNotifications(devices, device => translations[device.language] || translations.en, { type: "prayer_reply", section: "prayerRequests", requestId }, env);
-  const inboxCopy = Object.fromEntries(["ar","en","fr","it"].map(language => [language, { language, copy: translations[language] || translations.en }]));
+  const recipientLanguage = devices.find(device => device.userId === requestData.userId)?.language || "en";
+  const inboxCopy = { [requestData.userId]: { language: recipientLanguage, copy: translations[recipientLanguage] || translations.en } };
   const inbox = await createNotificationInboxEntries(auth.idToken, [requestData.userId], "prayerReplies", "prayerRequests", inboxCopy, { type: "prayer_reply", requestId }, env);
   return json({ ...delivery, ...inbox }, 200, origin);
 }
