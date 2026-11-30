@@ -24,7 +24,7 @@ jobs:
             echo "Missing VITE_FIREBASE_API_KEY in GitHub Actions secrets or variables."
             exit 1
           fi
-      - uses: cloudflare/wrangler-action@v3
+      - uses: cloudflare/wrangler-action@v4
         env:
           FIREBASE_WEB_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
         with:
