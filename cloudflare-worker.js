@@ -38,7 +38,8 @@ async function badgeCounterRequest(env, uid, action, ids = []) {
   if (!response.ok) throw new Error("Notification badge counter failed (" + response.status + ").");
   return response.json();
 }
-\nconst APP_ORIGIN = "https://danatstores-wq.github.io";
+
+const APP_ORIGIN = "https://danatstores-wq.github.io";
 const ALLOWED_ORIGINS = new Set([APP_ORIGIN, "null", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1", "https://appassets.androidplatform.net"]);
 const ADMIN_EMAIL = "notredamedusecours5@gmail.com";
 const FIREBASE_PROJECT = "notre-dame-du-secours";
