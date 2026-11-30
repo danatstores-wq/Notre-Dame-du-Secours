@@ -22,7 +22,6 @@ function getParishMediaClickHandler() {
 }
 
 async function clickNativeButton(className, attribute, url) {
-  let handler;
   const sent = [];
   const button = {
     disabled: false,
@@ -33,7 +32,7 @@ async function clickNativeButton(className, attribute, url) {
     closest(selector) { return selector === className ? button : null; },
   };
   const context = {
-    document: { addEventListener(type, callback) { if (type === 'click') handler = callback; } },
+    document: {},
     window: { ReactNativeWebView: { postMessage(message) { sent.push(JSON.parse(message)); } } },
     navigator: {},
     setTimeout,
@@ -42,8 +41,8 @@ async function clickNativeButton(className, attribute, url) {
     Blob,
     console,
   };
-  vm.runInNewContext('(' + getParishMediaClickHandler() + ')', context);
-  assert.equal(typeof handler, 'function', 'click handler registered');
+  const handler = vm.runInNewContext('(' + getParishMediaClickHandler() + ')', context);
+  assert.equal(typeof handler, 'function', 'click handler is executable');
   await handler({ target });
   return { sent, button };
 }
