@@ -1,0 +1,35 @@
+name: Parish media action tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/android-media-actions
+    paths:
+      - "index.html"
+      - "mobile-app/App.js"
+      - "mobile-app/package.json"
+      - "mobile-app/tests/**"
+      - ".github/workflows/test-media-actions.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  media-action-tests:
+    name: Verify parish photo and video action wiring
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.3.0"
+
+      - name: Run media action tests
+        run: npm test
