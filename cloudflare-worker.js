@@ -54,6 +54,33 @@ async function verifyPriest(request, env) {
 function firestoreFieldsToPlain(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, firestoreToPlain(value)]));
 }
+
+async function createNotificationInboxEntries(idToken, userIds, category, section, translations, data, env) {
+  const uniqueUsers = [...new Set((userIds || []).filter(Boolean))];
+  let created = 0, failed = 0;
+  const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/";
+  for (const uid of uniqueUsers) {
+    const language = translations[uid]?.language || "en";
+    const copy = translations[uid]?.copy || translations.default || { title: "Parish notification", body: "A new parish notification is available." };
+    const notificationId = crypto.randomUUID();
+    const url = new URL(base + "users/" + encodeURIComponent(uid) + "/notificationInbox/" + notificationId);
+    url.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+    const fields = {
+      category: { stringValue: category },
+      section: { stringValue: section },
+      title: { stringValue: copy.title },
+      body: { stringValue: copy.body },
+      createdAt: { timestampValue: new Date().toISOString() },
+      read: { booleanValue: false },
+      data: { mapValue: { fields: Object.fromEntries(Object.entries(data || {}).filter(([key, value]) => typeof value === "string").map(([key, value]) => [key, { stringValue: value }])) } }
+    };
+    try {
+      const response = await fetch(url, { method: "PATCH", headers: { "Authorization": "Bearer " + idToken, "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
+      if (response.ok) created++; else { failed++; console.warn("Notification inbox write failed:", response.status, (await response.text()).slice(0, 240)); }
+    } catch (error) { failed++; console.warn("Notification inbox write error:", String(error?.message || error).slice(0, 240)); }
+  }
+  return { inboxCreated: created, inboxFailed: failed };
+}
 function base64UrlBytes(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -203,15 +230,23 @@ async function notifyPrayerReply(request, env, origin) {
   devicesUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY); devicesUrl.searchParams.set("pageSize", "100");
   const devicesResponse = await fetch(devicesUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
   if (!devicesResponse.ok) return json({ error: "Could not load the requester's registered devices." }, 502, origin);
-  const devices = ((await devicesResponse.json()).documents || []).map(doc => firestoreFieldsToPlain(doc.fields))
-    .filter(device => device.token && device.preferences?.prayerReplies !== false);
+  const deviceDocs = (await devicesResponse.json()).documents || [];
+  const devices = deviceDocs.map(doc => {
+    const device = firestoreFieldsToPlain(doc.fields);
+    const path = doc.name.split("/documents/users/")[1] || "";
+    device.userId = path.split("/")[0];
+    return device;
+  }).filter(device => device.token && device.preferences?.prayerReplies !== false);
   const translations = {
     ar: { title: "كنيسة سيدة المعونات", body: "أرسل كاهن الرعية رداً على طلب الصلاة." },
     en: { title: "Notre-Dame-du-Secours", body: "The parish priest has replied to your prayer request." },
     fr: { title: "Notre-Dame-du-Secours", body: "Le curé a répondu à votre intention de prière." },
     it: { title: "Notre-Dame-du-Secours", body: "Il parroco ha risposto alla tua intenzione di preghiera." }
   };
-  return json(await deliverPushNotifications(devices, device => translations[device.language] || translations.en, { type: "prayer_reply", requestId }, env), 200, origin);
+  const delivery = await deliverPushNotifications(devices, device => translations[device.language] || translations.en, { type: "prayer_reply", section: "prayerRequests", requestId }, env);
+  const inboxCopy = Object.fromEntries(["ar","en","fr","it"].map(language => [language, { language, copy: translations[language] || translations.en }]));
+  const inbox = await createNotificationInboxEntries(auth.idToken, [requestData.userId], "prayerReplies", "prayerRequests", inboxCopy, { type: "prayer_reply", requestId }, env);
+  return json({ ...delivery, ...inbox }, 200, origin);
 }
 async function notifyContentUpdate(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
@@ -279,7 +314,15 @@ async function notifyContentUpdate(request, env, origin) {
     title: titles[key][device.language] || titles[key].en,
     body: voiceNoteUrl && key === "announcements" ? (voiceBodies[device.language] || voiceBodies.en) : (bodies[key][device.language] || bodies[key].en)
   }), notificationData, env);
-  return json({ ...delivery, registeredDevices: rows.filter(row => row.document).length, eligibleDevices: devices.length }, 200, origin);
+  const inboxTranslations = {};
+  for (const device of devices) {
+    const userId = device.userId;
+    if (!userId) continue;
+    const language = device.language || "en";
+    inboxTranslations[userId] = { language, copy: { title: titles[key][language] || titles[key].en, body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en) } };
+  }
+  const inbox = await createNotificationInboxEntries(auth.idToken, devices.map(device => device.userId), key, key, inboxTranslations, notificationData, env);
+  return json({ ...delivery, ...inbox, registeredDevices: rows.filter(row => row.document).length, eligibleDevices: devices.length }, 200, origin);
 }
 async function uploadAuth(env) {
   const token = crypto.randomUUID();
