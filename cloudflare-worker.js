@@ -8,6 +8,27 @@ export class NotificationBadgeCounter {
     let body;
     try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
     return this.state.storage.transaction(async txn => {
+      if (body.action === "rateLimit") {
+        const bucket = String(body.bucket || "");
+        const limit = Number(body.limit);
+        const windowMs = Number(body.windowMs);
+        if (!/^[a-z0-9-]{1,40}$/.test(bucket) || !Number.isInteger(limit) || limit < 1 || limit > 1000 || !Number.isInteger(windowMs) || windowMs < 1000 || windowMs > 3600000) {
+          return Response.json({ error: "Invalid rate-limit configuration" }, { status: 400 });
+        }
+        const now = Date.now();
+        const key = "rate:" + bucket;
+        const current = await txn.get(key);
+        if (!current || current.resetAt <= now) {
+          await txn.put(key, { count: 1, resetAt: now + windowMs });
+          return Response.json({ allowed: true, remaining: limit - 1 });
+        }
+        if (current.count >= limit) {
+          return Response.json({ allowed: false, retryAfterMs: Math.max(1000, current.resetAt - now) });
+        }
+        current.count += 1;
+        await txn.put(key, current);
+        return Response.json({ allowed: true, remaining: limit - current.count });
+      }
       const count = Number(await txn.get("unreadCount") || 0);
       if (body.action === "get") return Response.json({ count });
       const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter(id => typeof id === "string" && /^[A-Za-z0-9_-]{8,150}$/.test(id)))].slice(0, 450) : [];
@@ -38,6 +59,16 @@ async function badgeCounterRequest(env, uid, action, ids = []) {
   if (!response.ok) throw new Error("Notification badge counter failed (" + response.status + ").");
   return response.json();
 }
+async function enforceRateLimit(env, identity, bucket, limit, windowMs) {
+  const id = env.NOTIFICATION_BADGES.idFromName(identity);
+  const stub = env.NOTIFICATION_BADGES.get(id);
+  const response = await stub.fetch("https://notification-badge.internal/", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "rateLimit", bucket, limit, windowMs })
+  });
+  if (!response.ok) throw new Error("Rate-limit service failed (" + response.status + ").");
+  return response.json();
+}
 
 const APP_ORIGIN = "https://danatstores-wq.github.io";
 const ALLOWED_ORIGINS = new Set([APP_ORIGIN, "null", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1", "https://appassets.androidplatform.net"]);
@@ -58,7 +89,7 @@ function cors(origin) {
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
-    headers: { "Content-Type": "application/json", ...cors(origin) }
+    headers: { "Content-Type": "application/json", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", ...cors(origin) }
   });
 }
 function basicAuth(env) {
@@ -486,6 +517,13 @@ async function handleRequest(request, env) {
   const isHeaderlessDeviceRegistration = !origin && request.method === "POST" && url.pathname === "/register-device";
   if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessDeviceRegistration) return json({ error: "Forbidden origin: " + (origin || "(missing)"), receivedOrigin: origin || "(missing)" }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ipLimit = await enforceRateLimit(env, "ip:" + clientIp, "requests", 180, 60000);
+  if (!ipLimit.allowed) return json({ error: "Too many requests. Please wait and try again." }, 429, origin);
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > 512 * 1024) return json({ error: "Request body is too large." }, 413, origin);
+  const actualLength = (await request.clone().arrayBuffer()).byteLength;
+  if (actualLength > 512 * 1024) return json({ error: "Request body is too large." }, 413, origin);
   if (url.pathname === "/register-device") return registerDevice(request, env, origin);
   if (url.pathname === "/notify-prayer-reply") return notifyPrayerReply(request, env, origin);
   if (url.pathname === "/notify-content") return notifyContentUpdate(request, env, origin);
@@ -493,6 +531,8 @@ async function handleRequest(request, env) {
     const auth = await lookupFirebaseUser(request, env);
     if (auth?.error) return json({ error: auth.error }, 401, origin);
     if (!auth) return json({ error: "Please sign in first." }, 401, origin);
+    const badgeLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "badge", 90, 60000);
+    if (!badgeLimit.allowed) return json({ error: "Too many notification requests. Please wait and try again." }, 429, origin);
     let body;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
     if (body.action === "read") {
@@ -504,6 +544,8 @@ async function handleRequest(request, env) {
   }
   const priestCheck = await verifyPriest(request, env);
   if (!priestCheck.ok) return json({ error: priestCheck.error }, 403, origin);
+  const adminLimit = await enforceRateLimit(env, "user:" + priestCheck.uid, "admin-actions", 20, 60000);
+  if (!adminLimit.allowed) return json({ error: "Too many administrative requests. Please wait and try again." }, 429, origin);
 
   if (url.pathname === "/upload-auth") {
     return json(await uploadAuth(env), 200, origin);
@@ -548,11 +590,12 @@ export default {
   async fetch(request, env) {
     try { return await handleRequest(request, env); }
     catch (error) {
+      console.error("Parish API request failed:", error);
       const origin = request.headers.get("Origin") || "";
-      return json({ error: error.message || "Worker error." }, 500, origin);
+      return json({ error: "The request could not be completed. Please try again." }, 500, origin);
     }
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(cleanupExpiredFiles(env));
+    ctx.waitUntil(cleanupExpiredFiles(env).catch(error => console.error("Scheduled media cleanup failed:", error)));
   }
 };
