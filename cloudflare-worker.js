@@ -382,7 +382,7 @@ async function notifyContentUpdate(request, env, origin) {
   if (!Array.isArray(entries) || !entries.length) return json({ sent: 0, failed: 0, pendingApple: 0, message: "No published items were found." }, 200, origin);
   entries = entries.slice().sort((a, b) => String(b.date || b.startDate || "").localeCompare(String(a.date || a.startDate || "")));
   const titles = {
-    announcements: { ar: "إعلان جديد من كاهن الرعية", en: "New parish announcement", fr: "Nouvelle annonce paroissiale", it: "Nuovo avviso parrocchiale" },
+    announcements: { ar: "إعلان رعوي جديد", en: "New Parish Announcement", fr: "Nouvelle annonce paroissiale", it: "Nuovo avviso parrocchiale" },
     parishLife: { ar: "تحديث جديد في حياة الرعية", en: "New parish life update", fr: "Nouvelle actualité paroissiale", it: "Nuovo aggiornamento della vita parrocchiale" },
     massSchedule: { ar: "تحديث مواعيد القداديس", en: "Mass schedule updated", fr: "Horaires des Messes mis à jour", it: "Orari delle Messe aggiornati" }
   };
