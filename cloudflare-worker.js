@@ -108,8 +108,8 @@ async function lookupFirebaseUser(request, env) {
   let data = {};
   try { data = responseText ? JSON.parse(responseText) : {}; } catch {}
   if (!response.ok) {
-    const firebaseReason = data.error && data.error.message ? String(data.error.message) : "No error details returned";
-    return { error: "Firebase token verification failed (HTTP " + response.status + "): " + firebaseReason };
+    console.warn("Firebase token verification rejected a request (HTTP " + response.status + ").");
+    return { error: "Sign-in verification failed. Please sign out and sign in again." };
   }
   const user = data.users && data.users[0];
   if (!user) return { error: "Firebase did not return an account for this login. Please sign out and sign in again." };
@@ -254,8 +254,8 @@ async function registerDevice(request, env, origin) {
     } })
   });
   if (!response.ok) {
-    const detail = await response.text();
-    return json({ error: "Could not save this device token: " + detail.slice(0, 300) }, response.status, origin);
+    console.warn("Firebase device-token write failed (HTTP " + response.status + ").");
+    return json({ error: "Could not save this device token. Please try again." }, 502, origin);
   }
   return json({ registered: true, platform, preferences }, 200, origin);
 }
@@ -517,7 +517,7 @@ async function handleRequest(request, env) {
   // Permit that headerless request only for device registration; Firebase ID-token
   // verification in registerDevice remains mandatory. All other routes keep the allowlist.
   const isHeaderlessDeviceRegistration = !origin && request.method === "POST" && url.pathname === "/register-device";
-  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessDeviceRegistration) return json({ error: "Forbidden origin: " + (origin || "(missing)"), receivedOrigin: origin || "(missing)" }, 403, origin);
+  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessDeviceRegistration) return json({ error: "Forbidden origin." }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
   const ipLimit = await enforceRateLimit(env, "ip:" + clientIp, "requests", 180, 60000);
