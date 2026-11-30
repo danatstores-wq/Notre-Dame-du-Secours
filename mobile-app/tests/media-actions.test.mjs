@@ -99,7 +99,7 @@ test('native video handler validates the URL, downloads a non-empty file, and ch
   const videoHandler = app.slice(app.indexOf('const handleParishVideo'), app.indexOf('const saveParishPhoto'));
   assert.ok(videoHandler.includes(String.raw`!/(^|\.)imagekit\.io$/.test(parsed.hostname)`), 'video URL validation accepts ImageKit hostnames');
   assert.ok(videoHandler.includes(String.raw`parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)`), 'video extension detection uses a literal dot');
-  assert.match(app, /FileSystem\.downloadAsync\(url, fileUri\)/);
+  assert.match(app, /downloadMediaWithProgress\(url, fileUri, 'Downloading parish video/);
   assert.match(app, /download\.status < 200 \|\| download\.status >= 300/);
   assert.match(app, /FileSystem\.getInfoAsync\(download\.uri\)/);
   assert.match(app, /!fileInfo\.exists \|\| !fileInfo\.size/);
