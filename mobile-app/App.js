@@ -108,33 +108,40 @@ export default function App() {
   const handleParishVideo = async (url, action) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) {
+      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) {
         throw new Error('Invalid parish video URL');
       }
+      if (action === 'share' && !(await Sharing.isAvailableAsync())) {
+        throw new Error('File sharing is not available on this device');
+      }
+
+      const requestedExt = parsed.pathname.match(/\\.(mp4|mov|webm|m4v)$/i)?.[1]?.toLowerCase();
+      const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${requestedExt || 'mp4'}`;
+      const download = await FileSystem.downloadAsync(url, fileUri);
+      if (!download?.uri || download.status < 200 || download.status >= 300) {
+        throw new Error(`The video download failed (HTTP ${download?.status || 'no response'})`);
+      }
+      const fileInfo = await FileSystem.getInfoAsync(download.uri);
+      if (!fileInfo.exists || !fileInfo.size) {
+        throw new Error('The parish server returned an empty video file');
+      }
+
+      const contentType = download.headers?.['Content-Type'] || download.headers?.['content-type'] || '';
+      const ext = requestedExt || (contentType.includes('webm') ? 'webm' : contentType.includes('quicktime') ? 'mov' : 'mp4');
+      const mimeType = ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4';
+
       if (action === 'share') {
-        if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device');
-        const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
-        const fileUri = `${FileSystem.cacheDirectory}parish-video-share-${Date.now()}.${ext}`;
-        const download = await FileSystem.downloadAsync(url, fileUri);
-        if (!download?.uri || download.status < 200 || download.status >= 300) {
-          throw new Error('The video could not be downloaded from the parish server');
-        }
         await Sharing.shareAsync(download.uri, {
-          mimeType: ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4',
+          mimeType,
           dialogTitle: 'Share parish video',
           UTI: 'public.movie',
         });
         return;
       }
-      const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
-      const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${ext}`;
-      const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri || download.status < 200 || download.status >= 300) {
-        throw new Error('The video could not be downloaded from the parish server');
-      }
+
       const permission = await MediaLibrary.requestPermissionsAsync(false, ['video']);
-      if (!permission.granted) throw new Error('Allow photo and video access to save parish videos');
-      await MediaLibrary.saveToLibraryAsync(download.uri);
+      if (!permission.granted) throw new Error('Allow video access to save parish videos');
+      await MediaLibrary.createAssetAsync(download.uri);
       Alert.alert('Saved', 'The parish video was saved to your device gallery.');
     } catch (error) {
       console.warn('Parish video action failed:', error?.message || error);
