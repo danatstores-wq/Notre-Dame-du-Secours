@@ -506,6 +506,18 @@ async function isReferenced(fileId, imageUrl, env) {
   return docs.some(doc => containsReference(firestoreToPlain(doc.fields || {}), fileId, imageUrl));
 }
 async function deleteImageKitFile(fileId, env) {
+  // Verify the target file is inside the parish media folder before using the
+  // private key to delete it. Fail closed if metadata cannot be verified.
+  const metadataResponse = await fetch(IMAGEKIT_API + "/files/" + encodeURIComponent(fileId), {
+    headers: { "Authorization": basicAuth(env) }
+  });
+  if (metadataResponse.status === 404) return { deleted: true, alreadyMissing: true };
+  if (!metadataResponse.ok) throw new Error("ImageKit file verification failed (" + metadataResponse.status + ").");
+  const metadata = await metadataResponse.json();
+  const filePath = String(metadata.filePath || "");
+  if (filePath !== "/parish-media" && !filePath.startsWith("/parish-media/")) {
+    throw new Error("Refusing to delete a file outside the parish media folder.");
+  }
   const response = await fetch(IMAGEKIT_API + "/files/" + encodeURIComponent(fileId), {
     method: "DELETE",
     headers: { "Authorization": basicAuth(env) }
