@@ -2210,12 +2210,12 @@ function profileShell(){
   });
   document.getElementById("parish-login-form").addEventListener("submit",async e=>{
    e.preventDefault();const email=document.getElementById("parish-login-email").value.trim(),password=document.getElementById("parish-login-password").value;
-   try{status(t.working);const remember=document.getElementById("parish-remember-me").checked;await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);const cred=await signInWithEmailAndPassword(auth,email,password);await cred.user.reload();if(!cred.user.emailVerified){await signOut(auth);status(t.verify,true);return;}const moderation=await getDoc(doc(db,"users",cred.user.uid));if(moderation.exists()&&moderation.data().prayerBlocked===true){await signOut(auth);const blockedText={ar:"تم حظر هذا الحساب من قبل إدارة الرعية. يرجى التواصل مع الكاهن.",fr:"Ce compte a été bloqué par la paroisse. Veuillez contacter le curé.",it:"Questo account è stato bloccato dalla parrocchia. Contatta il parroco.",en:"This account has been blocked by the parish. Please contact the priest."};status(blockedText[document.documentElement.lang]||blockedText.en,true);return;}status(t.signed);}
+   try{status(t.working);const remember=document.getElementById("parish-remember-me").checked;await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);const cred=await signInWithEmailAndPassword(auth,email,password);await cred.user.reload();if(!cred.user.emailVerified){await signOut(auth);status(t.verify,true);return;}const moderation=await getDoc(doc(db,"users",cred.user.uid));if(!moderation.exists()){await setDoc(doc(db,"users",cred.user.uid),{notificationPreferences:{announcements:true,massSchedule:true,parishLife:false,prayerReplies:true},language:document.documentElement.lang||"en"});}else{await updateDoc(doc(db,"users",cred.user.uid),{language:document.documentElement.lang||"en"});}if(moderation.exists()&&moderation.data().prayerBlocked===true){await signOut(auth);const blockedText={ar:"تم حظر هذا الحساب من قبل إدارة الرعية. يرجى التواصل مع الكاهن.",fr:"Ce compte a été bloqué par la paroisse. Veuillez contacter le curé.",it:"Questo account è stato bloccato dalla parrocchia. Contatta il parroco.",en:"This account has been blocked by the parish. Please contact the priest."};status(blockedText[document.documentElement.lang]||blockedText.en,true);return;}status(t.signed);}
    catch(err){status(authError(err),true);}
   });
   document.getElementById("parish-register-form").addEventListener("submit",async e=>{
    e.preventDefault();const name=document.getElementById("parish-register-name").value.trim(),email=document.getElementById("parish-register-email").value.trim(),password=document.getElementById("parish-register-password").value;
-   try{status(t.working);const cred=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(cred.user,{displayName:name});await sendEmailVerification(cred.user);await signOut(auth);status(t.verify);}
+   try{status(t.working);const cred=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(cred.user,{displayName:name});await setDoc(doc(db,"users",cred.user.uid),{notificationPreferences:{announcements:true,massSchedule:true,parishLife:false,prayerReplies:true},language:document.documentElement.lang||"en"});await sendEmailVerification(cred.user);await signOut(auth);status(t.verify);}
    catch(err){status(authError(err),true);}
   });
   document.getElementById("parish-reset-button").addEventListener("click",async()=>{
@@ -2758,7 +2758,7 @@ window.parishPush={
  },
  savePreferences:async prefs=>{
   if(!currentUser)return;const normalized={announcements:prefs.announcements!==false,massSchedule:prefs.massSchedule!==false,parishLife:prefs.parishLife===true,prayerReplies:prefs.prayerReplies!==false};
-  await setDoc(doc(db,"users",currentUser.uid),{notificationPreferences:normalized},{merge:true});
+  await setDoc(doc(db,"users",currentUser.uid),{notificationPreferences:normalized,language:document.documentElement.lang||"en"},{merge:true});
   const devices=await getDocs(collection(db,"users",currentUser.uid,"devices"));await Promise.all(devices.docs.map(item=>updateDoc(item.ref,{preferences:normalized})));
  }
 };
