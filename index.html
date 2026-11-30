@@ -2709,7 +2709,19 @@ window.parishNotifications = (() => {
   }).join("");
   box.querySelectorAll("[data-inbox-open]").forEach(button=>button.addEventListener("click",()=>open(button.dataset.inboxOpen,button.dataset.inboxSection)));
  }
- function refreshBadge(){sendBadge(cached.filter(item=>!item.read).length);}
+ async function badgeRequest(action,ids=[]){
+  if(!currentUser)return null;
+  const token=await currentUser.getIdToken();
+  const response=await fetch(PARISH_PUSH_API+"/notification-badge",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,ids})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"Badge sync failed.");
+  return result;
+ }
+ async function refreshBadge(){
+  if(!currentUser){sendBadge(0);return;}
+  try{const result=await badgeRequest("get");if(result)sendBadge(result.count);}
+  catch(error){console.warn("Could not refresh authoritative notification badge:",error);sendBadge(cached.filter(item=>!item.read).length);}
+ }
  function start(){
   const uid=currentUser?.uid||"";
   if(unsubscribe&&activeUid===uid){render();refreshBadge();return;}
@@ -2727,7 +2739,11 @@ window.parishNotifications = (() => {
  async function markRead(id){
   if(!currentUser||!id)return;
   const ref=doc(db,"users",currentUser.uid,"notificationInbox",id);
-  try{await updateDoc(ref,{read:true,readAt:serverTimestamp()});}catch(error){console.warn("Could not mark notification read:",error);}
+  try{
+   await updateDoc(ref,{read:true,readAt:serverTimestamp()});
+   await badgeRequest("read",[id]);
+   await refreshBadge();
+  }catch(error){console.warn("Could not mark notification read:",error);}
  }
  async function open(id,section){
   await markRead(id);
@@ -2738,7 +2754,11 @@ window.parishNotifications = (() => {
   if(!currentUser||!items.length)return;
   const batch=writeBatch(db);
   items.forEach(item=>batch.update(doc(db,"users",currentUser.uid,"notificationInbox",item.id),{read:true,readAt:serverTimestamp()}));
-  try{await batch.commit();}catch(error){console.warn("Could not mark notification group read:",error);}
+  try{
+   await batch.commit();
+   await badgeRequest("read",items.map(item=>item.id));
+   await refreshBadge();
+  }catch(error){console.warn("Could not mark notification group read:",error);}
  }
  async function markAll(){
   if(!currentUser)return;
