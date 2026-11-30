@@ -92,6 +92,9 @@ jobs:
           if not keystore_bytes:
               raise SystemExit("Decoded Android keystore is empty.")
           keystore_path.write_bytes(keystore_bytes)
+          import hashlib
+          print("Decoded keystore SHA-256: " + hashlib.sha256(keystore_bytes).hexdigest())
+          print("Decoded keystore size: " + str(len(keystore_bytes)) + " bytes")
 
           # Compare the Android and web Firebase client keys without printing either value.
           firebase_web_key = os.environ.get("FIREBASE_API_KEY", "")
