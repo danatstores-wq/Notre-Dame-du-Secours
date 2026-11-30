@@ -115,11 +115,9 @@ service cloud.firestore {
       allow update: if request.auth != null
         && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
-        && request.resource.data.read is bool
-        && (
-          request.resource.data.readAt == null
-          || request.resource.data.readAt is timestamp
-        );
+        && request.resource.data.read == true
+        && resource.data.read == false
+        && request.resource.data.readAt is timestamp;
 
       allow delete: if isPriest();
     }
