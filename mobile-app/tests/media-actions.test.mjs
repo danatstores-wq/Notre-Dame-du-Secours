@@ -11,7 +11,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'mobile-app/App.js'), 'utf8');
 
 function getParishMediaClickHandler() {
-  const marker = "document.addEventListener('click',";
+  const marker = "document.addEventListener('click',async function(event){";
   const start = html.indexOf(marker);
   assert.notEqual(start, -1, 'parish media click listener exists');
   const expressionStart = start + marker.length;
@@ -66,7 +66,7 @@ test('Android native bridge accepts bundled-site messages and routes both video 
   assert.match(app, /!webViewReady\.current\s*\|\|\s*\(Platform\.OS !== 'android' && !isTrustedParishUrl\(messageSource\)\)/);
   assert.match(app, /message\.type === 'DOWNLOAD_PARISH_VIDEO' \|\| message\.type === 'SHARE_PARISH_VIDEO'/);
   assert.match(app, /message\.type === 'DOWNLOAD_PARISH_VIDEO' \? 'download' : 'share'/);
-  assert.match(app, /handleParishVideo\(url, action\)/);
+  assert.match(app, /handleParishVideo\(message\.url, message\.type === 'DOWNLOAD_PARISH_VIDEO' \? 'download' : 'share'\)/);
 });
 
 test('native video handler validates the URL, downloads a non-empty file, and checks HTTP status', () => {
