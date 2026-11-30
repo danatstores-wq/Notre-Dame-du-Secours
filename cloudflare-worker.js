@@ -1,4 +1,44 @@
-const APP_ORIGIN = "https://danatstores-wq.github.io";
+
+// Durable, per-parishioner unread badge counter. A notification ID can be
+// incremented once and decremented once, so repeated reads cannot underflow.
+export class NotificationBadgeCounter {
+  constructor(state) { this.state = state; }
+  async fetch(request) {
+    if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    let body;
+    try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
+    return this.state.storage.transaction(async txn => {
+      const count = Number(await txn.get("unreadCount") || 0);
+      if (body.action === "get") return Response.json({ count });
+      const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter(id => typeof id === "string" && /^[A-Za-z0-9_-]{8,150}$/.test(id)))].slice(0, 450) : [];
+      let next = count, changed = 0;
+      if (body.action === "increment") {
+        for (const id of ids) {
+          const key = "unread:" + id;
+          if (!(await txn.get(key))) { await txn.put(key, true); next++; changed++; }
+        }
+      } else if (body.action === "read") {
+        for (const id of ids) {
+          const key = "unread:" + id;
+          if (await txn.get(key)) { await txn.delete(key); next = Math.max(0, next - 1); changed++; }
+        }
+      } else return Response.json({ error: "Invalid badge action" }, { status: 400 });
+      await txn.put("unreadCount", next);
+      return Response.json({ count: next, changed });
+    });
+  }
+}
+async function badgeCounterRequest(env, uid, action, ids = []) {
+  const id = env.NOTIFICATION_BADGES.idFromName(uid);
+  const stub = env.NOTIFICATION_BADGES.get(id);
+  const response = await stub.fetch("https://notification-badge.internal/", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, ids })
+  });
+  if (!response.ok) throw new Error("Notification badge counter failed (" + response.status + ").");
+  return response.json();
+}
+\nconst APP_ORIGIN = "https://danatstores-wq.github.io";
 const ALLOWED_ORIGINS = new Set([APP_ORIGIN, "null", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1", "https://appassets.androidplatform.net"]);
 const ADMIN_EMAIL = "notredamedusecours5@gmail.com";
 const FIREBASE_PROJECT = "notre-dame-du-secours";
@@ -84,6 +124,7 @@ async function listParishionerAccounts(idToken, env) {
 async function createNotificationInboxEntries(idToken, userIds, category, section, translations, data, env) {
   const uniqueUsers = [...new Set((userIds || []).filter(Boolean))];
   let created = 0, failed = 0;
+  const badgeCounts = {};
   const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/";
   for (const uid of uniqueUsers) {
     const recipientCopy = translations[uid] || translations.default || {};
@@ -103,10 +144,14 @@ async function createNotificationInboxEntries(idToken, userIds, category, sectio
     };
     try {
       const response = await fetch(url, { method: "PATCH", headers: { "Authorization": "Bearer " + idToken, "Content-Type": "application/json" }, body: JSON.stringify({ fields }) });
-      if (response.ok) created++; else { failed++; console.warn("Notification inbox write failed:", response.status, (await response.text()).slice(0, 240)); }
+      if (response.ok) {
+        created++;
+        try { const badge = await badgeCounterRequest(env, uid, "increment", [notificationId]); badgeCounts[uid] = badge.count; }
+        catch (error) { console.warn("Notification badge increment failed for", uid, String(error?.message || error).slice(0, 200)); }
+      } else { failed++; console.warn("Notification inbox write failed:", response.status, (await response.text()).slice(0, 240)); }
     } catch (error) { failed++; console.warn("Notification inbox write error:", String(error?.message || error).slice(0, 240)); }
   }
-  return { inboxCreated: created, inboxFailed: failed };
+  return { inboxCreated: created, inboxFailed: failed, badgeCounts };
 }
 function base64UrlBytes(bytes) {
   let binary = "";
@@ -195,7 +240,7 @@ async function getApnsProviderToken(env) {
   const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
   return unsigned + "." + base64UrlBytes(new Uint8Array(signature));
 }
-async function sendApnsNotification(deviceToken, notification, data, env, providerToken) {
+async function sendApnsNotification(deviceToken, notification, data, env, providerToken, badgeCount) {
   if (!env.APNS_BUNDLE_ID) throw new Error("APNS_BUNDLE_ID is not configured in Cloudflare.");
   const response = await fetch("https://api.push.apple.com/3/device/" + encodeURIComponent(deviceToken), {
     method: "POST",
@@ -207,13 +252,13 @@ async function sendApnsNotification(deviceToken, notification, data, env, provid
       "content-type": "application/json"
     },
     body: JSON.stringify({
-      aps: { alert: { title: notification.title, body: notification.body }, sound: "default" },
+      aps: { alert: { title: notification.title, body: notification.body }, sound: "default", ...(Number.isInteger(badgeCount) ? { badge: badgeCount } : {}) },
       ...data
     })
   });
   if (!response.ok) throw new Error("APNs rejected a notification (" + response.status + "): " + (await response.text()).slice(0, 200));
 }
-async function deliverPushNotifications(devices, notificationForDevice, data, env) {
+async function deliverPushNotifications(devices, notificationForDevice, data, env, badgeCounts = {}) {
   let sent = 0, failed = 0, pendingApple = 0, fcmToken = null, apnsToken = null, deliveryError = "";
   for (const device of devices) {
     if (!device.token) continue;
@@ -225,7 +270,7 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
           method: "POST", headers: { "Authorization": "Bearer " + fcmToken, "Content-Type": "application/json" },
           body: JSON.stringify({ message: { token: device.token, notification,
             data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
-            android: { priority: "high", notification: { channel_id: "parish-updates" } } } })
+            android: { priority: "high", notification: { channel_id: "parish-updates", ...(Number.isInteger(badgeCounts[device.userId]) ? { notification_count: badgeCounts[device.userId] } : {}) } } } })
         });
         if (response.ok) sent++; else { failed++; deliveryError = "FCM HTTP " + response.status + ": " + (await response.text()).slice(0, 300); }
       } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
@@ -233,7 +278,7 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
       if (!(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID)) { pendingApple++; continue; }
       try {
         if (!apnsToken) apnsToken = await getApnsProviderToken(env);
-        await sendApnsNotification(device.token, notification, data, env, apnsToken); sent++;
+        await sendApnsNotification(device.token, notification, data, env, apnsToken, badgeCounts[device.userId]); sent++;
       } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
     }
   }
