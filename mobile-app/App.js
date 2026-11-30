@@ -112,7 +112,16 @@ export default function App() {
         throw new Error('Invalid parish video URL');
       }
       if (action === 'share') {
-        await Share.share({ message: url, title: 'Notre-Dame-du-Secours - video' });
+        if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device');
+        const ext = (parsed.pathname.match(/\\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
+        const fileUri = `${FileSystem.cacheDirectory}parish-video-share-${Date.now()}.${ext}`;
+        const download = await FileSystem.downloadAsync(url, fileUri);
+        if (!download?.uri) throw new Error('Video download failed');
+        await Sharing.shareAsync(download.uri, {
+          mimeType: ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4',
+          dialogTitle: 'Share parish video',
+          UTI: 'public.movie',
+        });
         return;
       }
       const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
@@ -151,7 +160,16 @@ export default function App() {
     try {
       const parsed = new URL(url);
       if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
-      await Share.share({ message: url, title: 'Notre-Dame-du-Secours - photo' });
+      if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device');
+      const ext = (parsed.pathname.match(/\\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
+      const fileUri = `${FileSystem.cacheDirectory}parish-photo-share-${Date.now()}.${ext}`;
+      const download = await FileSystem.downloadAsync(url, fileUri);
+      if (!download?.uri) throw new Error('Photo download failed');
+      await Sharing.shareAsync(download.uri, {
+        mimeType: ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg',
+        dialogTitle: 'Share parish photo',
+        UTI: ext === 'png' ? 'public.png' : 'public.image',
+      });
     } catch (error) {
       console.warn('Parish photo sharing failed:', error?.message || error);
     }
