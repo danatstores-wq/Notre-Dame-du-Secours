@@ -66,10 +66,13 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/notre-dame-release.keystore
         run: |
           python - <<'PY'
           import base64
+          import hmac
+          import json
           import os
           from pathlib import Path
 
@@ -89,6 +92,17 @@ jobs:
           if not keystore_bytes:
               raise SystemExit("Decoded Android keystore is empty.")
           keystore_path.write_bytes(keystore_bytes)
+
+          # Compare the Android and web Firebase client keys without printing either value.
+          firebase_web_key = os.environ.get("FIREBASE_API_KEY", "")
+          google_services = json.loads(Path("google-services.json").read_text(encoding="utf-8"))
+          android_keys = google_services.get("client", [{}])[0].get("api_key", [])
+          android_key = next((item.get("current_key", "") for item in android_keys if item.get("current_key")), "")
+          if firebase_web_key and android_key:
+              same_key = hmac.compare_digest(firebase_web_key, android_key)
+              print("Firebase API key comparison: " + ("same key is used by Android and web." if same_key else "Android and web use different keys."))
+          else:
+              print("Firebase API key comparison skipped because one configuration key is unavailable.")
 
           # Validate each signing value before Gradle spends time compiling.
           import subprocess
