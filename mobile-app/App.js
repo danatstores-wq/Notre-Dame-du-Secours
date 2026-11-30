@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, Linking, PermissionsAndroid, Platform, Pressable, Share,
+  ActivityIndicator, Alert, BackHandler, Linking, PermissionsAndroid, Platform, Pressable, Share,
   StatusBar, StyleSheet, Text, View,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import * as MediaLibrary from 'expo-media-library';
 import * as Notifications from 'expo-notifications';
 
 Notifications.setNotificationHandler({
@@ -22,6 +23,20 @@ const WEBSITE_URL = 'https://danatstores-wq.github.io/Notre-Dame-du-Secours/';
 const ANDROID_BUNDLED_SITE = 'file:///android_asset/site/index.html';
 const BACKGROUND = '#101a31';
 const GOLD = '#c8a96a';
+
+function isTrustedParishUrl(value) {
+  try {
+    const url = new URL(value);
+    if (Platform.OS === 'android' && url.protocol === 'file:') {
+      return url.pathname.startsWith('/android_asset/site/');
+    }
+    return url.protocol === 'https:'
+      && url.hostname === 'danatstores-wq.github.io'
+      && url.pathname.startsWith('/Notre-Dame-du-Secours/');
+  } catch {
+    return false;
+  }
+}
 
 export default function App() {
   const webViewRef = useRef(null);
@@ -82,59 +97,60 @@ export default function App() {
 
   const handleNavigation = useCallback((request) => {
     const url = request.url || '';
+    if (request.isTopFrame === false) return false;
+    if (isTrustedParishUrl(url)) return true;
     if (url.startsWith('mailto:') || url.startsWith('tel:')) {
       Linking.openURL(url).catch(() => {});
-      return false;
     }
-    return true;
+    return false;
   }, []);
 
   const handleParishVideo = async (url, action) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) {
+      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) {
         throw new Error('Invalid parish video URL');
       }
       if (action === 'share') {
         await Share.share({ message: url, title: 'Notre-Dame-du-Secours - video' });
         return;
       }
-      const ext = (parsed.pathname.match(/\\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
+      const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri || !(await Sharing.isAvailableAsync())) {
-        throw new Error('Video download is not available on this device');
-      }
-      await Sharing.shareAsync(download.uri, {
-        mimeType: ext === 'mov' ? 'video/quicktime' : `video/${ext === 'm4v' ? 'mp4' : ext}`,
-        dialogTitle: 'Save parish video',
-      });
+      if (!download?.uri) throw new Error('Video download failed');
+      const permission = await MediaLibrary.requestPermissionsAsync(false, ['video']);
+      if (!permission.granted) throw new Error('Allow photo and video access to save parish videos');
+      await MediaLibrary.saveToLibraryAsync(download.uri);
+      Alert.alert('Saved', 'The parish video was saved to your device gallery.');
     } catch (error) {
       console.warn('Parish video action failed:', error?.message || error);
+      Alert.alert('Video not saved', error?.message || 'Could not save this parish video.');
     }
   };
 
   const saveParishPhoto = async (url) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
-      const ext = (parsed.pathname.match(/\\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
+      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
+      const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri || !(await Sharing.isAvailableAsync())) throw new Error('Photo could not be downloaded or saved on this device');
-      await Sharing.shareAsync(download.uri, {
-        mimeType: `image/${ext === 'jpg' ? 'jpeg' : ext}`,
-        dialogTitle: 'Save parish photo',
-      });
+      if (!download?.uri) throw new Error('Photo download failed');
+      const permission = await MediaLibrary.requestPermissionsAsync(false, ['photo']);
+      if (!permission.granted) throw new Error('Allow photo access to save parish photos');
+      await MediaLibrary.saveToLibraryAsync(download.uri);
+      Alert.alert('Saved', 'The parish photo was saved to your device gallery.');
     } catch (error) {
       console.warn('Parish photo download failed:', error?.message || error);
+      Alert.alert('Photo not saved', error?.message || 'Could not save this parish photo.');
     }
   };
 
   const shareParishPhoto = async (url) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
+      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
       await Share.share({ message: url, title: 'Notre-Dame-du-Secours - photo' });
     } catch (error) {
       console.warn('Parish photo sharing failed:', error?.message || error);
@@ -160,7 +176,7 @@ export default function App() {
           ref={webViewRef}
           source={source}
           style={styles.webView}
-          originWhitelist={['*']}
+          originWhitelist={['https://danatstores-wq.github.io/*', 'file://*']}
           javaScriptEnabled
           mediaPlaybackRequiresUserAction={false}
           allowsInlineMediaPlayback
@@ -172,12 +188,19 @@ export default function App() {
           setSupportMultipleWindows={false}
           allowFileAccess={Platform.OS === 'android'}
           allowFileAccessFromFileURLs={Platform.OS === 'android'}
-          allowUniversalAccessFromFileURLs={Platform.OS === 'android'}
-          mixedContentMode="always"
+          allowUniversalAccessFromFileURLs={false}
+          mixedContentMode="never"
           cacheEnabled
           onShouldStartLoadWithRequest={handleNavigation}
           onMessage={async (event) => {
             try {
+              // Never expose native capabilities to messages from an untrusted page.
+              // Android's bundled parish site is intentionally loaded from this exact file:// path.
+              const messageSource = event.nativeEvent?.url || '';
+              if (!isTrustedParishUrl(messageSource)) {
+                console.warn('Ignored WebView message from an untrusted URL.');
+                return;
+              }
               const message = JSON.parse(event.nativeEvent.data || '{}');
               if (message.type === 'SYNC_NOTIFICATION_BADGE' && typeof message.count === 'number' && Number.isFinite(message.count)) {
                 const badgeCount = Math.max(0, Math.min(999, Math.trunc(Number(message.count))));

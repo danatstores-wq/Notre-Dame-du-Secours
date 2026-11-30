@@ -1,0 +1,64 @@
+name: Dependency Security Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile-app/package.json'
+      - 'mobile-app/package-lock.json'
+      - '.github/workflows/dependency-security-audit.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mobile-app/package.json'
+      - 'mobile-app/package-lock.json'
+      - '.github/workflows/dependency-security-audit.yml'
+  schedule:
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.3.0'
+      - name: Generate lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Audit dependencies for high and critical vulnerabilities
+        run: npm audit --audit-level=high
+
+  propose-lockfile:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.3.0'
+      - name: Generate lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Propose reproducible dependency lockfile
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/add-mobile-package-lock
+          delete-branch: true
+          commit-message: 'Add reproducible mobile app dependency lockfile'
+          title: 'Add mobile app dependency lockfile'
+          body: 'Generated with npm without running package scripts. Review the dependency tree before merging.'
+          add-paths: mobile-app/package-lock.json

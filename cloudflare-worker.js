@@ -8,6 +8,27 @@ export class NotificationBadgeCounter {
     let body;
     try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
     return this.state.storage.transaction(async txn => {
+      if (body.action === "rateLimit") {
+        const bucket = String(body.bucket || "");
+        const limit = Number(body.limit);
+        const windowMs = Number(body.windowMs);
+        if (!/^[a-z0-9-]{1,40}$/.test(bucket) || !Number.isInteger(limit) || limit < 1 || limit > 1000 || !Number.isInteger(windowMs) || windowMs < 1000 || windowMs > 3600000) {
+          return Response.json({ error: "Invalid rate-limit configuration" }, { status: 400 });
+        }
+        const now = Date.now();
+        const key = "rate:" + bucket;
+        const current = await txn.get(key);
+        if (!current || current.resetAt <= now) {
+          await txn.put(key, { count: 1, resetAt: now + windowMs });
+          return Response.json({ allowed: true, remaining: limit - 1 });
+        }
+        if (current.count >= limit) {
+          return Response.json({ allowed: false, retryAfterMs: Math.max(1000, current.resetAt - now) });
+        }
+        current.count += 1;
+        await txn.put(key, current);
+        return Response.json({ allowed: true, remaining: limit - current.count });
+      }
       const count = Number(await txn.get("unreadCount") || 0);
       if (body.action === "get") return Response.json({ count });
       const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter(id => typeof id === "string" && /^[A-Za-z0-9_-]{8,150}$/.test(id)))].slice(0, 450) : [];
@@ -38,6 +59,16 @@ async function badgeCounterRequest(env, uid, action, ids = []) {
   if (!response.ok) throw new Error("Notification badge counter failed (" + response.status + ").");
   return response.json();
 }
+async function enforceRateLimit(env, identity, bucket, limit, windowMs) {
+  const id = env.NOTIFICATION_BADGES.idFromName(identity);
+  const stub = env.NOTIFICATION_BADGES.get(id);
+  const response = await stub.fetch("https://notification-badge.internal/", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "rateLimit", bucket, limit, windowMs })
+  });
+  if (!response.ok) throw new Error("Rate-limit service failed (" + response.status + ").");
+  return response.json();
+}
 
 const APP_ORIGIN = "https://danatstores-wq.github.io";
 const ALLOWED_ORIGINS = new Set([APP_ORIGIN, "null", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1", "https://appassets.androidplatform.net"]);
@@ -58,7 +89,7 @@ function cors(origin) {
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
-    headers: { "Content-Type": "application/json", ...cors(origin) }
+    headers: { "Content-Type": "application/json", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", ...cors(origin) }
   });
 }
 function basicAuth(env) {
@@ -77,8 +108,8 @@ async function lookupFirebaseUser(request, env) {
   let data = {};
   try { data = responseText ? JSON.parse(responseText) : {}; } catch {}
   if (!response.ok) {
-    const firebaseReason = data.error && data.error.message ? String(data.error.message) : "No error details returned";
-    return { error: "Firebase token verification failed (HTTP " + response.status + "): " + firebaseReason };
+    console.warn("Firebase token verification rejected a request (HTTP " + response.status + ").");
+    return { error: "Sign-in verification failed. Please sign out and sign in again." };
   }
   const user = data.users && data.users[0];
   if (!user) return { error: "Firebase did not return an account for this login. Please sign out and sign in again." };
@@ -90,7 +121,7 @@ async function verifyPriest(request, env) {
   const result = await lookupFirebaseUser(request, env);
   if (result && result.error) return { ok: false, error: result.error };
   if (!result || String(result.user.email || "").toLowerCase() !== ADMIN_EMAIL) return { ok: false, error: "The signed-in Firebase account is not the configured parish priest account." };
-  return { ok: true };
+  return { ok: true, uid: result.user.localId };
 }
 function firestoreFieldsToPlain(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, firestoreToPlain(value)]));
@@ -107,7 +138,10 @@ async function listParishionerAccounts(idToken, env) {
     url.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const response = await fetch(url, { headers: { "Authorization": "Bearer " + idToken } });
-    if (!response.ok) return { error: "Could not list registered parishioner accounts (Firestore HTTP " + response.status + "): " + (await response.text()).slice(0, 500) };
+    if (!response.ok) {
+      console.warn("Firestore parishioner account lookup failed (HTTP " + response.status + ").");
+      return { error: "Could not load parishioner accounts. Please try again." };
+    }
     const page = await response.json();
     for (const document of page.documents || []) {
       const uid = (document.name || "").split("/documents/users/")[1] || "";
@@ -148,9 +182,9 @@ async function createNotificationInboxEntries(idToken, userIds, category, sectio
       if (response.ok) {
         created++;
         try { const badge = await badgeCounterRequest(env, uid, "increment", [notificationId]); badgeCounts[uid] = badge.count; }
-        catch (error) { console.warn("Notification badge increment failed for", uid, String(error?.message || error).slice(0, 200)); }
-      } else { failed++; console.warn("Notification inbox write failed:", response.status, (await response.text()).slice(0, 240)); }
-    } catch (error) { failed++; console.warn("Notification inbox write error:", String(error?.message || error).slice(0, 240)); }
+        catch { console.warn("Notification badge increment failed."); }
+      } else { failed++; console.warn("Notification inbox write failed (HTTP " + response.status + ")."); }
+    } catch { failed++; console.warn("Notification inbox write encountered a network error."); }
   }
   return { inboxCreated: created, inboxFailed: failed, badgeCounts };
 }
@@ -194,6 +228,8 @@ async function registerDevice(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error) return json({ error: auth.error }, 401, origin);
   if (!auth) return json({ error: "Please sign in with a verified account." }, 401, origin);
+  const registrationLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "device-registration", 20, 60000);
+  if (!registrationLimit.allowed) return json({ error: "Too many device registration requests. Please wait and try again." }, 429, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
   const uid = String(body.uid || "");
@@ -221,8 +257,8 @@ async function registerDevice(request, env, origin) {
     } })
   });
   if (!response.ok) {
-    const detail = await response.text();
-    return json({ error: "Could not save this device token: " + detail.slice(0, 300) }, response.status, origin);
+    console.warn("Firebase device-token write failed (HTTP " + response.status + ").");
+    return json({ error: "Could not save this device token. Please try again." }, 502, origin);
   }
   return json({ registered: true, platform, preferences }, 200, origin);
 }
@@ -271,16 +307,16 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
           method: "POST", headers: { "Authorization": "Bearer " + fcmToken, "Content-Type": "application/json" },
           body: JSON.stringify({ message: { token: device.token, notification,
             data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
-            android: { priority: "high", notification: { channel_id: "parish-updates", ...(Number.isInteger(badgeCounts[device.userId]) ? { notification_count: badgeCounts[device.userId] } : {}) } } } })
+            android: { priority: "high", notification: { channel_id: data.type === "prayer_reply" ? "prayer-replies" : "parish-updates", ...(Number.isInteger(badgeCounts[device.userId]) ? { notification_count: badgeCounts[device.userId] } : {}) } } } })
         });
-        if (response.ok) sent++; else { failed++; deliveryError = "FCM HTTP " + response.status + ": " + (await response.text()).slice(0, 300); }
-      } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
+        if (response.ok) sent++; else { failed++; deliveryError = "FCM HTTP " + response.status + ". Please check server logs."; }
+      } catch { failed++; deliveryError = "FCM delivery failed. Please check server logs."; }
     } else if (device.platform === "ios") {
       if (!(env.APNS_TEAM_ID && env.APNS_KEY_ID && env.APNS_PRIVATE_KEY && env.APNS_BUNDLE_ID)) { pendingApple++; continue; }
       try {
         if (!apnsToken) apnsToken = await getApnsProviderToken(env);
         await sendApnsNotification(device.token, notification, data, env, apnsToken, badgeCounts[device.userId]); sent++;
-      } catch (error) { failed++; deliveryError = String(error?.message || error).slice(0, 300); }
+      } catch { failed++; deliveryError = "Apple push delivery failed. Please check server logs."; }
     }
   }
   return { sent, failed, pendingApple, ...(deliveryError ? { deliveryError } : {}) };
@@ -289,6 +325,8 @@ async function notifyPrayerReply(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error) return json({ error: auth.error }, 401, origin);
   if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "Only the verified parish priest can send reply notifications." }, 403, origin);
+  const adminLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "admin-actions", 20, 60000);
+  if (!adminLimit.allowed) return json({ error: "Too many administrative requests. Please wait and try again." }, 429, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
   const requestId = String(body.requestId || "");
@@ -327,6 +365,8 @@ async function notifyContentUpdate(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error) return json({ error: auth.error }, 401, origin);
   if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL) return json({ error: "Only the verified parish priest can publish parish notifications." }, 403, origin);
+  const adminLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "admin-actions", 20, 60000);
+  if (!adminLimit.allowed) return json({ error: "Too many administrative requests. Please wait and try again." }, 429, origin);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
   const key = String(body.key || ""), categories = { announcements: "announcements", parishLife: "parishLife", massSchedule: "massSchedule" };
@@ -355,10 +395,8 @@ async function notifyContentUpdate(request, env, origin) {
   const queryResponse = await fetch(queryUrl, { method: "POST", headers: { "Authorization": "Bearer " + auth.idToken, "Content-Type": "application/json" },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "devices", allDescendants: true }], limit: 1000 } }) });
   if (!queryResponse.ok) {
-    const detail = (await queryResponse.text()).slice(0, 900);
-    return json({
-      error: "Could not load registered parishioner devices (Firestore HTTP " + queryResponse.status + "): " + detail
-    }, 502, origin);
+    console.warn("Firestore device lookup failed (HTTP " + queryResponse.status + ").");
+    return json({ error: "Could not load parishioner devices. Please try again." }, 502, origin);
   }
   const rows = await queryResponse.json();
   const accountResult = await listParishionerAccounts(auth.idToken, env);
@@ -417,8 +455,9 @@ async function notifyContentUpdate(request, env, origin) {
   return json({ ...delivery, ...inbox, registeredAccounts: accounts.length, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
 }
 async function uploadAuth(env) {
+  // Keep the ImageKit upload signature short-lived to reduce the abuse window.
   const token = crypto.randomUUID();
-  const expire = Math.floor(Date.now() / 1000) + 60 * 10;
+  const expire = Math.floor(Date.now() / 1000) + 60 * 2;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.IMAGEKIT_PRIVATE_KEY), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
   const signatureBytes = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(token + expire));
   const signature = Array.from(new Uint8Array(signatureBytes)).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -468,6 +507,18 @@ async function isReferenced(fileId, imageUrl, env) {
   return docs.some(doc => containsReference(firestoreToPlain(doc.fields || {}), fileId, imageUrl));
 }
 async function deleteImageKitFile(fileId, env) {
+  // Verify the target file is inside the parish media folder before using the
+  // private key to delete it. Fail closed if metadata cannot be verified.
+  const metadataResponse = await fetch(IMAGEKIT_API + "/files/" + encodeURIComponent(fileId), {
+    headers: { "Authorization": basicAuth(env) }
+  });
+  if (metadataResponse.status === 404) return { deleted: true, alreadyMissing: true };
+  if (!metadataResponse.ok) throw new Error("ImageKit file verification failed (" + metadataResponse.status + ").");
+  const metadata = await metadataResponse.json();
+  const filePath = String(metadata.filePath || "");
+  if (filePath !== "/parish-media" && !filePath.startsWith("/parish-media/")) {
+    throw new Error("Refusing to delete a file outside the parish media folder.");
+  }
   const response = await fetch(IMAGEKIT_API + "/files/" + encodeURIComponent(fileId), {
     method: "DELETE",
     headers: { "Authorization": basicAuth(env) }
@@ -484,8 +535,15 @@ async function handleRequest(request, env) {
   // Permit that headerless request only for device registration; Firebase ID-token
   // verification in registerDevice remains mandatory. All other routes keep the allowlist.
   const isHeaderlessDeviceRegistration = !origin && request.method === "POST" && url.pathname === "/register-device";
-  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessDeviceRegistration) return json({ error: "Forbidden origin: " + (origin || "(missing)"), receivedOrigin: origin || "(missing)" }, 403, origin);
+  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessDeviceRegistration) return json({ error: "Forbidden origin." }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ipLimit = await enforceRateLimit(env, "ip:" + clientIp, "requests", 180, 60000);
+  if (!ipLimit.allowed) return json({ error: "Too many requests. Please wait and try again." }, 429, origin);
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > 512 * 1024) return json({ error: "Request body is too large." }, 413, origin);
+  const actualLength = (await request.clone().arrayBuffer()).byteLength;
+  if (actualLength > 512 * 1024) return json({ error: "Request body is too large." }, 413, origin);
   if (url.pathname === "/register-device") return registerDevice(request, env, origin);
   if (url.pathname === "/notify-prayer-reply") return notifyPrayerReply(request, env, origin);
   if (url.pathname === "/notify-content") return notifyContentUpdate(request, env, origin);
@@ -493,6 +551,8 @@ async function handleRequest(request, env) {
     const auth = await lookupFirebaseUser(request, env);
     if (auth?.error) return json({ error: auth.error }, 401, origin);
     if (!auth) return json({ error: "Please sign in first." }, 401, origin);
+    const badgeLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "badge", 90, 60000);
+    if (!badgeLimit.allowed) return json({ error: "Too many notification requests. Please wait and try again." }, 429, origin);
     let body;
     try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
     if (body.action === "read") {
@@ -504,8 +564,12 @@ async function handleRequest(request, env) {
   }
   const priestCheck = await verifyPriest(request, env);
   if (!priestCheck.ok) return json({ error: priestCheck.error }, 403, origin);
+  const adminLimit = await enforceRateLimit(env, "user:" + priestCheck.uid, "admin-actions", 20, 60000);
+  if (!adminLimit.allowed) return json({ error: "Too many administrative requests. Please wait and try again." }, 429, origin);
 
   if (url.pathname === "/upload-auth") {
+    const uploadLimit = await enforceRateLimit(env, "user:" + priestCheck.uid, "media-upload-auth", 5, 60000);
+    if (!uploadLimit.allowed) return json({ error: "Upload authorization limit reached. Please wait before uploading again." }, 429, origin);
     return json(await uploadAuth(env), 200, origin);
   }
   if (url.pathname === "/delete-file") {
@@ -547,12 +611,13 @@ async function cleanupExpiredFiles(env) {
 export default {
   async fetch(request, env) {
     try { return await handleRequest(request, env); }
-    catch (error) {
+    catch {
+      console.error("Parish API request failed; internal error details suppressed.");
       const origin = request.headers.get("Origin") || "";
-      return json({ error: error.message || "Worker error." }, 500, origin);
+      return json({ error: "The request could not be completed. Please try again." }, 500, origin);
     }
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(cleanupExpiredFiles(env));
+    ctx.waitUntil(cleanupExpiredFiles(env).catch(() => console.error("Scheduled media cleanup failed; internal error details suppressed.")));
   }
 };

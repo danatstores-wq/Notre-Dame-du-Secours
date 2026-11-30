@@ -60,11 +60,18 @@ service cloud.firestore {
 
       allow create: if request.auth != null
         && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly([
+          'userId', 'email', 'name', 'message', 'createdAt', 'status'
+        ])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100
         && request.resource.data.message is string
         && request.resource.data.message.size() > 0
         && request.resource.data.message.size() <= 5000
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.status == 'new'
         && (
           !exists(
             /databases/$(database)/documents/users/$(request.auth.uid)
