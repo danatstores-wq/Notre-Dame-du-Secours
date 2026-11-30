@@ -299,7 +299,15 @@ async function notifyContentUpdate(request, env, origin) {
       : key !== "parishLife";
     return device.token && device.userId && enabled;
   });
-  if (!devices.length) return json({ sent: 0, failed: 0, pendingApple: 0, message: "No registered devices have enabled this notification category." }, 200, origin);
+  // Push preferences control delivery only. Keep the in-app inbox available
+  // to every account with a registered device, even when that category's push
+  // toggle is disabled or the device cannot currently receive push.
+  const recipientDevices = rows.filter(row => row.document).map(row => {
+    const device = firestoreFieldsToPlain(row.document.fields);
+    const parts = row.document.name.split("/documents/users/")[1] || "";
+    device.userId = parts.split("/")[0];
+    return device;
+  }).filter(device => device.userId);
   const latestAnnouncement = key === "announcements" ? entries[0] : null;
   const candidateVoiceUrl = latestAnnouncement?.voiceNote?.url;
   const voiceNoteUrl = typeof candidateVoiceUrl === "string" && /^https:\/\/(?:[A-Za-z0-9-]+\.)*imagekit\.io\//i.test(candidateVoiceUrl)
@@ -317,14 +325,14 @@ async function notifyContentUpdate(request, env, origin) {
     body: voiceNoteUrl && key === "announcements" ? (voiceBodies[device.language] || voiceBodies.en) : (bodies[key][device.language] || bodies[key].en)
   }), notificationData, env);
   const inboxTranslations = {};
-  for (const device of devices) {
+  for (const device of recipientDevices) {
     const userId = device.userId;
-    if (!userId) continue;
-    const language = device.language || "en";
+    if (!userId || inboxTranslations[userId]) continue;
+    const language = ["ar", "en", "fr", "it"].includes(device.language) ? device.language : "en";
     inboxTranslations[userId] = { language, copy: { title: titles[key][language] || titles[key].en, body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en) } };
   }
-  const inbox = await createNotificationInboxEntries(auth.idToken, devices.map(device => device.userId), key, key, inboxTranslations, notificationData, env);
-  return json({ ...delivery, ...inbox, registeredDevices: rows.filter(row => row.document).length, eligibleDevices: devices.length }, 200, origin);
+  const inbox = await createNotificationInboxEntries(auth.idToken, recipientDevices.map(device => device.userId), key, key, inboxTranslations, notificationData, env);
+  return json({ ...delivery, ...inbox, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
 }
 async function uploadAuth(env) {
   const token = crypto.randomUUID();
