@@ -2,5 +2,13 @@ name = "notre-dame-du-secours-api"
 main = "cloudflare-worker.js"
 compatibility_date = "2026-11-27"
 
+[[durable_objects.bindings]]
+name = "NOTIFICATION_BADGES"
+class_name = "NotificationBadgeCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NotificationBadgeCounter"]
+
 [triggers]
 crons = ["0 3 * * *"]
