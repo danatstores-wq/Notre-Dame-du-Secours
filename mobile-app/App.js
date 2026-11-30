@@ -224,11 +224,13 @@ export default function App() {
           onShouldStartLoadWithRequest={handleNavigation}
           onMessage={async (event) => {
             try {
-              // Never expose native capabilities to messages from an untrusted page.
-              // Android's bundled parish site is intentionally loaded from this exact file:// path.
+              // Android's bundled file:// WebView does not reliably provide the sender URL
+              // on postMessage events. Its top-level navigation is already restricted to the
+              // bundled parish site by handleNavigation, so validate readiness there instead.
+              // iOS loads the hosted site and continues to require an explicit trusted-origin check.
               const messageSource = event.nativeEvent?.url || '';
-              if (!isTrustedParishUrl(messageSource)) {
-                console.warn('Ignored WebView message from an untrusted URL.');
+              if (!webViewReady.current || (Platform.OS !== 'android' && !isTrustedParishUrl(messageSource))) {
+                console.warn('Ignored WebView message before the trusted parish page was ready.');
                 return;
               }
               const message = JSON.parse(event.nativeEvent.data || '{}');
