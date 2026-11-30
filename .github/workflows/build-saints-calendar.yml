@@ -36,6 +36,10 @@ jobs:
         run: |
           YEAR="$INPUT_YEAR"
           if [ -z "$YEAR" ]; then YEAR="$(date -u +%Y)"; fi
+          if ! [[ "$YEAR" =~ ^[0-9]{4}$ ]] || [ "$YEAR" -lt 1900 ] || [ "$YEAR" -gt 2200 ]; then
+            echo "Invalid year. Use a four-digit year between 1900 and 2200."
+            exit 1
+          fi
           NEXT_YEAR="$((YEAR + 1))"
           node scripts/build-saints-calendar.mjs "$YEAR"
           node scripts/build-saints-calendar.mjs "$NEXT_YEAR"
