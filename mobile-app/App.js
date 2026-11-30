@@ -170,10 +170,10 @@ export default function App() {
           onMessage={async (event) => {
             try {
               const message = JSON.parse(event.nativeEvent.data || '{}');
-              if (message.type === 'SYNC_NOTIFICATION_BADGE' && Number.isFinite(Number(message.count))) {
+              if (message.type === 'SYNC_NOTIFICATION_BADGE' && typeof message.count === 'number' && Number.isFinite(message.count)) {
                 const badgeCount = Math.max(0, Math.min(999, Math.trunc(Number(message.count))));
                 Notifications.setBadgeCountAsync(badgeCount).catch((error) => console.warn('Could not sync notification badge:', error?.message || error));
-              } else               if (message.type === 'SHARE_PARISH_PHOTO' && typeof message.url === 'string') {
+              } else if (message.type === 'SHARE_PARISH_PHOTO' && typeof message.url === 'string') {
                 sharePhoto(message.url);
               } else if ((message.type === 'DOWNLOAD_PARISH_VIDEO' || message.type === 'SHARE_PARISH_VIDEO') && typeof message.url === 'string') {
                 handleParishVideo(message.url, message.type === 'DOWNLOAD_PARISH_VIDEO' ? 'download' : 'share');
