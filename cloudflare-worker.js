@@ -315,10 +315,11 @@ async function notifyPrayerReply(request, env, origin) {
     fr: { title: "Notre-Dame-du-Secours", body: "Le curé a répondu à votre intention de prière." },
     it: { title: "Notre-Dame-du-Secours", body: "Il parroco ha risposto alla tua intenzione di preghiera." }
   };
-  const delivery = await deliverPushNotifications(devices, device => translations[device.language] || translations.en, { type: "prayer_reply", section: "prayerRequests", requestId }, env);
   const recipientLanguage = devices.find(device => device.userId === requestData.userId)?.language || "en";
   const inboxCopy = { [requestData.userId]: { language: recipientLanguage, copy: translations[recipientLanguage] || translations.en } };
-  const inbox = await createNotificationInboxEntries(auth.idToken, [requestData.userId], "prayerReplies", "prayerRequests", inboxCopy, { type: "prayer_reply", requestId }, env);
+  const notificationData = { type: "prayer_reply", section: "prayerRequests", requestId };
+  const inbox = await createNotificationInboxEntries(auth.idToken, [requestData.userId], "prayerReplies", "prayerRequests", inboxCopy, notificationData, env);
+  const delivery = await deliverPushNotifications(devices, device => translations[device.language] || translations.en, notificationData, env, inbox.badgeCounts);
   return json({ ...delivery, ...inbox }, 200, origin);
 }
 async function notifyContentUpdate(request, env, origin) {
@@ -394,10 +395,6 @@ async function notifyContentUpdate(request, env, origin) {
   };
   const notificationData = { type: "parish_content", section: key };
   if (voiceNoteUrl) notificationData.voiceNoteUrl = voiceNoteUrl;
-  const delivery = await deliverPushNotifications(devices, device => ({
-    title: titles[key][device.language] || titles[key].en,
-    body: voiceNoteUrl && key === "announcements" ? (voiceBodies[device.language] || voiceBodies.en) : (bodies[key][device.language] || bodies[key].en)
-  }), notificationData, env);
   const inboxTranslations = {};
   for (const account of accounts) {
     const language = account.language;
@@ -412,6 +409,10 @@ async function notifyContentUpdate(request, env, origin) {
   }
   const allRecipientIds = [...new Set([...accounts.map(account => account.uid), ...recipientDevices.map(device => device.userId)])];
   const inbox = await createNotificationInboxEntries(auth.idToken, allRecipientIds, key, key, inboxTranslations, notificationData, env);
+  const delivery = await deliverPushNotifications(devices, device => ({
+    title: titles[key][device.language] || titles[key].en,
+    body: voiceNoteUrl && key === "announcements" ? (voiceBodies[device.language] || voiceBodies.en) : (bodies[key][device.language] || bodies[key].en)
+  }), notificationData, env, inbox.badgeCounts);
   return json({ ...delivery, ...inbox, registeredAccounts: accounts.length, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
 }
 async function uploadAuth(env) {
@@ -487,6 +488,19 @@ async function handleRequest(request, env) {
   if (url.pathname === "/register-device") return registerDevice(request, env, origin);
   if (url.pathname === "/notify-prayer-reply") return notifyPrayerReply(request, env, origin);
   if (url.pathname === "/notify-content") return notifyContentUpdate(request, env, origin);
+  if (url.pathname === "/notification-badge") {
+    const auth = await lookupFirebaseUser(request, env);
+    if (auth?.error) return json({ error: auth.error }, 401, origin);
+    if (!auth) return json({ error: "Please sign in first." }, 401, origin);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400, origin); }
+    if (body.action === "read") {
+      if (!Array.isArray(body.ids) || body.ids.length > 450 || body.ids.some(id => typeof id !== "string" || !/^[A-Za-z0-9_-]{8,150}$/.test(id))) return json({ error: "Invalid notification IDs." }, 400, origin);
+      return json(await badgeCounterRequest(env, auth.user.localId, "read", body.ids), 200, origin);
+    }
+    if (body.action === "get") return json(await badgeCounterRequest(env, auth.user.localId, "get"), 200, origin);
+    return json({ error: "Invalid badge action." }, 400, origin);
+  }
   const priestCheck = await verifyPriest(request, env);
   if (!priestCheck.ok) return json({ error: priestCheck.error }, 403, origin);
 
