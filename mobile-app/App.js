@@ -173,7 +173,9 @@ export default function App() {
       const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-share-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri) throw new Error('Photo download failed');
+      if (!download?.uri || download.status < 200 || download.status >= 300) {
+        throw new Error('The photo could not be downloaded from the parish server');
+      }
       await Sharing.shareAsync(download.uri, {
         mimeType: ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg',
         dialogTitle: 'Share parish photo',
