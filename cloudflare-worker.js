@@ -307,7 +307,7 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
           method: "POST", headers: { "Authorization": "Bearer " + fcmToken, "Content-Type": "application/json" },
           body: JSON.stringify({ message: { token: device.token, notification,
             data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
-            android: { priority: "high", notification: { channel_id: "parish-updates", ...(Number.isInteger(badgeCounts[device.userId]) ? { notification_count: badgeCounts[device.userId] } : {}) } } } })
+            android: { priority: "high", notification: { channel_id: data.type === "prayer_reply" ? "prayer-replies" : "parish-updates", ...(Number.isInteger(badgeCounts[device.userId]) ? { notification_count: badgeCounts[device.userId] } : {}) } } } })
         });
         if (response.ok) sent++; else { failed++; deliveryError = "FCM HTTP " + response.status + ". Please check server logs."; }
       } catch { failed++; deliveryError = "FCM delivery failed. Please check server logs."; }
