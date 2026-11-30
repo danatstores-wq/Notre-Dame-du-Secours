@@ -2715,8 +2715,10 @@ window.parishNotifications = (() => {
   if(unsubscribe&&activeUid===uid){render();refreshBadge();return;}
   if(unsubscribe){unsubscribe();unsubscribe=null;}
   activeUid=uid;cached=[];
-  if(!currentUser){render();return;}
-  const q=query(collection(db,"users",currentUser.uid,"notificationInbox"),orderBy("createdAt","desc"),limit(50));
+  // Clear the previous account's app-icon badge immediately on sign-out or account switch.
+  if(!currentUser){sendBadge(0);render();return;}
+  sendBadge(0);
+  const q=query(collection(db,"users,"+currentUser.uid,"notificationInbox"),orderBy("createdAt","desc"),limit(50));
   unsubscribe=onSnapshot(q,snapshot=>{
    cached=snapshot.docs.map(item=>({id:item.id,...item.data()}));
    render();refreshBadge();
