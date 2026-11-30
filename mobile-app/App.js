@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, Linking, PermissionsAndroid, Platform, Pressable, Share,
+  ActivityIndicator, Alert, BackHandler, Linking, PermissionsAndroid, Platform, Pressable, Share,
   StatusBar, StyleSheet, Text, View,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -122,8 +122,11 @@ export default function App() {
       const permission = await MediaLibrary.requestPermissionsAsync(false, ['video']);
       if (!permission.granted) throw new Error('Allow photo and video access to save parish videos');
       await MediaLibrary.saveToLibraryAsync(download.uri);
+      Alert.alert('Saved', 'The parish photo was saved to your device gallery.');
+      Alert.alert('Saved', 'The parish video was saved to your device gallery.');
     } catch (error) {
       console.warn('Parish video action failed:', error?.message || error);
+      Alert.alert('Video not saved', error?.message || 'Could not save this parish video.');
     }
   };
 
@@ -140,6 +143,7 @@ export default function App() {
       await MediaLibrary.saveToLibraryAsync(download.uri);
     } catch (error) {
       console.warn('Parish photo download failed:', error?.message || error);
+      Alert.alert('Photo not saved', error?.message || 'Could not save this parish photo.');
     }
   };
 
