@@ -61,11 +61,37 @@ test('Share video button sends the native share message and URL', async () => {
   assert.equal(button.disabled, false, 'button is re-enabled after dispatch');
 });
 
+test('Download photo button sends the native save message and URL', async () => {
+  const url = 'https://ik.imagekit.io/parish/test.jpg';
+  const { sent, button } = await clickNativeButton('.parish-photo-save', 'data-image', url);
+  assert.deepEqual(sent, [{ type: 'SAVE_PARISH_PHOTO', url }]);
+  assert.equal(button.disabled, false, 'button is re-enabled after dispatch');
+});
+
+test('Share photo button sends the native share message and URL', async () => {
+  const url = 'https://ik.imagekit.io/parish/test.jpg';
+  const { sent, button } = await clickNativeButton('.parish-photo-share', 'data-image', url);
+  assert.deepEqual(sent, [{ type: 'SHARE_PARISH_PHOTO', url }]);
+  assert.equal(button.disabled, false, 'button is re-enabled after dispatch');
+});
+
 test('Android native bridge accepts bundled-site messages and routes both video actions', () => {
   assert.match(app, /!webViewReady\.current\s*\|\|\s*\(Platform\.OS !== 'android' && !isTrustedParishUrl\(messageSource\)\)/);
   assert.match(app, /message\.type === 'DOWNLOAD_PARISH_VIDEO' \|\| message\.type === 'SHARE_PARISH_VIDEO'/);
   assert.match(app, /message\.type === 'DOWNLOAD_PARISH_VIDEO' \? 'download' : 'share'/);
   assert.match(app, /handleParishVideo\(message\.url, message\.type === 'DOWNLOAD_PARISH_VIDEO' \? 'download' : 'share'\)/);
+});
+
+test('Android native bridge routes both photo actions to their native handlers', () => {
+  assert.match(app, /message\.type === 'SAVE_PARISH_PHOTO'/);
+  assert.match(app, /message\.type === 'SHARE_PARISH_PHOTO'/);
+  assert.match(app, /saveParishPhoto\(message\.url\)/);
+  assert.match(app, /shareParishPhoto\(message\.url\)/);
+});
+
+test('native photo handlers call gallery-save and file-share APIs', () => {
+  assert.match(app, /MediaLibrary\.saveToLibraryAsync\(download\.uri\)/);
+  assert.match(app, /Sharing\.shareAsync\(download\.uri/);
 });
 
 test('native video handler validates the URL, downloads a non-empty file, and checks HTTP status', () => {
