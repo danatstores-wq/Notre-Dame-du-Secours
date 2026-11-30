@@ -1,0 +1,1 @@
+This folder is reserved for deterministic local media fixtures used by future device/emulator integration tests. Current automated tests use mocked media URLs and do not upload or modify parish content.

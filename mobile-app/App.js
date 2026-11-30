@@ -7,7 +7,7 @@ import { WebView } from 'react-native-webview';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import * as MediaLibrary from 'expo-media-library';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import * as Notifications from 'expo-notifications';
 
 Notifications.setNotificationHandler({
@@ -43,6 +43,22 @@ export default function App() {
   const [canGoBack, setCanGoBack] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const [mediaDownloadProgress, setMediaDownloadProgress] = useState(null);
+
+  const downloadMediaWithProgress = async (url, fileUri, label) => {
+    setMediaDownloadProgress({ label, percent: 0 });
+    const task = FileSystem.createDownloadResumable(url, fileUri, {}, (progress) => {
+      const total = progress.totalBytesExpectedToWrite || 0;
+      const written = progress.totalBytesWritten || 0;
+      const percent = total > 0 ? Math.min(100, Math.round((written / total) * 100)) : null;
+      setMediaDownloadProgress({ label, percent });
+    });
+    try {
+      return await task.downloadAsync();
+    } finally {
+      setMediaDownloadProgress(null);
+    }
+  };
 
   const goBack = useCallback(() => {
     if (canGoBack && webViewRef.current) {
@@ -111,30 +127,37 @@ export default function App() {
       if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) {
         throw new Error('Invalid parish video URL');
       }
+      if (action === 'share' && !(await Sharing.isAvailableAsync())) {
+        throw new Error('File sharing is not available on this device');
+      }
+
+      const requestedExt = parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1]?.toLowerCase();
+      const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${requestedExt || 'mp4'}`;
+      const download = await downloadMediaWithProgress(url, fileUri, 'Downloading parish video…');
+      if (!download?.uri || download.status < 200 || download.status >= 300) {
+        throw new Error(`The video download failed (HTTP ${download?.status || 'no response'})`);
+      }
+      const fileInfo = await FileSystem.getInfoAsync(download.uri);
+      if (!fileInfo.exists || !fileInfo.size) {
+        throw new Error('The parish server returned an empty video file');
+      }
+
+      const contentType = download.headers?.['Content-Type'] || download.headers?.['content-type'] || '';
+      const ext = requestedExt || (contentType.includes('webm') ? 'webm' : contentType.includes('quicktime') ? 'mov' : 'mp4');
+      const mimeType = ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4';
+
       if (action === 'share') {
-        if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device');
-        const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
-        const fileUri = `${FileSystem.cacheDirectory}parish-video-share-${Date.now()}.${ext}`;
-        const download = await FileSystem.downloadAsync(url, fileUri);
-        if (!download?.uri || download.status < 200 || download.status >= 300) {
-          throw new Error('The video could not be downloaded from the parish server');
-        }
         await Sharing.shareAsync(download.uri, {
-          mimeType: ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4',
+          mimeType,
           dialogTitle: 'Share parish video',
           UTI: 'public.movie',
         });
         return;
       }
-      const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
-      const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${ext}`;
-      const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri || download.status < 200 || download.status >= 300) {
-        throw new Error('The video could not be downloaded from the parish server');
-      }
+
       const permission = await MediaLibrary.requestPermissionsAsync(false, ['video']);
-      if (!permission.granted) throw new Error('Allow photo and video access to save parish videos');
-      await MediaLibrary.saveToLibraryAsync(download.uri);
+      if (!permission.granted) throw new Error('Allow video access to save parish videos');
+      await MediaLibrary.createAssetAsync(download.uri);
       Alert.alert('Saved', 'The parish video was saved to your device gallery.');
     } catch (error) {
       console.warn('Parish video action failed:', error?.message || error);
@@ -151,7 +174,7 @@ export default function App() {
       if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
       const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-${Date.now()}.${ext}`;
-      const download = await FileSystem.downloadAsync(url, fileUri);
+      const download = await downloadMediaWithProgress(url, fileUri, 'Downloading parish photo…');
       if (!download?.uri || download.status < 200 || download.status >= 300) {
         throw new Error('The photo could not be downloaded from the parish server');
       }
@@ -172,7 +195,7 @@ export default function App() {
       if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device');
       const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-share-${Date.now()}.${ext}`;
-      const download = await FileSystem.downloadAsync(url, fileUri);
+      const download = await downloadMediaWithProgress(url, fileUri, 'Preparing parish photo to share…');
       if (!download?.uri || download.status < 200 || download.status >= 300) {
         throw new Error('The photo could not be downloaded from the parish server');
       }
@@ -224,11 +247,13 @@ export default function App() {
           onShouldStartLoadWithRequest={handleNavigation}
           onMessage={async (event) => {
             try {
-              // Never expose native capabilities to messages from an untrusted page.
-              // Android's bundled parish site is intentionally loaded from this exact file:// path.
+              // Android's bundled file:// WebView does not reliably provide the sender URL
+              // on postMessage events. Its top-level navigation is already restricted to the
+              // bundled parish site by handleNavigation, so validate readiness there instead.
+              // iOS loads the hosted site and continues to require an explicit trusted-origin check.
               const messageSource = event.nativeEvent?.url || '';
-              if (!isTrustedParishUrl(messageSource)) {
-                console.warn('Ignored WebView message from an untrusted URL.');
+              if (!webViewReady.current || (Platform.OS !== 'android' && !isTrustedParishUrl(messageSource))) {
+                console.warn('Ignored WebView message before the trusted parish page was ready.');
                 return;
               }
               const message = JSON.parse(event.nativeEvent.data || '{}');
@@ -321,6 +346,18 @@ export default function App() {
           startInLoadingState={false}
           renderLoading={() => null}
         />
+        {mediaDownloadProgress && (
+          <View style={styles.downloadOverlay} accessibilityRole="progressbar">
+            <View style={styles.downloadCard}>
+              <ActivityIndicator size="large" color={GOLD} />
+              <Text style={styles.downloadTitle}>{mediaDownloadProgress.label}</Text>
+              <View style={styles.downloadTrack}>
+                <View style={[styles.downloadFill, mediaDownloadProgress.percent != null && { width: mediaDownloadProgress.percent + '%' }]} />
+              </View>
+              <Text style={styles.downloadPercent}>{mediaDownloadProgress.percent == null ? 'Downloading…' : mediaDownloadProgress.percent + '%'}</Text>
+            </View>
+          </View>
+        )}
         {isLoading && !hasError && (
           <View style={styles.loadingOverlay} pointerEvents="none">
             <ActivityIndicator size="large" color={GOLD} />
@@ -345,6 +382,18 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: BACKGROUND },
   container: { flex: 1, backgroundColor: BACKGROUND },
   webView: { flex: 1, backgroundColor: BACKGROUND },
+  downloadOverlay: {
+    ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(8, 13, 25, 0.72)', zIndex: 10,
+  },
+  downloadCard: {
+    width: '82%', maxWidth: 340, padding: 24, borderRadius: 16,
+    backgroundColor: '#17243e', alignItems: 'center',
+  },
+  downloadTitle: { color: '#ffffff', fontSize: 16, fontWeight: '600', textAlign: 'center', marginTop: 14, marginBottom: 18 },
+  downloadTrack: { width: '100%', height: 8, borderRadius: 4, backgroundColor: '#34445f', overflow: 'hidden' },
+  downloadFill: { height: 8, borderRadius: 4, backgroundColor: GOLD, width: '4%' },
+  downloadPercent: { color: '#d6d9e0', fontSize: 14, marginTop: 10 },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject, alignItems: 'center',
     justifyContent: 'center', backgroundColor: BACKGROUND,
