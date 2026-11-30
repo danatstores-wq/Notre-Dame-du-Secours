@@ -108,14 +108,14 @@ export default function App() {
   const handleParishVideo = async (url, action) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\\.)imagekit\\.io$/.test(parsed.hostname)) {
+      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) {
         throw new Error('Invalid parish video URL');
       }
       if (action === 'share' && !(await Sharing.isAvailableAsync())) {
         throw new Error('File sharing is not available on this device');
       }
 
-      const requestedExt = parsed.pathname.match(/\\.(mp4|mov|webm|m4v)$/i)?.[1]?.toLowerCase();
+      const requestedExt = parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1]?.toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${requestedExt || 'mp4'}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
       if (!download?.uri || download.status < 200 || download.status >= 300) {
