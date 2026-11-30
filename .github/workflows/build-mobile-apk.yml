@@ -107,28 +107,9 @@ jobs:
           else:
               print("Firebase API key comparison skipped because one configuration key is unavailable.")
 
-          # Validate each signing value before Gradle spends time compiling.
-          import subprocess
-          def check(command, message):
-              result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-              if result.returncode != 0:
-                  raise SystemExit(message)
-
-          check(
-              ["keytool", "-list", "-keystore", str(keystore_path), "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"]],
-              "ANDROID_KEYSTORE_PASSWORD is incorrect for the uploaded keystore.",
-          )
-          check(
-              ["keytool", "-list", "-keystore", str(keystore_path), "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"], "-alias", os.environ["ANDROID_KEY_ALIAS"]],
-              "ANDROID_KEY_ALIAS was not found in the uploaded keystore, or the keystore password is incorrect.",
-          )
-          csr_path = keystore_path.with_suffix(".validation.csr")
-          check(
-              ["keytool", "-certreq", "-alias", os.environ["ANDROID_KEY_ALIAS"], "-keystore", str(keystore_path), "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"], "-keypass", os.environ["ANDROID_KEY_PASSWORD"], "-file", str(csr_path), "-noprompt"],
-              "ANDROID_KEY_PASSWORD is incorrect for the selected alias (or the alias is not a private-key entry).",
-          )
-          csr_path.unlink(missing_ok=True)
-          print("Keystore, alias, store password, and key password validated successfully.")
+          # Let Gradle perform the definitive signing check. Avoid rejecting a valid
+          # keystore in a separate keytool preflight with different provider defaults.
+          print("Keystore decoded; release signing credentials will be validated by Gradle.")
 
           gradle_file = Path("android/app/build.gradle")
           if not gradle_file.is_file():
