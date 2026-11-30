@@ -111,3 +111,12 @@ test('native video share and gallery-save paths call their platform APIs', () =>
   assert.match(app, /MediaLibrary\.requestPermissionsAsync\(false, \['video'\]\)/);
   assert.match(app, /MediaLibrary\.createAssetAsync\(download\.uri\)/);
 });
+
+test('native photo and video downloads expose visible percentage progress', () => {
+  assert.match(app, /FileSystem\.createDownloadResumable\(url, fileUri, \{\}, \(progress\) =>/);
+  assert.match(app, /setMediaDownloadProgress\(\{ label, percent \}\)/);
+  assert.match(app, /downloadOverlay/);
+  assert.match(app, /mediaDownloadProgress\.percent \+ '%' /);
+  assert.match(app, /Downloading parish video/);
+  assert.match(app, /Downloading parish photo/);
+});
