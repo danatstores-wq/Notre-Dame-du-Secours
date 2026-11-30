@@ -1515,12 +1515,12 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     let rosaryAutoMode=false,rosaryAudio=null,rosaryAudioToken=0,rosaryAutoTimer=null;
     const rosaryWeekdays=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
     function openFeature(index){
-      if(index===0){document.getElementById('home-view').classList.add('hidden');document.getElementById('mass-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderMassScreen();loadMassData();return;}
+      if(index===0){window.parishNotifications?.markSectionRead('massSchedule');document.getElementById('home-view').classList.add('hidden');document.getElementById('mass-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderMassScreen();loadMassData();return;}
       if(index===1){document.getElementById('home-view').classList.add('hidden');document.getElementById('rosary-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadRosary();return;}
       if(index===2){document.getElementById('home-view').classList.add('hidden');document.getElementById('prayer-library-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadPrayerLibrary();return;}
-      if(index===3){document.getElementById('home-view').classList.add('hidden');document.getElementById('announcements-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadAnnouncements();return;}
-      if(index===4){document.getElementById('home-view').classList.add('hidden');document.getElementById('parish-life-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadParishLife();return;}
-      if(index===5){document.getElementById('home-view').classList.add('hidden');document.getElementById('prayer-requests-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderPrayerRequests();return;}
+      if(index===3){window.parishNotifications?.markSectionRead('announcements');document.getElementById('home-view').classList.add('hidden');document.getElementById('announcements-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadAnnouncements();return;}
+      if(index===4){window.parishNotifications?.markSectionRead('parishLife');document.getElementById('home-view').classList.add('hidden');document.getElementById('parish-life-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';loadParishLife();return;}
+      if(index===5){window.parishNotifications?.markSectionRead('prayerRequests');document.getElementById('home-view').classList.add('hidden');document.getElementById('prayer-requests-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderPrayerRequests();return;}
       if(index===6){openBible();return;}if(index===7){openSaintsCalendar();return;}if(index===8){openContact();return;}if(index===9){openChurchMap();return;}
     }
     function openNotificationSection(section){
