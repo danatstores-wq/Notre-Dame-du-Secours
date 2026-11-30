@@ -121,7 +121,7 @@ async function verifyPriest(request, env) {
   const result = await lookupFirebaseUser(request, env);
   if (result && result.error) return { ok: false, error: result.error };
   if (!result || String(result.user.email || "").toLowerCase() !== ADMIN_EMAIL) return { ok: false, error: "The signed-in Firebase account is not the configured parish priest account." };
-  return { ok: true };
+  return { ok: true, uid: result.user.localId };
 }
 function firestoreFieldsToPlain(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, firestoreToPlain(value)]));
