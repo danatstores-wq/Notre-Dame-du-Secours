@@ -14,7 +14,7 @@ function getParishMediaClickHandler() {
   const marker = "document.addEventListener('click',async function(event){";
   const start = html.indexOf(marker);
   assert.notEqual(start, -1, 'parish media click listener exists');
-  const expressionStart = start + marker.length;
+  const expressionStart = start + "document.addEventListener('click',".length;
   const endMarker = '\n    });\n    function renderParishLife';
   const end = html.indexOf(endMarker, expressionStart);
   assert.notEqual(end, -1, 'parish media click listener has an expected end boundary');
