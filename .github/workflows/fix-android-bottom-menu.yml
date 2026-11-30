@@ -38,7 +38,7 @@ jobs:
           '''
           if '</style>' not in html:
               raise SystemExit('Expected inline style closing tag missing; refusing to modify.')
-          html = html.replace('</style>', css + '\\n</style>', 1)
+          html = html.replace('</style>', css + '\n</style>', 1)
           p.write_text(html, encoding='utf-8')
           print('Injected Android menu fix.')
           PY
