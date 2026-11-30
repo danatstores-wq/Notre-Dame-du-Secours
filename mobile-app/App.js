@@ -187,8 +187,8 @@ export default function App() {
           setSupportMultipleWindows={false}
           allowFileAccess={Platform.OS === 'android'}
           allowFileAccessFromFileURLs={Platform.OS === 'android'}
-          allowUniversalAccessFromFileURLs={Platform.OS === 'android'}
-          mixedContentMode="always"
+          allowUniversalAccessFromFileURLs={false}
+          mixedContentMode="never"
           cacheEnabled
           onShouldStartLoadWithRequest={handleNavigation}
           onMessage={async (event) => {
