@@ -53,6 +53,66 @@ jobs:
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
 
+      - name: Configure permanent Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/notre-dame-release.keystore
+        run: |
+          python - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          required = [
+              "ANDROID_KEYSTORE_BASE64",
+              "ANDROID_KEYSTORE_PASSWORD",
+              "ANDROID_KEY_ALIAS",
+              "ANDROID_KEY_PASSWORD",
+          ]
+          missing = [name for name in required if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("Missing GitHub Actions signing secrets: " + ", ".join(missing))
+
+          keystore_path = Path(os.environ["ANDROID_KEYSTORE_PATH"])
+          encoded = "".join(os.environ["ANDROID_KEYSTORE_BASE64"].split())
+          keystore_bytes = base64.b64decode(encoded, validate=True)
+          if not keystore_bytes:
+              raise SystemExit("Decoded Android keystore is empty.")
+          keystore_path.write_bytes(keystore_bytes)
+
+          gradle_file = Path("android/app/build.gradle")
+          if not gradle_file.is_file():
+              raise SystemExit("Generated android/app/build.gradle was not found.")
+          gradle_text = gradle_file.read_text(encoding="utf-8")
+          if "signingConfigs.release" in gradle_text and "ANDROID_KEYSTORE_PATH" in gradle_text:
+              raise SystemExit("Release signing configuration already appears to be injected; refusing duplicate patch.")
+
+          gradle_text += """
+
+          // Use the repository's protected GitHub Actions release keystore.
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          """
+          gradle_file.write_text(gradle_text, encoding="utf-8")
+          print("Permanent Android release signing configured; keystore stored outside the workspace.")
+          PY
+
       - name: Copy the complete parish website and offline assets into the APK
         run: |
           mkdir -p android/app/src/main/assets/site
@@ -102,8 +162,13 @@ jobs:
           du -sh android/app/src/main/assets/site/bibles android/app/src/main/assets/site/assets/audio
           test "$(find android/app/src/main/assets/site/bibles/ar/books -type f -name '*.json' | wc -l)" -eq 66
 
-      - name: Build standalone testing APK
+      - name: Build standalone signed Android APK
         working-directory: mobile-app/android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/notre-dame-release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
 
       - name: Upload APK
