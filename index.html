@@ -1534,7 +1534,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     }
     window.addEventListener('parish-notification-open',event=>{
       const section=event.detail?.section;
-      if(typeof section==='string')openNotificationSection(section);
+      if(typeof section==='string'){window.parishNotifications?.markSectionRead(section);openNotificationSection(section);}
     });
     function closeRosary(){document.getElementById('rosary-screen').classList.remove('visible');document.getElementById('home-view').classList.remove('hidden');document.getElementById('bottom-nav').style.display='grid';}
     function backRosaryNavigation(){if(rosaryStarted){returnToRosaryMysteries();return;}closeRosary();}
@@ -2737,7 +2737,12 @@ window.parishNotifications = (() => {
   const unread=cached.filter(item=>!item.read);
   await Promise.all(unread.map(item=>markRead(item.id)));
  }
- return {start,open,markAll,refreshBadge};
+ async function markSectionRead(section){
+  if(!currentUser||!section)return;
+  const unread=cached.filter(item=>!item.read&&item.section===section);
+  await Promise.all(unread.map(item=>markRead(item.id)));
+ }
+ return {start,open,markAll,markSectionRead,refreshBadge};
 })();
 window.parishPush={
  enable:async(button,statusNode)=>{
