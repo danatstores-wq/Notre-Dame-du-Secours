@@ -23,6 +23,20 @@ const ANDROID_BUNDLED_SITE = 'file:///android_asset/site/index.html';
 const BACKGROUND = '#101a31';
 const GOLD = '#c8a96a';
 
+function isTrustedParishUrl(value) {
+  try {
+    const url = new URL(value);
+    if (Platform.OS === 'android' && url.protocol === 'file:') {
+      return url.pathname.startsWith('/android_asset/site/');
+    }
+    return url.protocol === 'https:'
+      && url.hostname === 'danatstores-wq.github.io'
+      && url.pathname.startsWith('/Notre-Dame-du-Secours/');
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const webViewRef = useRef(null);
   const [canGoBack, setCanGoBack] = useState(false);
@@ -82,11 +96,12 @@ export default function App() {
 
   const handleNavigation = useCallback((request) => {
     const url = request.url || '';
+    if (request.isTopFrame === false) return false;
+    if (isTrustedParishUrl(url)) return true;
     if (url.startsWith('mailto:') || url.startsWith('tel:')) {
       Linking.openURL(url).catch(() => {});
-      return false;
     }
-    return true;
+    return false;
   }, []);
 
   const handleParishVideo = async (url, action) => {
@@ -160,7 +175,7 @@ export default function App() {
           ref={webViewRef}
           source={source}
           style={styles.webView}
-          originWhitelist={['*']}
+          originWhitelist={['https://danatstores-wq.github.io/*', 'file://*']}
           javaScriptEnabled
           mediaPlaybackRequiresUserAction={false}
           allowsInlineMediaPlayback
