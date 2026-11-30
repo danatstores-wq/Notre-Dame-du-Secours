@@ -2137,7 +2137,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, addDoc, getDocs, query, orderBy, where, deleteDoc, onSnapshot, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, addDoc, getDocs, query, orderBy, where, deleteDoc, onSnapshot, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 
 const firebaseConfig = {
@@ -2732,15 +2732,19 @@ window.parishNotifications = (() => {
   const route=section==="prayerReplies"?"prayerRequests":section;
   window.dispatchEvent(new CustomEvent("parish-notification-open",{detail:{section:route}}));
  }
+ async function markManyRead(items){
+  if(!currentUser||!items.length)return;
+  const batch=writeBatch(db);
+  items.forEach(item=>batch.update(doc(db,"users",currentUser.uid,"notificationInbox",item.id),{read:true,readAt:serverTimestamp()}));
+  try{await batch.commit();}catch(error){console.warn("Could not mark notification group read:",error);}
+ }
  async function markAll(){
   if(!currentUser)return;
-  const unread=cached.filter(item=>!item.read);
-  await Promise.all(unread.map(item=>markRead(item.id)));
+  await markManyRead(cached.filter(item=>!item.read));
  }
  async function markSectionRead(section){
   if(!currentUser||!section)return;
-  const unread=cached.filter(item=>!item.read&&item.section===section);
-  await Promise.all(unread.map(item=>markRead(item.id)));
+  await markManyRead(cached.filter(item=>!item.read&&item.section===section));
  }
  return {start,open,markAll,markSectionRead,refreshBadge};
 })();
