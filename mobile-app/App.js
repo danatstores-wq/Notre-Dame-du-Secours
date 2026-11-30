@@ -7,6 +7,7 @@ import { WebView } from 'react-native-webview';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import * as MediaLibrary from 'expo-media-library';
 import * as Notifications from 'expo-notifications';
 
 Notifications.setNotificationHandler({
@@ -117,13 +118,10 @@ export default function App() {
       const ext = (parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)?.[1] || 'mp4').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-video-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri || !(await Sharing.isAvailableAsync())) {
-        throw new Error('Video download is not available on this device');
-      }
-      await Sharing.shareAsync(download.uri, {
-        mimeType: ext === 'mov' ? 'video/quicktime' : `video/${ext === 'm4v' ? 'mp4' : ext}`,
-        dialogTitle: 'Save parish video',
-      });
+      if (!download?.uri) throw new Error('Video download failed');
+      const permission = await MediaLibrary.requestPermissionsAsync(false, ['video']);
+      if (!permission.granted) throw new Error('Allow photo and video access to save parish videos');
+      await MediaLibrary.saveToLibraryAsync(download.uri);
     } catch (error) {
       console.warn('Parish video action failed:', error?.message || error);
     }
@@ -136,11 +134,10 @@ export default function App() {
       const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-${Date.now()}.${ext}`;
       const download = await FileSystem.downloadAsync(url, fileUri);
-      if (!download?.uri || !(await Sharing.isAvailableAsync())) throw new Error('Photo could not be downloaded or saved on this device');
-      await Sharing.shareAsync(download.uri, {
-        mimeType: `image/${ext === 'jpg' ? 'jpeg' : ext}`,
-        dialogTitle: 'Save parish photo',
-      });
+      if (!download?.uri) throw new Error('Photo download failed');
+      const permission = await MediaLibrary.requestPermissionsAsync(false, ['photo']);
+      if (!permission.granted) throw new Error('Allow photo access to save parish photos');
+      await MediaLibrary.saveToLibraryAsync(download.uri);
     } catch (error) {
       console.warn('Parish photo download failed:', error?.message || error);
     }
