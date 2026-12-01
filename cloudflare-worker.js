@@ -77,7 +77,11 @@ const FIREBASE_PROJECT = "notre-dame-du-secours";
 const IMAGEKIT_API = "https://api.imagekit.io/v1";
 
 function cors(origin) {
-  const allowed = ALLOWED_ORIGINS.has(origin) ? origin : "null";
+  // file:// WebViews can serialize their opaque origin as "null", "file://",
+  // or omit it. These requests carry an explicit Firebase bearer token and
+  // are still restricted to the authenticated routes below.
+  const opaqueLocalOrigin = !origin || origin === "null" || origin === "file://";
+  const allowed = opaqueLocalOrigin ? "*" : (ALLOWED_ORIGINS.has(origin) ? origin : "null");
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -546,9 +550,10 @@ async function handleRequest(request, env) {
     "/upload-auth",
     "/delete-file"
   ]);
-  const isHeaderlessAndroidRequest = !origin && request.method === "POST"
+  const isAndroidLocalOrigin = !origin || origin === "null" || origin === "file://";
+  const isAndroidLocalRequest = isAndroidLocalOrigin && request.method === "POST"
     && headerlessAndroidRoutes.has(url.pathname);
-  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessAndroidRequest) return json({ error: "Forbidden origin." }, 403, origin);
+  if (!ALLOWED_ORIGINS.has(origin) && !isAndroidLocalRequest) return json({ error: "Forbidden origin." }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
   const ipLimit = await enforceRateLimit(env, "ip:" + clientIp, "requests", 180, 60000);
