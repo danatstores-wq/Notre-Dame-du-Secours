@@ -535,9 +535,11 @@ async function deleteImageKitFile(fileId, env) {
   if (!response.ok) throw new Error("ImageKit delete failed (" + response.status + ").");
   return { deleted: true };
 }
-async function handleRequest(request, env) {
+async function handleRequest(request, env, setStage = () => {}) {
+  setStage("request-entry");
   const origin = request.headers.get("Origin") || "";
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
+  setStage("origin-check");
   const url = new URL(request.url);
   // Android's bundled file:// WebView may omit Origin on POST requests.
   // Allow headerless Android WebView requests only on explicitly listed routes.
@@ -555,16 +557,18 @@ async function handleRequest(request, env) {
     && headerlessAndroidRoutes.has(url.pathname);
   if (!ALLOWED_ORIGINS.has(origin) && !isAndroidLocalRequest) return json({ error: "Forbidden origin." }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  setStage("ip-rate-limit");
   const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
   const ipLimit = await enforceRateLimit(env, "ip:" + clientIp, "requests", 180, 60000);
   if (!ipLimit.allowed) return json({ error: "Too many requests. Please wait and try again." }, 429, origin);
+  setStage("request-size-check");
   const declaredLength = Number(request.headers.get("Content-Length") || 0);
   if (declaredLength > 512 * 1024) return json({ error: "Request body is too large." }, 413, origin);
   const actualLength = (await request.clone().arrayBuffer()).byteLength;
   if (actualLength > 512 * 1024) return json({ error: "Request body is too large." }, 413, origin);
-  if (url.pathname === "/register-device") return registerDevice(request, env, origin);
-  if (url.pathname === "/notify-prayer-reply") return notifyPrayerReply(request, env, origin);
-  if (url.pathname === "/notify-content") return notifyContentUpdate(request, env, origin);
+  if (url.pathname === "/register-device") { setStage("register-device"); return registerDevice(request, env, origin); }
+  if (url.pathname === "/notify-prayer-reply") { setStage("notify-prayer-reply"); return notifyPrayerReply(request, env, origin); }
+  if (url.pathname === "/notify-content") { setStage("notify-content"); return notifyContentUpdate(request, env, origin); }
   if (url.pathname === "/notification-badge") {
     const auth = await lookupFirebaseUser(request, env);
     if (auth?.error) return json({ error: auth.error }, 401, origin);
@@ -628,11 +632,13 @@ async function cleanupExpiredFiles(env) {
 }
 export default {
   async fetch(request, env) {
-    try { return await handleRequest(request, env); }
-    catch {
-      console.error("Parish API request failed; internal error details suppressed.");
+    let failureStage = "request-entry";
+    try { return await handleRequest(request, env, stage => { failureStage = stage; }); }
+    catch (error) {
+      const safeName = error && typeof error.name === "string" ? error.name : "Error";
+      console.error("Parish API request failed at stage " + failureStage + " (" + safeName + ").");
       const origin = request.headers.get("Origin") || "";
-      return json({ error: "The request could not be completed. Please try again." }, 500, origin);
+      return json({ error: "The request could not be completed.", stage: failureStage }, 500, origin);
     }
   },
   async scheduled(controller, env, ctx) {
