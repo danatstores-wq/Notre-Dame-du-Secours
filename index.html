@@ -2271,7 +2271,7 @@ function profileShell(){
    try{await updateProfile(currentUser,{displayName:name});await currentUser.reload();currentUser=auth.currentUser;profileShell();status(t.profileUpdated);}catch(err){status(authError(err),true);}
   });
   if(admin){
-   const cmsType=document.getElementById("parish-cms-type"),massEditorButton=document.getElementById("mass-admin-open");const syncMassEditorButton=()=>{const show=cmsType.value==="massSchedule";massEditorButton.style.display=show?"block":"none";if(!show){const panel=document.getElementById("mass-admin-panel");panel.style.display="none";document.getElementById("parish-cms-editor").style.display="block";}};cmsType.addEventListener("change",e=>{currentCmsKey=e.target.value;syncMassEditorButton();});syncMassEditorButton();document.getElementById("parish-cms-load").addEventListener("click",loadCmsEditor);massEditorButton.addEventListener("click",loadCmsEditor);
+   const cmsType=document.getElementById("parish-cms-type"),massEditorButton=document.getElementById("mass-admin-open");const syncMassEditorButton=()=>{const show=cmsType.value==="massSchedule";massEditorButton.style.display=show?"block":"none";if(!show){const panel=document.getElementById("mass-admin-panel");panel.style.display="none";document.getElementById("parish-cms-editor").style.display="block";}};cmsType.addEventListener("change",e=>{currentCmsKey=e.target.value;syncMassEditorButton();if(currentCmsKey==="prayers"||currentCmsKey==="faithContent")loadCmsEditor();});syncMassEditorButton();document.getElementById("parish-cms-load").addEventListener("click",loadCmsEditor);massEditorButton.addEventListener("click",loadCmsEditor);
    document.getElementById("parish-cms-save").addEventListener("click",saveCmsEditor);
    document.getElementById("prayer-admin-load").addEventListener("click",loadPrayerAdmin);
   }else{
@@ -2338,9 +2338,10 @@ function renderPrayerAdmin(){
  html+='<button class="feature-tab" type="button" id="prayer-admin-add">'+labels.add+'</button>';
  if(prayer){
   html+='<div style="margin-top:14px">';
-  ["ar","fr","it","en"].forEach(code=>{
-   html+='<label style="display:block;margin:10px 0">'+labels.title+' — '+labels.langs[code]+'<input data-prayer-field="title" data-prayer-lang="'+code+'" value="'+safe(prayer.title?.[code]||"")+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label>';
-   html+='<label style="display:block;margin:10px 0">'+labels.text+' — '+labels.langs[code]+'<textarea data-prayer-field="text" data-prayer-lang="'+code+'" rows="5" style="display:block;width:100%;padding:10px;margin-top:5px">'+safe(prayer.text?.[code]||"")+'</textarea></label>';
+  ["ar","fr","it","en"].forEach((code,index)=>{
+   html+='<details style="border:1px solid rgba(229,182,87,.35);border-radius:10px;padding:10px;margin:10px 0" '+(index===0?"open":"")+'><summary style="cursor:pointer;color:var(--gold-light);font-weight:700">'+labels.langs[code]+'</summary>';
+   html+='<label style="display:block;margin:10px 0">'+labels.title+'<input data-prayer-field="title" data-prayer-lang="'+code+'" value="'+safe(prayer.title?.[code]||"")+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label>';
+   html+='<label style="display:block;margin:10px 0">'+labels.text+'<textarea data-prayer-field="text" data-prayer-lang="'+code+'" rows="7" style="display:block;width:100%;padding:10px;margin-top:5px">'+safe(prayer.text?.[code]||"")+'</textarea></label></details>';
   });
   html+='<button class="feature-tab" type="button" id="prayer-admin-delete">'+labels.remove+'</button></div>';
  }else html+='<p class="empty-state">'+labels.empty+'</p>';
