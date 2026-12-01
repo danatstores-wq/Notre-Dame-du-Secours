@@ -2718,7 +2718,9 @@ async function uploadMediaToImageKit(file,section,dateValue,kind){
 }
 async function uploadImageToImageKit(file,section,dateValue){return uploadMediaToImageKit(file,section,dateValue,"image");}
 async function uploadVoiceNoteToImageKit(blob,section,dateValue){
- const file=new File([blob],"voice-note-"+Date.now()+".webm",{type:blob.type||"audio/webm"});
+ const mimeType=blob.type||"audio/webm";
+ const extension=mimeType.includes("mp4")?"m4a":mimeType.includes("ogg")?"ogg":"webm";
+ const file=new File([blob],"voice-note-"+Date.now()+"."+extension,{type:mimeType});
  return uploadMediaToImageKit(file,section,dateValue,"audio");
 }
 async function ensureNativeMicrophonePermission(){
@@ -2874,22 +2876,68 @@ function voiceUiText(key){
  return (words[document.documentElement.lang]||words.en)[key]||words.en[key]||key;
 }
 async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
+ // The same click handler starts and stops recording. Do not request microphone
+ // permission a second time when the user presses Stop.
+ const activeRecorder=button._voiceNoteRecorder;
+ if(activeRecorder){
+  if(activeRecorder.state!=="inactive"){
+   button.textContent=voiceUiText("saving");
+   try{activeRecorder.stop();}catch(error){status(error.message||voiceUiText("failed"),true);}
+  }
+  return;
+ }
+ if(button.dataset.uploading==="true")return;
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined")throw new Error(voiceUiText("unsupported"));
  if(!await ensureNativeMicrophonePermission())throw new Error(voiceUiText("permission"));
- if(button.dataset.recording==="true"){button.dataset.stopRequested="true";button.textContent=voiceUiText("saving");return;}
  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
- const recorder=new MediaRecorder(stream),chunks=[];
- button.dataset.recording="true";button.textContent=voiceUiText("stop");
- recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
- recorder.onerror=()=>{stream.getTracks().forEach(t=>t.stop());button.dataset.recording="false";button.textContent=voiceUiText("record");status(voiceUiText("failed"),true);};
- recorder.onstop=async()=>{
-  stream.getTracks().forEach(t=>t.stop());button.dataset.recording="false";button.textContent=voiceUiText("uploading");
-  try{const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});if(!blob.size)throw new Error(voiceUiText("empty"));const uploaded=await uploadVoiceNoteToImageKit(blob,section,dateValue);await onUploaded(uploaded);button.textContent=voiceUiText("uploaded");status(voiceUiText("uploaded"));}
-  catch(error){button.textContent=voiceUiText("record");status(error.message||voiceUiText("failed"),true);}
-  finally{button.dataset.recording="false";}
+ const chunks=[];
+ const supportedTypes=["audio/webm;codecs=opus","audio/webm","audio/mp4"];
+ const mimeType=supportedTypes.find(type=>MediaRecorder.isTypeSupported?.(type));
+ let recorder;
+ try{recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined);}
+ catch(error){stream.getTracks().forEach(track=>track.stop());throw error;}
+ let recordingFailed=false;
+ button._voiceNoteRecorder=recorder;
+ button.dataset.recording="true";
+ button.textContent=voiceUiText("stop");
+ recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data);};
+ recorder.onerror=()=>{
+  recordingFailed=true;
+  stream.getTracks().forEach(track=>track.stop());
+  if(button._voiceNoteRecorder===recorder)button._voiceNoteRecorder=null;
+  button.dataset.recording="false";
+  button.textContent=voiceUiText("record");
+  status(voiceUiText("failed"),true);
  };
- recorder.start();
- button.onclick=()=>{if(button.dataset.recording==="true")recorder.stop();};
+ recorder.onstop=async()=>{
+  stream.getTracks().forEach(track=>track.stop());
+  if(button._voiceNoteRecorder===recorder)button._voiceNoteRecorder=null;
+  button.dataset.recording="false";
+  if(recordingFailed)return;
+  button.dataset.uploading="true";
+  button.textContent=voiceUiText("uploading");
+  try{
+   const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
+   if(!blob.size)throw new Error(voiceUiText("empty"));
+   const uploaded=await uploadVoiceNoteToImageKit(blob,section,dateValue);
+   await onUploaded(uploaded);
+   button.textContent=voiceUiText("uploaded");
+   status(voiceUiText("uploaded"));
+  }catch(error){
+   button.textContent=voiceUiText("record");
+   status(error.message||voiceUiText("failed"),true);
+  }finally{
+   button.dataset.uploading="false";
+  }
+ };
+ try{recorder.start(1000);}
+ catch(error){
+  stream.getTracks().forEach(track=>track.stop());
+  if(button._voiceNoteRecorder===recorder)button._voiceNoteRecorder=null;
+  button.dataset.recording="false";
+  button.textContent=voiceUiText("record");
+  throw error;
+ }
 }
 async function deleteUnreferencedImageKitFiles(){
  if(!pendingImageKitDeletes.length||!isAdmin(currentUser))return;
