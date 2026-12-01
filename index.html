@@ -2317,56 +2317,60 @@ async function loadCmsEditor(){
 }
 let adminPrayerCategoryId=null,adminPrayerId=null;
 function renderPrayerAdmin(){
- const panel=document.getElementById("mass-admin-panel"),editor=document.getElementById("parish-cms-editor");
- if(!panel||!editor)return;
- let payload;try{payload=JSON.parse(editor.value||"{}");}catch(e){panel.innerHTML="<p>"+lang().badJson+"</p>";panel.style.display="block";return;}
+ const panel=document.getElementById("mass-admin-panel"),editor=document.getElementById("parish-cms-editor");if(!panel||!editor)return;
+ let payload={};try{const parsed=JSON.parse(editor.value||"{}");if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))payload=parsed;}catch(e){panel.innerHTML="<p class='empty-state'>"+safe(lang().badJson)+"</p>";panel.style.display="block";editor.style.display="none";return;}
  if(!Array.isArray(payload.categories))payload.categories=[];
+ payload.categories=payload.categories.filter(c=>c&&typeof c==="object"&&!Array.isArray(c));
+ payload.categories.forEach(c=>{if(!Array.isArray(c.prayers))c.prayers=[];c.prayers=c.prayers.filter(p=>p&&typeof p==="object"&&!Array.isArray(p));});
  if(!adminPrayerCategoryId||!payload.categories.some(c=>c.id===adminPrayerCategoryId))adminPrayerCategoryId=payload.categories[0]?.id||null;
  const category=payload.categories.find(c=>c.id===adminPrayerCategoryId);
- if(!category){panel.innerHTML="<h3 style='color:var(--gold-light)'>Prayer Library</h3><p>No categories found.</p>";panel.style.display="block";editor.style.display="none";return;}
- if(!Array.isArray(category.prayers))category.prayers=[];
- if(!adminPrayerId||!category.prayers.some(p=>p.id===adminPrayerId))adminPrayerId=category.prayers[0]?.id||null;
- const prayer=category.prayers.find(p=>p.id===adminPrayerId);
  const langCode=document.documentElement.lang||"en";
  const labels={
- ar:{heading:"إدارة مكتبة الصلوات",category:"القسم",choose:"اختر الصلاة",add:"إضافة صلاة",remove:"حذف الصلاة",title:"عنوان الصلاة",text:"نص الصلاة",hint:"اختر القسم والصلاة، ثم عدّل العنوان والنص باللغات الأربع. اضغط «حفظ التغييرات» لنشر التعديلات.",empty:"لا توجد صلوات في هذا القسم. اضغط إضافة صلاة.",confirm:"هل تريد حذف هذه الصلاة؟",langs:{ar:"العربية",fr:"الفرنسية",it:"الإيطالية",en:"الإنجليزية"}},
- en:{heading:"Manage Prayer Library",category:"Category",choose:"Select prayer",add:"Add prayer",remove:"Delete prayer",title:"Prayer title",text:"Prayer text",hint:"Choose a category and prayer, then edit its title and text in all four languages. Press Save Changes to publish.",empty:"There are no prayers in this category. Select Add Prayer.",confirm:"Delete this prayer?",langs:{ar:"Arabic",fr:"French",it:"Italian",en:"English"}},
- fr:{heading:"Gérer la bibliothèque de prières",category:"Catégorie",choose:"Choisir une prière",add:"Ajouter une prière",remove:"Supprimer la prière",title:"Titre de la prière",text:"Texte de la prière",hint:"Choisissez une catégorie et une prière, puis modifiez le titre et le texte dans les quatre langues. Cliquez sur Enregistrer pour publier.",empty:"Aucune prière dans cette catégorie. Cliquez sur Ajouter une prière.",confirm:"Supprimer cette prière ?",langs:{ar:"Arabe",fr:"Français",it:"Italien",en:"Anglais"}},
- it:{heading:"Gestisci la biblioteca delle preghiere",category:"Categoria",choose:"Seleziona preghiera",add:"Aggiungi preghiera",remove:"Elimina preghiera",title:"Titolo della preghiera",text:"Testo della preghiera",hint:"Scegli una categoria e una preghiera, poi modifica titolo e testo nelle quattro lingue. Premi Salva modifiche per pubblicare.",empty:"Nessuna preghiera in questa categoria. Premi Aggiungi preghiera.",confirm:"Eliminare questa preghiera?",langs:{ar:"Arabo",fr:"Francese",it:"Italiano",en:"Inglese"}}
- }[langCode]||{heading:"Manage Prayer Library",category:"Category",choose:"Select prayer",add:"Add prayer",remove:"Delete prayer",title:"Prayer title",text:"Prayer text",hint:"Edit the prayer in all four languages, then save.",empty:"No prayers in this category.",confirm:"Delete this prayer?",langs:{ar:"Arabic",fr:"French",it:"Italian",en:"English"},choosePhotos:"Choose photos (you can select multiple)"};
- const categoryOptions=payload.categories.map(c=>'<option value="'+safe(c.id)+'" '+(c.id===adminPrayerCategoryId?'selected':'')+'>'+safe(c.names?.[langCode]||c.names?.en||c.id)+'</option>').join("");
- const prayerOptions=category.prayers.map(p=>'<option value="'+safe(p.id)+'" '+(p.id===adminPrayerId?'selected':'')+'>'+safe(p.title?.[langCode]||p.title?.en||p.title?.ar||p.id)+'</option>').join("");
- let html="<h3 style='color:var(--gold-light);margin-bottom:6px'>"+labels.heading+"</h3><p style='color:#e8d5a9;font-size:.85rem;line-height:1.7;margin-bottom:12px'>"+labels.hint+"</p>";
- html+='<label style="display:block;color:var(--gold-light);margin:10px 0">'+labels.category+'<select id="prayer-admin-category" style="display:block;width:100%;padding:11px;margin-top:5px;border:1px solid var(--gold);border-radius:9px;background:#07152c;color:white;font:inherit">'+categoryOptions+'</select></label>';
- html+='<label style="display:block;color:var(--gold-light);margin:10px 0">'+labels.choose+'<select id="prayer-admin-choice" style="display:block;width:100%;padding:11px;margin-top:5px;border:1px solid var(--gold);border-radius:9px;background:#07152c;color:white;font:inherit">'+prayerOptions+'</select></label>';
- html+='<button class="feature-tab" type="button" id="prayer-admin-add">'+labels.add+'</button>';
+ ar:{heading:"إدارة مكتبة الصلوات",category:"القسم",choose:"اختر الصلاة / المقال",add:"إضافة صلاة",remove:"حذف الصلاة",title:"عنوان الصلاة",text:"نص الصلاة",hint:"اختر القسم والصلاة، ثم عدّل العنوان والنص باللغات الأربع. اضغط «حفظ التغييرات» لنشر التعديلات.",empty:"لا توجد صلوات في هذا القسم. اضغط إضافة صلاة.",confirm:"هل تريد حذف هذه الصلاة؟",langs:{ar:"العربية",fr:"الفرنسية",it:"الإيطالية",en:"الإنجليزية"}},
+ en:{heading:"Manage Prayer Library",category:"Category",choose:"Select prayer / article",add:"Add prayer",remove:"Delete prayer",title:"Prayer title",text:"Prayer text",hint:"Choose a category and prayer, then edit its title and text in all four languages. Press Save Changes to publish.",empty:"There are no prayers in this category. Select Add Prayer.",confirm:"Delete this prayer?",langs:{ar:"Arabic",fr:"French",it:"Italian",en:"English"}},
+ fr:{heading:"Gérer la bibliothèque de prières",category:"Catégorie",choose:"Choisir une prière / un article",add:"Ajouter une prière",remove:"Supprimer la prière",title:"Titre de la prière",text:"Texte de la prière",hint:"Choisissez une catégorie et une prière, puis modifiez son titre et son texte dans les quatre langues. Cliquez sur Enregistrer pour publier.",empty:"Aucune prière dans cette catégorie. Cliquez sur Ajouter une prière.",confirm:"Supprimer cette prière ?",langs:{ar:"Arabe",fr:"Français",it:"Italien",en:"Anglais"}},
+ it:{heading:"Gestisci la biblioteca delle preghiere",category:"Categoria",choose:"Seleziona preghiera / articolo",add:"Aggiungi preghiera",remove:"Elimina preghiera",title:"Titolo della preghiera",text:"Testo della preghiera",hint:"Scegli una categoria e una preghiera, poi modifica titolo e testo nelle quattro lingue. Premi Salva modifiche per pubblicare.",empty:"Nessuna preghiera in questa categoria. Premi Aggiungi preghiera.",confirm:"Eliminare questa preghiera?",langs:{ar:"Arabo",fr:"Francese",it:"Italiano",en:"Inglese"}}
+ }[langCode]||{heading:"Manage Prayer Library",category:"Category",choose:"Select prayer / article",add:"Add prayer",remove:"Delete prayer",title:"Prayer title",text:"Prayer text",hint:"Edit the selected prayer in all four languages, then save.",empty:"No prayers in this category.",confirm:"Delete this prayer?",langs:{ar:"Arabic",fr:"French",it:"Italian",en:"English"}};
+ if(!category){panel.innerHTML="<h3 style='color:var(--gold-light)'>"+labels.heading+"</h3><p class='empty-state'>"+labels.empty+"</p>";panel.style.display="block";editor.style.display="none";return;}
+ if(!adminPrayerId||!category.prayers.some(p=>p.id===adminPrayerId))adminPrayerId=category.prayers[0]?.id||null;
+ const prayer=category.prayers.find(p=>p.id===adminPrayerId);
+ const categoryOptions=payload.categories.map(c=>'<option value="'+safe(c.id||"")+'" '+(c.id===adminPrayerCategoryId?'selected':'')+'>'+safe(c.names?.[langCode]||c.names?.en||c.id||"")+'</option>').join("");
+ const prayerOptions=category.prayers.map(p=>'<option value="'+safe(p.id||"")+'" '+(p.id===adminPrayerId?'selected':'')+'>'+safe(p.title?.[langCode]||p.title?.en||p.title?.ar||p.id||"")+'</option>').join("");
+ const style="width:100%;padding:11px 12px;margin-top:6px;border:1px solid rgba(229,182,87,.65);border-radius:10px;background:#07152c;color:#fff;font:inherit;box-sizing:border-box";
+ let html="<h3 style='color:var(--gold-light);margin-bottom:6px'>"+labels.heading+"</h3><p style='color:#e8d5a9;font-size:.85rem;line-height:1.7;margin-bottom:14px'>"+labels.hint+"</p>";
+ html+='<label style="display:block;color:var(--gold-light);margin:10px 0;font-weight:600">'+labels.category+'<select id="prayer-admin-category" style="'+style+'">'+categoryOptions+'</select></label>';
+ html+='<label style="display:block;color:var(--gold-light);margin:10px 0;font-weight:600">'+labels.choose+'<select id="prayer-admin-choice" style="'+style+'">'+prayerOptions+'</select></label>';
+ html+='<button class="feature-tab" type="button" id="prayer-admin-add" style="margin-top:4px">'+labels.add+'</button>';
  if(prayer){
-  html+='<div style="margin-top:14px">';
+  html+='<div style="margin-top:16px;border:1px solid rgba(229,182,87,.45);border-radius:14px;padding:12px;background:rgba(7,21,44,.35)"><h4 style="color:var(--gold-light);margin-bottom:5px">'+safe(prayer.title?.[langCode]||prayer.title?.en||prayer.title?.ar||labels.choose)+'</h4><p style="color:#e8d5a9;font-size:.8rem;line-height:1.6">Edit this selected prayer below. Each language has its own expandable editing section.</p>';
   ["ar","fr","it","en"].forEach((code,index)=>{
-   html+='<details class="schedule-entry" style="border:1px solid rgba(229,182,87,.4);border-radius:12px;padding:12px;margin:10px 0" '+(index===0?"open":"")+'><summary style="cursor:pointer;color:var(--gold-light);font-weight:700">'+labels.langs[code]+'</summary>';
-   html+='<label style="display:block;margin:10px 0">'+labels.title+'<input data-prayer-field="title" data-prayer-lang="'+code+'" value="'+safe(prayer.title?.[code]||"")+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label>';
-   html+='<label style="display:block;margin:10px 0">'+labels.text+'<textarea data-prayer-field="text" data-prayer-lang="'+code+'" rows="7" style="display:block;width:100%;padding:10px;margin-top:5px">'+safe(prayer.text?.[code]||"")+'</textarea></label></details>';
+   const title=prayer.title&&typeof prayer.title==="object"?prayer.title[code]||"": "";
+   const text=prayer.text&&typeof prayer.text==="object"?prayer.text[code]||"": "";
+   html+='<details class="schedule-entry" style="border:1px solid rgba(229,182,87,.45);border-radius:12px;padding:12px;margin:12px 0;background:linear-gradient(145deg,rgba(16,42,82,.82),rgba(7,20,43,.88))" '+(index===0?"open":"")+'><summary style="cursor:pointer;color:var(--gold-light);font-weight:700;padding:4px">'+labels.langs[code]+'</summary>';
+   html+='<div style="padding-top:8px"><label style="display:block;color:var(--gold-light);margin:10px 0 5px;font-weight:600">'+labels.title+'</label><input data-prayer-field="title" data-prayer-lang="'+code+'" value="'+safe(title)+'" style="'+style+'">';
+   html+='<label style="display:block;color:var(--gold-light);margin:12px 0 5px;font-weight:600">'+labels.text+'</label><textarea data-prayer-field="text" data-prayer-lang="'+code+'" rows="9" style="'+style+';resize:vertical;line-height:1.8">'+safe(text)+'</textarea></div></details>';
   });
-  html+='<button class="feature-tab" type="button" id="prayer-admin-delete">'+labels.remove+'</button></div>';
- }else html+='<p class="empty-state">'+labels.empty+'</p>';
+  html+='<button class="feature-tab" type="button" id="prayer-admin-delete" style="margin-top:6px">'+labels.remove+'</button></div>';
+ }else html+='<div class="empty-state" style="margin-top:14px;border:1px dashed rgba(229,182,87,.5);border-radius:12px">'+labels.empty+'</div>';
  panel.innerHTML=html;panel.style.display="block";editor.style.display="none";
  panel.querySelector("#prayer-admin-category").addEventListener("change",e=>{adminPrayerCategoryId=e.target.value;adminPrayerId=null;renderPrayerAdmin();});
  panel.querySelector("#prayer-admin-choice").addEventListener("change",e=>{adminPrayerId=e.target.value;renderPrayerAdmin();});
  panel.querySelector("#prayer-admin-add").addEventListener("click",()=>{
-  const p=JSON.parse(editor.value||"{}"),c=p.categories.find(x=>x.id===adminPrayerCategoryId);if(!c)return;
-  const id="prayer-"+Date.now();c.prayers=c.prayers||[];c.prayers.push({id,title:{ar:"",fr:"",it:"",en:""},text:{ar:"",fr:"",it:"",en:""},audio:{ar:null,fr:null,it:null,en:null}});
+  const p=JSON.parse(editor.value||"{}"),c=p.categories?.find(x=>x.id===adminPrayerCategoryId);if(!c)return;
+  const id="prayer-"+Date.now();c.prayers=Array.isArray(c.prayers)?c.prayers:[];
+  c.prayers.push({id,title:{ar:"",fr:"",it:"",en:""},text:{ar:"",fr:"",it:"",en:""},audio:{ar:null,fr:null,it:null,en:null}});
   editor.value=JSON.stringify(p,null,2);adminPrayerId=id;renderPrayerAdmin();
  });
  panel.querySelectorAll("[data-prayer-field]").forEach(input=>input.addEventListener("input",()=>{
-  const p=JSON.parse(editor.value||"{}"),c=p.categories.find(x=>x.id===adminPrayerCategoryId),item=c?.prayers.find(x=>x.id===adminPrayerId);if(!item)return;
-  const field=input.dataset.prayerField,language=input.dataset.prayerLang;item[field]=item[field]||{};item[field][language]=input.value;editor.value=JSON.stringify(p,null,2);
+  const p=JSON.parse(editor.value||"{}"),c=p.categories?.find(x=>x.id===adminPrayerCategoryId),item=c?.prayers?.find(x=>x.id===adminPrayerId);if(!item)return;
+  const field=input.dataset.prayerField,language=input.dataset.prayerLang;item[field]=item[field]&&typeof item[field]==="object"?item[field]:{};item[field][language]=input.value;editor.value=JSON.stringify(p,null,2);
  }));
  const del=panel.querySelector("#prayer-admin-delete");if(del)del.addEventListener("click",()=>{
   if(!window.confirm(labels.confirm))return;
-  const p=JSON.parse(editor.value||"{}"),c=p.categories.find(x=>x.id===adminPrayerCategoryId);c.prayers=c.prayers.filter(x=>x.id!==adminPrayerId);adminPrayerId=null;editor.value=JSON.stringify(p,null,2);renderPrayerAdmin();
+  const p=JSON.parse(editor.value||"{}"),c=p.categories?.find(x=>x.id===adminPrayerCategoryId);if(!c)return;
+  c.prayers=(c.prayers||[]).filter(x=>x.id!==adminPrayerId);adminPrayerId=null;editor.value=JSON.stringify(p,null,2);renderPrayerAdmin();
  });
 }
-
 let adminParishLifeSection="groups",adminParishLifeId=null;
 function renderParishLifeAdmin(){
  const panel=document.getElementById("mass-admin-panel"),editor=document.getElementById("parish-cms-editor"),lc=document.documentElement.lang||"en";
