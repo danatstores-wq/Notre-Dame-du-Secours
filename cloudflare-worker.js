@@ -536,15 +536,15 @@ async function handleRequest(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
   const url = new URL(request.url);
   // Android's bundled file:// WebView may omit Origin on POST requests.
-  // Allow headerless requests only on notification-related endpoints; each route
-  // still performs its own Firebase authentication and, where required, priest check.
-  // Allow headerless requests only on notification-related endpoints; each route
-  // still performs its own Firebase authentication and, where required, priest check.
+  // Allow headerless Android WebView requests only on explicitly listed routes.
+  // Each route still performs its own Firebase authentication and priest checks.
   const headerlessAndroidRoutes = new Set([
     "/register-device",
     "/notify-content",
     "/notify-prayer-reply",
-    "/notification-badge"
+    "/notification-badge",
+    "/upload-auth",
+    "/delete-file"
   ]);
   const isHeaderlessAndroidRequest = !origin && request.method === "POST"
     && headerlessAndroidRoutes.has(url.pathname);
