@@ -539,8 +539,17 @@ async function handleRequest(request, env) {
   // on POST requests; others send Origin: null. Permit headerless device registration
   // and content-notification requests only. Both routes still require Firebase
   // authentication, and notify-content independently verifies the priest account.
+  // Android's bundled file:// WebView may omit Origin on POST requests.
+  // Allow headerless requests only on notification-related endpoints; each route
+  // still performs its own Firebase authentication and, where required, priest check.
+  const headerlessAndroidRoutes = new Set([
+    "/register-device",
+    "/notify-content",
+    "/notify-prayer-reply",
+    "/notification-badge"
+  ]);
   const isHeaderlessAndroidRequest = !origin && request.method === "POST"
-    && (url.pathname === "/register-device" || url.pathname === "/notify-content");
+    && headerlessAndroidRoutes.has(url.pathname);
   if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessAndroidRequest) return json({ error: "Forbidden origin." }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
