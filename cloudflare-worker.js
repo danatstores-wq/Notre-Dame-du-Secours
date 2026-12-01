@@ -448,10 +448,14 @@ async function notifyContentUpdate(request, env, origin) {
   }
   const allRecipientIds = [...new Set([...accounts.map(account => account.uid), ...recipientDevices.map(device => device.userId)])];
   const inbox = await createNotificationInboxEntries(auth.idToken, allRecipientIds, key, key, inboxTranslations, notificationData, env);
-  const delivery = await deliverPushNotifications(devices, device => ({
-    title: titles[key][device.language] || titles[key].en,
-    body: voiceNoteUrl && key === "announcements" ? (voiceBodies[device.language] || voiceBodies.en) : (bodies[key][device.language] || bodies[key].en)
-  }), notificationData, env, inbox.badgeCounts);
+  const delivery = await deliverPushNotifications(devices, device => {
+    // Account-selected language takes priority over a stale/missing device locale.
+    const language = inboxTranslations[device.userId]?.language || (["ar", "en", "fr", "it"].includes(device.language) ? device.language : "en");
+    return {
+      title: titles[key][language] || titles[key].en,
+      body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en)
+    };
+  }, notificationData, env, inbox.badgeCounts);
   return json({ ...delivery, ...inbox, registeredAccounts: accounts.length, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
 }
 async function uploadAuth(env) {
