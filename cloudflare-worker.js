@@ -77,7 +77,13 @@ const FIREBASE_PROJECT = "notre-dame-du-secours";
 const IMAGEKIT_API = "https://api.imagekit.io/v1";
 
 function cors(origin) {
-  const allowed = ALLOWED_ORIGINS.has(origin) ? origin : "null";
+  const opaqueLocalOrigin =
+    !origin || origin === "null" || origin === "file://";
+
+  const allowed = opaqueLocalOrigin
+    ? "*"
+    : (ALLOWED_ORIGINS.has(origin) ? origin : "null");
+
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -538,8 +544,16 @@ async function handleRequest(request, env) {
   // Android loads the bundled site from file://, which can omit the Origin header.
   // Permit that headerless request only for device registration; Firebase ID-token
   // verification in registerDevice remains mandatory. All other routes keep the allowlist.
-  const isHeaderlessDeviceRegistration = !origin && request.method === "POST" && url.pathname === "/register-device";
-  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessDeviceRegistration) return json({ error: "Forbidden origin." }, 403, origin);
+  const isHeaderlessAndroidRequest =
+    (!origin || origin === "null" || origin === "file://") &&
+    request.method === "POST" && (
+      url.pathname === "/register-device" ||
+      url.pathname === "/notify-content" ||
+      url.pathname === "/notify-prayer-reply" ||
+      url.pathname === "/notification-badge" ||
+      url.pathname === "/upload-auth"
+    );
+  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessAndroidRequest) return json({ error: "Forbidden origin." }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
   const ipLimit = await enforceRateLimit(env, "ip:" + clientIp, "requests", 180, 60000);
