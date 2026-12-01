@@ -2694,7 +2694,13 @@ async function uploadMediaToImageKit(file,section,dateValue,kind){
  const valid=kind==="image"?file?.type?.startsWith("image/"):kind==="audio"?file?.type?.startsWith("audio/"):kind==="video"?file?.type?.startsWith("video/"):false;
  if(!file||!valid||file.size>limits[kind])throw new Error(({ar:{image:"يجب ألا يتجاوز حجم الصورة 8 ميغابايت، وأن تكون بصيغة صورة.",audio:"يجب ألا يتجاوز حجم التسجيل الصوتي 20 ميغابايت.",video:"يجب ألا يتجاوز حجم الفيديو 100 ميغابايت."},en:{image:"Each photo must be an image no larger than 8 MB.",audio:"Each voice note must be an audio file no larger than 20 MB.",video:"Each video must be a video file no larger than 100 MB."},fr:{image:"Chaque photo doit être une image de 8 Mo maximum.",audio:"Chaque note vocale doit être un fichier audio de 20 Mo maximum.",video:"Chaque vidéo doit être un fichier vidéo de 100 Mo maximum."},it:{image:"Ogni foto deve essere un’immagine di massimo 8 MB.",audio:"Ogni nota vocale deve essere un file audio di massimo 20 MB.",video:"Ogni video deve essere un file video di massimo 100 MB."}}[document.documentElement.lang]||{image:"Each photo must be an image no larger than 8 MB.",audio:"Each voice note must be an audio file no larger than 20 MB.",video:"Each video must be a video file no larger than 100 MB."})[kind]);
  const idToken=await currentUser.getIdToken(true);
- const authResponse=await fetch(IMAGEKIT_UPLOAD_AUTH_URL,{method:"POST",headers:{Authorization:"Bearer "+idToken}});
+ let authResponse;
+ try{
+  authResponse=await fetch(IMAGEKIT_UPLOAD_AUTH_URL,{method:"POST",headers:{Authorization:"Bearer "+idToken}});
+ }catch(error){
+  const detail=String(error?.message||"Network or CORS error").slice(0,180);
+  throw new Error("Could not connect to the ImageKit authorization service. Check the ImageKit Worker, CORS/Origin handling, and network connection. Details: "+detail);
+ }
  const authData=await authResponse.json().catch(()=>({}));
  if(!authResponse.ok)throw new Error(authData.error||authData.message||"Image upload authorization failed ("+authResponse.status+").");
  if(!authData.token||!authData.expire||!authData.signature||!authData.publicKey)throw new Error("The upload authorization response is incomplete.");
@@ -2710,7 +2716,13 @@ async function uploadMediaToImageKit(file,section,dateValue,kind){
  form.append("tags",JSON.stringify(tags));
  form.append("token",authData.token);form.append("expire",String(authData.expire));
  form.append("signature",authData.signature);form.append("publicKey",authData.publicKey);
- const uploadResponse=await fetch("https://upload.imagekit.io/api/v1/files/upload",{method:"POST",body:form});
+ let uploadResponse;
+ try{
+  uploadResponse=await fetch("https://upload.imagekit.io/api/v1/files/upload",{method:"POST",body:form});
+ }catch(error){
+  const detail=String(error?.message||"Network or CORS error").slice(0,180);
+  throw new Error("ImageKit authorization succeeded, but the file upload request could not reach ImageKit. Check ImageKit connectivity/CORS and network access. Details: "+detail);
+ }
  const uploadData=await uploadResponse.json().catch(()=>({}));
  if(!uploadResponse.ok)throw new Error(uploadData.message||uploadData.help||"ImageKit upload failed ("+uploadResponse.status+").");
  if(!uploadData.url||!uploadData.fileId)throw new Error("ImageKit did not return the media URL and file ID.");
