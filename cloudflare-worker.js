@@ -540,7 +540,7 @@ async function handleRequest(request, env) {
   // and content-notification requests only. Both routes still require Firebase
   // authentication, and notify-content independently verifies the priest account.
   const isHeaderlessAndroidRequest = !origin && request.method === "POST"
-    && (url.pathname === "/register-device" || url.pathname === "/notify-content");
+    && (url.pathname === "/register-device" || url.pathname === "/notify-content" || url.pathname === "/upload-auth");
   if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessAndroidRequest) return json({ error: "Forbidden origin." }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
