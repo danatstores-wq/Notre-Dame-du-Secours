@@ -535,11 +535,13 @@ async function handleRequest(request, env) {
   const origin = request.headers.get("Origin") || "";
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(origin) });
   const url = new URL(request.url);
-  // Android loads the bundled site from file://, which can omit the Origin header.
-  // Permit that headerless request only for device registration; Firebase ID-token
-  // verification in registerDevice remains mandatory. All other routes keep the allowlist.
-  const isHeaderlessDeviceRegistration = !origin && request.method === "POST" && url.pathname === "/register-device";
-  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessDeviceRegistration) return json({ error: "Forbidden origin." }, 403, origin);
+  // Android loads the bundled site from file://. Some WebView versions omit Origin
+  // on POST requests; others send Origin: null. Permit headerless device registration
+  // and content-notification requests only. Both routes still require Firebase
+  // authentication, and notify-content independently verifies the priest account.
+  const isHeaderlessAndroidRequest = !origin && request.method === "POST"
+    && (url.pathname === "/register-device" || url.pathname === "/notify-content");
+  if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessAndroidRequest) return json({ error: "Forbidden origin." }, 403, origin);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
   const ipLimit = await enforceRateLimit(env, "ip:" + clientIp, "requests", 180, 60000);
