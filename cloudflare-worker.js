@@ -188,6 +188,15 @@ function notificationPreferenceEnabled(userPreferences, devicePreferences, categ
   return category !== "parishLife";
 }
 __name(notificationPreferenceEnabled, "notificationPreferenceEnabled");
+function notificationRecipientPreferenceEnabled(userPreferences, devices, category) {
+  if (userPreferences && typeof userPreferences[category] === "boolean")
+    return userPreferences[category];
+  const registeredDevices = Array.isArray(devices) ? devices : [];
+  if (registeredDevices.length)
+    return registeredDevices.some((device) => notificationPreferenceEnabled({}, device.preferences, category));
+  return category !== "parishLife";
+}
+__name(notificationRecipientPreferenceEnabled, "notificationRecipientPreferenceEnabled");
 async function listParishionerAccounts(idToken, env) {
   const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/users";
   const users = [];
@@ -502,8 +511,8 @@ async function notifyPrayerReply(request, env, origin) {
     return json({ error: "Could not verify the requester's notification preferences." }, 502, origin);
   const userFields = userResponse.ok ? firestoreFieldsToPlain((await userResponse.json()).fields) : {};
   const userPreferences = userFields.notificationPreferences && typeof userFields.notificationPreferences === "object" ? userFields.notificationPreferences : {};
-  const prayerRepliesEnabled = notificationPreferenceEnabled(userPreferences, devices[0]?.preferences, "prayerReplies");
-  const eligibleDevices = prayerRepliesEnabled ? devices.filter((device) => device.token && notificationPreferenceEnabled(userPreferences, device.preferences, "prayerReplies")) : [];
+  const prayerRepliesEnabled = notificationRecipientPreferenceEnabled(userPreferences, devices, "prayerReplies");
+  const eligibleDevices = devices.filter((device) => device.token && notificationPreferenceEnabled(userPreferences, device.preferences, "prayerReplies"));
   const translations = {
     ar: { title: "\u0643\u0646\u064A\u0633\u0629 \u0633\u064A\u062F\u0629 \u0627\u0644\u0645\u0639\u0648\u0646\u0627\u062A", body: "\u0623\u0631\u0633\u0644 \u0643\u0627\u0647\u0646 \u0627\u0644\u0631\u0639\u064A\u0629 \u0631\u062F\u0627\u064B \u0639\u0644\u0649 \u0637\u0644\u0628 \u0627\u0644\u0635\u0644\u0627\u0629." },
     en: { title: "Notre-Dame-du-Secours", body: "The parish priest has replied to your prayer request." },
@@ -615,7 +624,7 @@ async function notifyContentUpdate(request, env, origin) {
     const account = accountByUid.get(uid);
     const accountDevices = recipientDevices.filter((device) => device.userId === uid);
     const userPreferences = account?.notificationPreferences || {};
-    return notificationPreferenceEnabled(userPreferences, accountDevices[0]?.preferences, categories[key]);
+    return notificationRecipientPreferenceEnabled(userPreferences, accountDevices, categories[key]);
   });
   const inbox = await createNotificationInboxEntries(auth.idToken, eligibleRecipientIds, key, key, inboxTranslations, notificationData, env);
   const delivery = await deliverPushNotifications(devices, (device) => {
