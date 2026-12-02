@@ -2906,9 +2906,10 @@ window.parishPush={
  savePreferences:prefs=>{
   if(!currentUser)return Promise.resolve();
   const normalized={announcements:prefs.announcements!==false,massSchedule:prefs.massSchedule!==false,parishLife:prefs.parishLife===true,prayerReplies:prefs.prayerReplies!==false};
+  const uid=currentUser.uid,language=document.documentElement.lang||"en";
   notificationPreferenceQueue=notificationPreferenceQueue.catch(()=>{}).then(async()=>{
-   await setDoc(doc(db,"users",currentUser.uid),{notificationPreferences:normalized,language:document.documentElement.lang||"en"},{merge:true});
-   const devices=await getDocs(collection(db,"users",currentUser.uid,"devices"));
+   await setDoc(doc(db,"users",uid),{notificationPreferences:normalized,language},{merge:true});
+   const devices=await getDocs(collection(db,"users",uid,"devices"));
    await Promise.all(devices.docs.map(item=>updateDoc(item.ref,{preferences:normalized})));
   });
   return notificationPreferenceQueue;
