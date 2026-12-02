@@ -270,13 +270,19 @@ export default function App() {
               } else if (message.type === 'ENABLE_PRAYER_NOTIFICATIONS' && typeof message.requestId === 'string') {
                 try {
                   if (Platform.OS === 'android') {
-                    await Notifications.setNotificationChannelAsync('prayer-replies', {
+                    await Notifications.setNotificationChannelAsync('prayer-replies-sound-v2', {
                       name: 'Prayer request replies',
-                      importance: Notifications.AndroidImportance.DEFAULT,
+                      importance: Notifications.AndroidImportance.HIGH,
+                      sound: 'default',
+                      enableVibrate: true,
+                      vibrationPattern: [0, 250, 250, 250],
                     });
-                    await Notifications.setNotificationChannelAsync('parish-updates', {
+                    await Notifications.setNotificationChannelAsync('parish-updates-sound-v2', {
                       name: 'Parish announcements and updates',
-                      importance: Notifications.AndroidImportance.DEFAULT,
+                      importance: Notifications.AndroidImportance.HIGH,
+                      sound: 'default',
+                      enableVibrate: true,
+                      vibrationPattern: [0, 250, 250, 250],
                     });
                   }
                   let permission = await Notifications.getPermissionsAsync();
