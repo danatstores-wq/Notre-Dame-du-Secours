@@ -5,7 +5,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com https://raw.githubusercontent.com https://litcal.johnromanodorazio.com https://olm.org.lb https://notre-dame-du-secours-api.notredamedusecours5.workers.dev https://falling-mountain-620d.notredamedusecours5.workers.dev https://upload.imagekit.io; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://danatstores-wq.github.io https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com https://raw.githubusercontent.com https://litcal.johnromanodorazio.com https://olm.org.lb https://notre-dame-du-secours-api.notredamedusecours5.workers.dev https://falling-mountain-620d.notredamedusecours5.workers.dev https://upload.imagekit.io; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <script>
     (function () {
       var ua = navigator.userAgent || "";
@@ -1793,8 +1793,40 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     };
     async function loadPrayerLibrary(){
       const box=document.getElementById('prayer-library-content');box.innerHTML='<p class="empty-state">…</p>';
-      try{let local=window.BUNDLED_PRAYER_DATA;if(!local){const response=await fetch('src/data/prayers.json',{cache:'no-store'});if(!response.ok)throw new Error('prayer data request failed');local=await response.json();}if(!local||!Array.isArray(local.categories))throw new Error('Prayer library data is incomplete');const cloud=await window.parishCms?.load('prayers');if(cloud&&Array.isArray(cloud.categories)){const merged=JSON.parse(JSON.stringify(cloud));merged.categories=merged.categories||[];for(const localCategory of (local.categories||[])){let target=merged.categories.find(c=>c.id===localCategory.id);if(!target){merged.categories.push(JSON.parse(JSON.stringify(localCategory)));continue;}target.prayers=target.prayers||[];const localById=new Map((localCategory.prayers||[]).map(p=>[p.id,p]));target.prayers=target.prayers.map(p=>localById.has(p.id)?{...p,...localById.get(p.id)}:p);for(const localPrayer of (localCategory.prayers||[])){if(!target.prayers.some(p=>p.id===localPrayer.id))target.prayers.push(localPrayer);}}prayerLibraryData=merged;}else{prayerLibraryData=local;}selectedPrayerCategory=null;selectedPrayer=null;prayerSearchQuery='';renderPrayerLibrary();}
-      catch(e){console.error('Prayer library data could not be loaded:',e);box.innerHTML='<p class="empty-state">'+prayerLibraryLabels[currentLang].empty+'</p>';}
+      try{
+        let local=window.BUNDLED_PRAYER_DATA;
+        if(!local){
+          try{
+            const response=await fetch('src/data/prayers.json',{cache:'no-store'});
+            if(!response.ok)throw new Error('Local prayer data request failed ('+response.status+').');
+            local=await response.json();
+          }catch(localError){
+            console.warn('Local prayer data unavailable in Android WebView; trying the published parish copy.',localError);
+            const response=await fetch('https://danatstores-wq.github.io/Notre-Dame-du-Secours/src/data/prayers.json',{cache:'no-store'});
+            if(!response.ok)throw new Error('Published prayer data request failed ('+response.status+').');
+            local=await response.json();
+          }
+        }
+        if(!local||!Array.isArray(local.categories))throw new Error('Prayer library data is incomplete');
+        let cloud=null;
+        try{cloud=await window.parishCms?.load('prayers');}catch(cloudError){console.warn('Cloud prayer-library overrides unavailable; using bundled prayers.',cloudError);}
+        if(cloud&&Array.isArray(cloud.categories)){
+          const merged=JSON.parse(JSON.stringify(cloud));merged.categories=merged.categories||[];
+          for(const localCategory of (local.categories||[])){
+            let target=merged.categories.find(c=>c.id===localCategory.id);
+            if(!target){merged.categories.push(JSON.parse(JSON.stringify(localCategory)));continue;}
+            target.prayers=target.prayers||[];
+            const localById=new Map((localCategory.prayers||[]).map(p=>[p.id,p]));
+            target.prayers=target.prayers.map(p=>localById.has(p.id)?{...p,...localById.get(p.id)}:p);
+            for(const localPrayer of (localCategory.prayers||[])){if(!target.prayers.some(p=>p.id===localPrayer.id))target.prayers.push(localPrayer);}
+          }
+          prayerLibraryData=merged;
+        }else{prayerLibraryData=local;}
+        selectedPrayerCategory=null;selectedPrayer=null;prayerSearchQuery='';renderPrayerLibrary();
+      }catch(e){
+        console.error('Prayer library data could not be loaded:',e);
+        box.innerHTML='<p class="empty-state">'+prayerLibraryLabels[currentLang].empty+'</p>';
+      }
     }
     function renderPrayerLibrary(){
       const l=prayerLibraryLabels[currentLang];document.getElementById('prayer-library-title').textContent=l.title;document.getElementById('prayer-library-back').textContent=l.back;
