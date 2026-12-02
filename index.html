@@ -2749,7 +2749,9 @@ async function uploadMediaToImageKit(file,section,dateValue,kind){
 }
 async function uploadImageToImageKit(file,section,dateValue){return uploadMediaToImageKit(file,section,dateValue,"image");}
 async function uploadVoiceNoteToImageKit(blob,section,dateValue){
- const file=new File([blob],"voice-note-"+Date.now()+".webm",{type:blob.type||"audio/webm"});
+ const mimeType=blob.type||"audio/webm";
+ const extension=mimeType.includes("mp4")?"m4a":mimeType.includes("ogg")?"ogg":"webm";
+ const file=new File([blob],"voice-note-"+Date.now()+"."+extension,{type:mimeType});
  return uploadMediaToImageKit(file,section,dateValue,"audio");
 }
 async function ensureNativeMicrophonePermission(){
@@ -2947,9 +2949,12 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
  try{
   if(!await ensureNativeMicrophonePermission())throw new Error(voiceUiText("permission"));
   stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  recorder=new MediaRecorder(stream);
+  const supportedTypes=["audio/webm;codecs=opus","audio/webm","audio/mp4"];
+  const mimeType=supportedTypes.find(type=>MediaRecorder.isTypeSupported?.(type));
+  recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined);
   button.__voiceRecorder=recorder;
   const chunks=[];
+  let recordingFailed=false;
   button.dataset.recording="true";
   if(recordingPanel)recordingPanel.hidden=false;
   if(recordingLabel)recordingLabel.textContent=({ar:"جارٍ التسجيل",en:"Recording in progress",fr:"Enregistrement en cours",it:"Registrazione in corso"}[document.documentElement.lang]||"Recording in progress");
@@ -2959,6 +2964,7 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
   timer=setInterval(()=>setRecordingLabel(Math.floor((Date.now()-startedAt)/1000)),1000);
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
   recorder.onerror=()=>{
+   recordingFailed=true;
    if(timer)clearInterval(timer);
    stream?.getTracks().forEach(track=>track.stop());
    button.dataset.recording="false";
@@ -2972,6 +2978,7 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
    if(timer)clearInterval(timer);
    stream?.getTracks().forEach(track=>track.stop());
    button.dataset.recording="false";
+   if(recordingFailed){button.dataset.voiceBusy="false";button.__voiceRecorder=null;if(recordingPanel)recordingPanel.hidden=true;return;}
    button.textContent=voiceUiText("uploading");
    if(recordingLabel)recordingLabel.textContent=voiceUiText("uploading");
    status(voiceUiText("uploading"));
@@ -2992,7 +2999,7 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
     if(recordingPanel)recordingPanel.hidden=true;
    }
   };
-  recorder.start();
+  recorder.start(1000);
  }catch(error){
   if(timer)clearInterval(timer);
   stream?.getTracks().forEach(track=>track.stop());
