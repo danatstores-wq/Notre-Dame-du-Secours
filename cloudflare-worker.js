@@ -130,6 +130,15 @@ async function verifyPriest(request, env) {
 function firestoreFieldsToPlain(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, firestoreToPlain(value)]));
 }
+function normalizeNotificationPreferences(value) {
+  const prefs = value && typeof value === "object" ? value : {};
+  return { announcements: prefs.announcements !== false, massSchedule: prefs.massSchedule !== false, parishLife: prefs.parishLife === true, prayerReplies: prefs.prayerReplies !== false };
+}
+function notificationPreferenceEnabled(userPreferences, devicePreferences, category) {
+  if (userPreferences && typeof userPreferences[category] === "boolean") return userPreferences[category];
+  if (devicePreferences && typeof devicePreferences[category] === "boolean") return devicePreferences[category];
+  return category !== "parishLife";
+}
 
 async function listParishionerAccounts(idToken, env) {
   const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/users";
@@ -151,7 +160,8 @@ async function listParishionerAccounts(idToken, env) {
       const uid = (document.name || "").split("/documents/users/")[1] || "";
       if (!uid || uid.includes("/")) continue;
       const fields = firestoreFieldsToPlain(document.fields);
-      users.push({ uid, language: ["ar", "en", "fr", "it"].includes(fields.language) ? fields.language : "en" });
+      users.push({ uid, language: ["ar", "en", "fr", "it"].includes(fields.language) ? fields.language : "en",
+        notificationPreferences: fields.notificationPreferences && typeof fields.notificationPreferences === "object" ? fields.notificationPreferences : null });
     }
     pageToken = page.nextPageToken || "";
     pages++;
@@ -241,10 +251,20 @@ async function registerDevice(request, env, origin) {
   const platform = String(body.platform || "");
   const language = ["ar", "en", "fr", "it"].includes(body.language) ? body.language : "en";
   const supplied = body.preferences && typeof body.preferences === "object" ? body.preferences : {};
-  const preferences = { announcements: supplied.announcements !== false, massSchedule: supplied.massSchedule !== false, parishLife: supplied.parishLife === true, prayerReplies: supplied.prayerReplies !== false };
   if (uid !== auth.user.localId || !token || token.length > 4096 || !["android", "ios"].includes(platform)) {
     return json({ error: "Invalid device registration." }, 400, origin);
   }
+  const userUrl = new URL("https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/users/" + encodeURIComponent(uid));
+  userUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+  const userResponse = await fetch(userUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
+  let savedPreferences = null;
+  if (userResponse.ok) {
+    const userFields = firestoreFieldsToPlain((await userResponse.json()).fields);
+    savedPreferences = userFields.notificationPreferences || null;
+  } else if (userResponse.status !== 404) {
+    return json({ error: "Could not load your saved notification preferences. Please try again." }, 502, origin);
+  }
+  const preferences = normalizeNotificationPreferences(savedPreferences || supplied);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(platform + ":" + token));
   const deviceId = platform + "_" + Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
   const url = new URL("https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/users/" + encodeURIComponent(uid) + "/devices/" + deviceId);
@@ -341,17 +361,32 @@ async function notifyPrayerReply(request, env, origin) {
   if (!prayerResponse.ok) return json({ error: "Could not load the prayer request." }, 404, origin);
   const requestData = firestoreFieldsToPlain((await prayerResponse.json()).fields);
   if (!requestData.userId || !requestData.reply) return json({ error: "The prayer request has no saved reply." }, 400, origin);
+  const userUrl = new URL(base + "users/" + encodeURIComponent(requestData.userId));
+  userUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
+  const userResponse = await fetch(userUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
+  let userPreferences = null;
+  if (userResponse.ok) {
+    const userFields = firestoreFieldsToPlain((await userResponse.json()).fields);
+    userPreferences = userFields.notificationPreferences || null;
+  } else if (userResponse.status !== 404) {
+    return json({ error: "Could not load the requester's notification preferences." }, 502, origin);
+  }
   const devicesUrl = new URL(base + "users/" + encodeURIComponent(requestData.userId) + "/devices");
   devicesUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY); devicesUrl.searchParams.set("pageSize", "100");
   const devicesResponse = await fetch(devicesUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
   if (!devicesResponse.ok) return json({ error: "Could not load the requester's registered devices." }, 502, origin);
   const deviceDocs = (await devicesResponse.json()).documents || [];
-  const devices = deviceDocs.map(doc => {
+  const mappedDevices = deviceDocs.map(doc => {
     const device = firestoreFieldsToPlain(doc.fields);
     const path = doc.name.split("/documents/users/")[1] || "";
     device.userId = path.split("/")[0];
     return device;
-  }).filter(device => device.token && device.preferences?.prayerReplies !== false);
+  });
+  const fallbackPreferences = mappedDevices.find(device => device.preferences)?.preferences || null;
+  if (!notificationPreferenceEnabled(userPreferences, fallbackPreferences, "prayerReplies")) {
+    return json({ sent: 0, failed: 0, pendingApple: 0, inboxCreated: 0, inboxFailed: 0, notificationsSuppressed: true }, 200, origin);
+  }
+  const devices = mappedDevices.filter(device => device.token && notificationPreferenceEnabled(userPreferences, device.preferences, "prayerReplies"));
   const translations = {
     ar: { title: "كنيسة سيدة المعونات", body: "أرسل كاهن الرعية رداً على طلب الصلاة." },
     en: { title: "Notre-Dame-du-Secours", body: "The parish priest has replied to your prayer request." },
@@ -406,26 +441,27 @@ async function notifyContentUpdate(request, env, origin) {
   const accountResult = await listParishionerAccounts(auth.idToken, env);
   if (accountResult.error) return json({ error: accountResult.error }, 502, origin);
   const accounts = accountResult.users || [];
-  const devices = rows.filter(row => row.document).map(row => {
-    const device = firestoreFieldsToPlain(row.document.fields);
-    const parts = row.document.name.split("/documents/users/")[1] || "";
-    device.userId = parts.split("/")[0];
-    return device;
-  }).filter(device => {
-    const enabled = device.preferences && typeof device.preferences[categories[key]] === "boolean"
-      ? device.preferences[categories[key]]
-      : key !== "parishLife";
-    return device.token && device.userId && enabled;
-  });
-  // Push preferences control delivery only. Keep the in-app inbox available
-  // to every account with a registered device, even when that category's push
-  // toggle is disabled or the device cannot currently receive push.
   const recipientDevices = rows.filter(row => row.document).map(row => {
     const device = firestoreFieldsToPlain(row.document.fields);
     const parts = row.document.name.split("/documents/users/")[1] || "";
     device.userId = parts.split("/")[0];
     return device;
   }).filter(device => device.userId);
+  const accountsByUid = new Map(accounts.map(account => [account.uid, account]));
+  const devicePreferencesByUid = new Map();
+  for (const device of recipientDevices) {
+    if (!devicePreferencesByUid.has(device.userId) && device.preferences) devicePreferencesByUid.set(device.userId, device.preferences);
+  }
+  const eligibleUserIds = new Set(accounts.filter(account =>
+    notificationPreferenceEnabled(account.notificationPreferences, devicePreferencesByUid.get(account.uid), categories[key])
+  ).map(account => account.uid));
+  for (const device of recipientDevices) {
+    if (!accountsByUid.has(device.userId) && notificationPreferenceEnabled(null, device.preferences, categories[key])) eligibleUserIds.add(device.userId);
+  }
+  const devices = recipientDevices.filter(device =>
+    device.token && eligibleUserIds.has(device.userId) &&
+    notificationPreferenceEnabled(accountsByUid.get(device.userId)?.notificationPreferences, device.preferences, categories[key])
+  );
   const latestAnnouncement = key === "announcements" ? entries[0] : null;
   const candidateVoiceUrl = latestAnnouncement?.voiceNote?.url;
   const voiceNoteUrl = typeof candidateVoiceUrl === "string" && /^https:\/\/(?:[A-Za-z0-9-]+\.)*imagekit\.io\//i.test(candidateVoiceUrl)
@@ -436,28 +472,65 @@ async function notifyContentUpdate(request, env, origin) {
     fr: "Une nouvelle annonce paroissiale contient un message vocal. Touchez pour écouter.",
     it: "Un nuovo avviso parrocchiale include un messaggio vocale. Tocca per ascoltare."
   };
+  const massNotificationItem = key === "massSchedule"
+    ? entries.filter(item => item && (item.date || item.startDate)).sort((a, b) =>
+        String(a.date || a.startDate).localeCompare(String(b.date || b.startDate))
+      ).find(item => String(item.date || item.startDate).slice(0, 10) >= new Date().toISOString().slice(0, 10)) || entries[0]
+    : null;
+  const massLanguageSuffix = { ar: "Ar", en: "En", fr: "Fr", it: "It" };
+  const massTitleFor = language => {
+    if (!massNotificationItem) return titles.massSchedule[language] || titles.massSchedule.en;
+    const suffix = massLanguageSuffix[language] || "En";
+    const value = massNotificationItem["title" + suffix] || massNotificationItem["title" + suffix.toUpperCase()] ||
+      (typeof massNotificationItem.title === "string" ? massNotificationItem.title : massNotificationItem.title?.[language]);
+    return typeof value === "string" && value.trim() ? value.trim() : titles.massSchedule[language] || titles.massSchedule.en;
+  };
+  const massBodyFor = language => {
+    if (!massNotificationItem) return bodies.massSchedule[language] || bodies.massSchedule.en;
+    const suffix = massLanguageSuffix[language] || "En";
+    const date = String(massNotificationItem.date || massNotificationItem.startDate || "").slice(0, 10);
+    const time = String(massNotificationItem.time || massNotificationItem.startTime || "");
+    const location = String(massNotificationItem.location || massNotificationItem.place || "");
+    const descriptionValue = massNotificationItem["description" + suffix] || massNotificationItem["description" + suffix.toUpperCase()] ||
+      (typeof massNotificationItem.description === "string" ? massNotificationItem.description : massNotificationItem.description?.[language]);
+    const description = typeof descriptionValue === "string" ? descriptionValue.trim() : "";
+    const placeLabels = { ar: "المكان", en: "Place", fr: "Lieu", it: "Luogo" };
+    const parts = [date, time, location ? (placeLabels[language] || "Place") + ": " + location : "", description].filter(Boolean);
+    return (parts.join(" · ") || bodies.massSchedule[language] || bodies.massSchedule.en).slice(0, 220);
+  };
   const notificationData = { type: "parish_content", section: key };
   if (voiceNoteUrl) notificationData.voiceNoteUrl = voiceNoteUrl;
+  if (massNotificationItem) {
+    if (massNotificationItem.id) notificationData.massId = String(massNotificationItem.id);
+    if (massNotificationItem.date || massNotificationItem.startDate) notificationData.massDate = String(massNotificationItem.date || massNotificationItem.startDate).slice(0, 10);
+  }
   const inboxTranslations = {};
   for (const account of accounts) {
+    if (!eligibleUserIds.has(account.uid)) continue;
     const language = account.language;
-    inboxTranslations[account.uid] = { language, copy: { title: titles[key][language] || titles[key].en, body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en) } };
+    inboxTranslations[account.uid] = { language, copy: {
+      title: key === "massSchedule" ? massTitleFor(language) : titles[key][language] || titles[key].en,
+      body: key === "massSchedule" ? massBodyFor(language) : voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en)
+    } };
   }
   // Device language is a fallback for older accounts not yet backfilled by login.
   for (const device of recipientDevices) {
     const userId = device.userId;
-    if (!userId || inboxTranslations[userId]) continue;
+    if (!userId || !eligibleUserIds.has(userId) || inboxTranslations[userId]) continue;
     const language = ["ar", "en", "fr", "it"].includes(device.language) ? device.language : "en";
-    inboxTranslations[userId] = { language, copy: { title: titles[key][language] || titles[key].en, body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en) } };
+    inboxTranslations[userId] = { language, copy: {
+      title: key === "massSchedule" ? massTitleFor(language) : titles[key][language] || titles[key].en,
+      body: key === "massSchedule" ? massBodyFor(language) : voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en)
+    } };
   }
-  const allRecipientIds = [...new Set([...accounts.map(account => account.uid), ...recipientDevices.map(device => device.userId)])];
+  const allRecipientIds = [...eligibleUserIds];
   const inbox = await createNotificationInboxEntries(auth.idToken, allRecipientIds, key, key, inboxTranslations, notificationData, env);
   const delivery = await deliverPushNotifications(devices, device => {
     // Account-selected language takes priority over a stale/missing device locale.
     const language = inboxTranslations[device.userId]?.language || (["ar", "en", "fr", "it"].includes(device.language) ? device.language : "en");
     return {
-      title: titles[key][language] || titles[key].en,
-      body: voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en)
+      title: key === "massSchedule" ? massTitleFor(language) : titles[key][language] || titles[key].en,
+      body: key === "massSchedule" ? massBodyFor(language) : voiceNoteUrl && key === "announcements" ? (voiceBodies[language] || voiceBodies.en) : (bodies[key][language] || bodies[key].en)
     };
   }, notificationData, env, inbox.badgeCounts);
   return json({ ...delivery, ...inbox, registeredAccounts: accounts.length, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
