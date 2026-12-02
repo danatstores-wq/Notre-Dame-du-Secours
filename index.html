@@ -2451,7 +2451,7 @@ function renderParishLifeAdmin(){
   html+='<label style="display:block;margin:10px 0">'+labels.date+'<input type="date" data-life-field="date" value="'+safe(item.date||item.startDate||"")+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label>';
   if(adminParishLifeSection!=="videos"){
    html+='<label style="display:block;margin:10px 0">'+labels.image+'<input data-life-field="image" value="'+safe(item.image||item.photo||"")+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label><label style="display:block;margin:10px 0">'+labels.choosePhotos+'<input id="life-image-file" type="file" accept="image/*" multiple style="display:block;width:100%;padding:8px;margin-top:5px"></label><div style="display:grid;gap:7px;margin:8px 0">'+(Array.isArray(item.images)?item.images:((item.image||item.photo)?[{url:item.image||item.photo,fileId:item.fileId||"",name:({ar:"صورة موجودة",en:"Existing photo",fr:"Photo existante",it:"Foto esistente"}[lc]||"Existing photo")}]:[])).map((im,n)=>'<div style="display:flex;align-items:center;gap:8px"><img src="'+safe(im.url||im)+'" style="width:54px;height:54px;object-fit:cover;border-radius:8px"><span style="flex:1;overflow-wrap:anywhere">'+safe(im.name||(({ar:"الصورة ",en:"Photo ",fr:"Photo ",it:"Foto "}[lc]||"Photo ")+(n+1)))+'</span><button type="button" class="feature-tab" data-life-image-delete="'+n+'">'+({ar:"حذف",en:"Remove",fr:"Supprimer",it:"Rimuovi"}[lc]||"Remove")+'</button></div>').join("")+'</div>';
-   html+='<div style="margin:12px 0;padding:10px;border:1px solid rgba(229,182,87,.35);border-radius:10px"><strong>'+labels.voiceHeading+'</strong>'+(item.voiceNote?.url?'<audio controls preload="none" src="'+safe(item.voiceNote.url)+'" style="display:block;width:100%;margin:8px 0"></audio>':'<p>'+labels.noVoiceNote+'</p>')+'<button type="button" class="feature-tab" id="life-voice-record">'+labels.recordVoice+'</button><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="feature-tab" id="life-audio-pick">'+labels.chooseAudio+'</button><span id="life-audio-name" aria-live="polite">'+labels.noFile+'</span><input id="life-audio-file" type="file" accept="audio/*" hidden></div></div>';
+   html+='<div style="margin:12px 0;padding:10px;border:1px solid rgba(229,182,87,.35);border-radius:10px"><strong>'+labels.voiceHeading+'</strong>'+(item.voiceNote?.url?'<audio controls preload="none" src="'+safe(item.voiceNote.url)+'" style="display:block;width:100%;margin:8px 0"></audio>':'<p>'+labels.noVoiceNote+'</p>')+'<button type="button" class="feature-tab" id="life-voice-record">'+labels.recordVoice+'</button><div id="life-voice-recording-status" hidden role="status" aria-live="polite" style="display:flex;align-items:center;gap:9px;margin-top:10px;padding:10px;border-radius:8px;background:rgba(150,35,35,.16);border:1px solid rgba(220,80,80,.45)"><span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:#e05252;box-shadow:0 0 0 4px rgba(224,82,82,.16)"></span><strong id="life-voice-recording-label">'+({ar:"جارٍ التسجيل",en:"Recording",fr:"Enregistrement",it:"Registrazione"}[lc]||"Recording")+'</strong><span id="life-voice-recording-time" style="margin-inline-start:auto;font-variant-numeric:tabular-nums">00:00</span></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="feature-tab" id="life-audio-pick">'+labels.chooseAudio+'</button><span id="life-audio-name" aria-live="polite">'+labels.noFile+'</span><input id="life-audio-file" type="file" accept="audio/*" hidden></div></div>';
   }else{
    html+='<div style="margin:12px 0;padding:10px;border:1px solid rgba(229,182,87,.35);border-radius:10px"><strong>'+({ar:"ملف الفيديو",en:"Video file",fr:"Fichier vidéo",it:"File video"}[lc]||"Video file")+'</strong>'+(item.video?.url?'<video controls preload="metadata" src="'+safe(item.video.url)+'" style="display:block;width:100%;max-height:220px;margin:8px 0"></video>':'<p>'+({ar:'لم يتم تحميل فيديو بعد.',en:'No video uploaded yet.',fr:'Aucune vidéo téléversée pour le moment.',it:'Nessun video caricato al momento.'}[lc]||'No video uploaded yet.')+'</p>')+'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="feature-tab" id="life-video-pick">'+labels.chooseVideo+'</button><span id="life-video-name" aria-live="polite">'+labels.noFile+'</span><input id="life-video-file" type="file" accept="video/*" hidden></div></div>';
   }
@@ -2915,9 +2915,13 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined")throw new Error(voiceUiText("unsupported"));
  button.dataset.voiceBusy="true";
  let stream=null,recorder=null,timer=null,startedAt=0;
+ const recordingPanel=document.getElementById("life-voice-recording-status");
+ const recordingLabel=document.getElementById("life-voice-recording-label");
+ const recordingTime=document.getElementById("life-voice-recording-time");
  const setRecordingLabel=elapsed=>{
-  const mm=String(Math.floor(elapsed/60)).padStart(2,"0"),ss=String(elapsed%60).padStart(2,"0");
-  button.textContent=voiceUiText("stop")+" • "+mm+":"+ss;
+  const mm=String(Math.floor(elapsed/60)).padStart(2,"0"),ss=String(elapsed%60).padStart(2,"0"),stamp=mm+":"+ss;
+  button.textContent=voiceUiText("stop")+" • "+stamp;
+  if(recordingTime)recordingTime.textContent=stamp;
  };
  try{
   if(!await ensureNativeMicrophonePermission())throw new Error(voiceUiText("permission"));
@@ -2926,6 +2930,8 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
   button.__voiceRecorder=recorder;
   const chunks=[];
   button.dataset.recording="true";
+  if(recordingPanel)recordingPanel.hidden=false;
+  if(recordingLabel)recordingLabel.textContent=({ar:"جارٍ التسجيل",en:"Recording in progress",fr:"Enregistrement en cours",it:"Registrazione in corso"}[document.documentElement.lang]||"Recording in progress");
   startedAt=Date.now();
   setRecordingLabel(0);
   status(({ar:"جارٍ التسجيل… اضغط لإيقاف التسجيل.",en:"Recording… tap to stop.",fr:"Enregistrement… touchez pour arrêter.",it:"Registrazione… tocca per fermare."})[document.documentElement.lang]||"Recording… tap to stop.");
@@ -2938,6 +2944,7 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
    button.dataset.voiceBusy="false";
    button.__voiceRecorder=null;
    button.textContent=voiceUiText("record");
+   if(recordingPanel)recordingPanel.hidden=true;
    status(voiceUiText("failed"),true);
   };
   recorder.onstop=async()=>{
@@ -2945,6 +2952,7 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
    stream?.getTracks().forEach(track=>track.stop());
    button.dataset.recording="false";
    button.textContent=voiceUiText("uploading");
+   if(recordingLabel)recordingLabel.textContent=voiceUiText("uploading");
    status(voiceUiText("uploading"));
    try{
     const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
@@ -2960,6 +2968,7 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
     button.dataset.recording="false";
     button.dataset.voiceBusy="false";
     button.__voiceRecorder=null;
+    if(recordingPanel)recordingPanel.hidden=true;
    }
   };
   recorder.start();
@@ -2970,6 +2979,7 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
   button.dataset.voiceBusy="false";
   button.__voiceRecorder=null;
   button.textContent=voiceUiText("record");
+  if(recordingPanel)recordingPanel.hidden=true;
   const message=error?.name==="NotAllowedError"?voiceUiText("permission"):error?.message||voiceUiText("failed");
   status(message,true);
   throw error;
