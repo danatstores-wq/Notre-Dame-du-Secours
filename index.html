@@ -2386,11 +2386,31 @@ async function loadCmsEditor(){
   }
   if(requestId!==cmsLoadSequence||selector.value!==key)return;
   if(payload&&typeof payload==="object"&&!Array.isArray(payload)){delete payload._notes;if(key==="announcements"||key==="parishLife")delete payload.note;if(key==="prayers"){delete payload.reviewNote;delete payload.prayerSourceAudit;}}
-  if(key==="prayers"&&(!payload||!Array.isArray(payload.categories)||!payload.categories.some(category=>Array.isArray(category.prayers)&&category.prayers.length>0))){
-   const prayerFallback=await fetch("src/data/prayers.json",{cache:"no-store"});
+  if(key==="prayers"){
+   const prayerFallback=await fetch("https://danatstores-wq.github.io/Notre-Dame-du-Secours/src/data/prayers.json",{cache:"no-store"});
    if(requestId!==cmsLoadSequence||selector.value!==key)return;
-   if(!prayerFallback.ok)throw new Error("Could not load default prayer library");
-   payload=await prayerFallback.json();
+   if(!prayerFallback.ok)throw new Error("Could not load default prayer library (HTTP "+prayerFallback.status+")");
+   const defaults=await prayerFallback.json();
+   if(!defaults||!Array.isArray(defaults.categories))throw new Error("Default prayer library data is invalid");
+   const saved=payload&&typeof payload==="object"&&!Array.isArray(payload)&&Array.isArray(payload.categories)?payload:{};
+   const savedCategories=saved.categories||[];
+   const mergedCategories=defaults.categories.map(defaultCategory=>{
+    const savedCategory=savedCategories.find(category=>category&&category.id===defaultCategory.id);
+    const savedPrayers=Array.isArray(savedCategory?.prayers)?savedCategory.prayers:[];
+    const defaultPrayers=Array.isArray(defaultCategory.prayers)?defaultCategory.prayers:[];
+    const mergedPrayers=defaultPrayers.map(defaultPrayer=>{
+     const savedPrayer=savedPrayers.find(prayer=>prayer&&prayer.id===defaultPrayer.id);
+     return savedPrayer?{...defaultPrayer,...savedPrayer}:defaultPrayer;
+    });
+    savedPrayers.forEach(savedPrayer=>{
+     if(savedPrayer&&!mergedPrayers.some(prayer=>prayer.id===savedPrayer.id))mergedPrayers.push(savedPrayer);
+    });
+    return {...defaultCategory,...(savedCategory||{}),prayers:mergedPrayers};
+   });
+   savedCategories.forEach(savedCategory=>{
+    if(savedCategory&&!mergedCategories.some(category=>category.id===savedCategory.id))mergedCategories.push(savedCategory);
+   });
+   payload={...defaults,...saved,categories:mergedCategories};
   }
   if(key==="faithContent"&&(!payload||typeof payload!=="object"||Array.isArray(payload)))payload=buildFaithContentDefaults();
   editor.value=JSON.stringify(payload??{},null,2);
