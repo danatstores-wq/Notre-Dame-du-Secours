@@ -79,9 +79,10 @@ export default function App() {
     const data = response?.notification?.request?.content?.data || {};
     const section = data.section || (data.type === 'prayer_reply' ? 'prayerRequests' : '');
     if (!section) return;
-    pendingNotificationRoute.current = section;
+    const route = { section, massDate: data.massDate || data.date || null, massId: data.massId || null };
+    pendingNotificationRoute.current = route;
     if (webViewRef.current && webViewReady.current) {
-      const payload = JSON.stringify({ section });
+      const payload = JSON.stringify(route);
       webViewRef.current.injectJavaScript(
         "window.dispatchEvent(new CustomEvent('parish-notification-open',{detail:" + payload + "})); true;",
       );
@@ -332,9 +333,9 @@ export default function App() {
             setIsLoading(false);
             webViewReady.current = true;
             if (pendingNotificationRoute.current) {
-              const section = pendingNotificationRoute.current;
+              const route = pendingNotificationRoute.current;
               pendingNotificationRoute.current = null;
-              const payload = JSON.stringify({ section });
+              const payload = JSON.stringify(route);
               webViewRef.current?.injectJavaScript(
                 "window.dispatchEvent(new CustomEvent('parish-notification-open',{detail:" + payload + "})); true;",
               );
