@@ -2386,6 +2386,12 @@ async function loadCmsEditor(){
   }
   if(requestId!==cmsLoadSequence||selector.value!==key)return;
   if(payload&&typeof payload==="object"&&!Array.isArray(payload)){delete payload._notes;if(key==="announcements"||key==="parishLife")delete payload.note;if(key==="prayers"){delete payload.reviewNote;delete payload.prayerSourceAudit;}}
+  if(key==="prayers"&&(!payload||!Array.isArray(payload.categories)||!payload.categories.some(category=>Array.isArray(category.prayers)&&category.prayers.length>0))){
+   const prayerFallback=await fetch("src/data/prayers.json",{cache:"no-store"});
+   if(requestId!==cmsLoadSequence||selector.value!==key)return;
+   if(!prayerFallback.ok)throw new Error("Could not load default prayer library");
+   payload=await prayerFallback.json();
+  }
   if(key==="faithContent"&&(!payload||typeof payload!=="object"||Array.isArray(payload)))payload=buildFaithContentDefaults();
   editor.value=JSON.stringify(payload??{},null,2);
   if(key==="massSchedule")renderMassScheduleAdmin();
