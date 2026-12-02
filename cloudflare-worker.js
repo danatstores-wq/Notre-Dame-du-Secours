@@ -432,7 +432,7 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
             token: device.token,
             notification,
             data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value)])),
-            android: { priority: "high", notification: { channel_id: data.type === "prayer_reply" ? "prayer-replies" : "parish-updates", ...Number.isInteger(badgeCounts[device.userId]) ? { notification_count: badgeCounts[device.userId] } : {} } }
+            android: { priority: "high", notification: { channel_id: data.type === "prayer_reply" ? "prayer-replies-sound-v2" : "parish-updates-sound-v2", sound: "default", ...Number.isInteger(badgeCounts[device.userId]) ? { notification_count: badgeCounts[device.userId] } : {} } }
           } })
         });
         if (response.ok)
