@@ -79,9 +79,10 @@ export default function App() {
     const data = response?.notification?.request?.content?.data || {};
     const section = data.section || (data.type === 'prayer_reply' ? 'prayerRequests' : '');
     if (!section) return;
-    pendingNotificationRoute.current = section;
+    const route = { section, massDate: data.massDate || data.date || null, massId: data.massId || null };
+    pendingNotificationRoute.current = route;
     if (webViewRef.current && webViewReady.current) {
-      const payload = JSON.stringify({ section });
+      const payload = JSON.stringify(route);
       webViewRef.current.injectJavaScript(
         "window.dispatchEvent(new CustomEvent('parish-notification-open',{detail:" + payload + "})); true;",
       );
@@ -269,13 +270,19 @@ export default function App() {
               } else if (message.type === 'ENABLE_PRAYER_NOTIFICATIONS' && typeof message.requestId === 'string') {
                 try {
                   if (Platform.OS === 'android') {
-                    await Notifications.setNotificationChannelAsync('prayer-replies', {
+                    await Notifications.setNotificationChannelAsync('prayer-replies-sound-v2', {
                       name: 'Prayer request replies',
-                      importance: Notifications.AndroidImportance.DEFAULT,
+                      importance: Notifications.AndroidImportance.HIGH,
+                      sound: 'default',
+                      enableVibrate: true,
+                      vibrationPattern: [0, 250, 250, 250],
                     });
-                    await Notifications.setNotificationChannelAsync('parish-updates', {
+                    await Notifications.setNotificationChannelAsync('parish-updates-sound-v2', {
                       name: 'Parish announcements and updates',
-                      importance: Notifications.AndroidImportance.DEFAULT,
+                      importance: Notifications.AndroidImportance.HIGH,
+                      sound: 'default',
+                      enableVibrate: true,
+                      vibrationPattern: [0, 250, 250, 250],
                     });
                   }
                   let permission = await Notifications.getPermissionsAsync();
@@ -332,9 +339,9 @@ export default function App() {
             setIsLoading(false);
             webViewReady.current = true;
             if (pendingNotificationRoute.current) {
-              const section = pendingNotificationRoute.current;
+              const route = pendingNotificationRoute.current;
               pendingNotificationRoute.current = null;
-              const payload = JSON.stringify({ section });
+              const payload = JSON.stringify(route);
               webViewRef.current?.injectJavaScript(
                 "window.dispatchEvent(new CustomEvent('parish-notification-open',{detail:" + payload + "})); true;",
               );
