@@ -2051,6 +2051,9 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       fr:{notifications:'Notifications',about:'Notre église',back:'Retour',important:'Annonces importantes',masses:'Mises à jour des horaires des Messes',activities:'Activités paroissiales',reminders:'Rappels personnels',saved:'Vos préférences sont enregistrées sur cet appareil.',notReady:'La livraison réelle des notifications n’est pas encore activée.',parish:'Église Notre-Dame du Secours',pending:'L’histoire, l’adresse, les coordonnées et les photos seront ajoutées après approbation de la paroisse.'},
       it:{notifications:'Notifiche',about:'La nostra chiesa',back:'Indietro',important:'Avvisi importanti',masses:'Aggiornamenti degli orari delle Messe',activities:'Attività parrocchiali',reminders:'Promemoria personali',saved:'Le preferenze sono salvate su questo dispositivo.',notReady:'L’invio effettivo delle notifiche non è ancora attivo.',parish:'Chiesa Nostra Signora del Soccorso',pending:'La storia, l’indirizzo, i contatti e le foto saranno aggiunti dopo l’approvazione della parrocchia.'}
     };
+    function normalizeLocalNotificationPreferences(value){
+      return {announcements:value.announcements!==false,massSchedule:value.massSchedule!==false,parishLife:value.parishLife===true,prayerReplies:value.prayerReplies!==false,reminders:value.reminders!==false};
+    }
     function getNotificationPrefs(){
       try{const old=JSON.parse(localStorage.getItem('parish-notification-preferences')||'{}');return {announcements:old.announcements??old.important??true,massSchedule:old.massSchedule??old.masses??true,parishLife:old.parishLife??old.activities??false,prayerReplies:old.prayerReplies??true,reminders:old.reminders??true};}
       catch(e){return {announcements:true,massSchedule:true,parishLife:false,prayerReplies:true,reminders:true};}
@@ -2069,6 +2072,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       const enable=window.ReactNativeWebView?'<button class="feature-tab" type="button" id="enable-parish-push">'+words.enable+'</button>':'';
       document.getElementById('notifications-content').innerHTML=rows.map(([key,label])=>'<label class="schedule-entry" style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>'+label+'</span><input data-notification-pref="'+key+'" type="checkbox" style="width:22px;height:22px;accent-color:var(--gold)" '+(p[key]?'checked':'')+'></label>').join('')+enable+'<p id="parish-push-status" class="prayer-audio-note" role="status">'+words.status+'</p><p class="prayer-audio-note">'+l.saved+'</p><section class="schedule-entry" style="margin-top:18px"><h3 id="notification-inbox-title"></h3><button type="button" class="feature-tab" id="notification-mark-all"></button><div id="notification-inbox-list"></div></section>';
       document.querySelectorAll('[data-notification-pref]').forEach(input=>input.addEventListener('change',()=>setNotificationPreference(input.dataset.notificationPref,input.checked)));
+      window.parishPush?.loadPreferences?.().then(remote=>{document.querySelectorAll('[data-notification-pref]').forEach(input=>{if(typeof remote?.[input.dataset.notificationPref]==='boolean')input.checked=remote[input.dataset.notificationPref];});}).catch(error=>console.warn('Could not load saved notification preferences:',error));
       const inboxLabels={ar:{title:"صندوق الإشعارات",all:"تحديد الكل كمقروء"},en:{title:"Notification inbox",all:"Mark all as read"},fr:{title:"Boîte de notifications",all:"Tout marquer comme lu"},it:{title:"Casella notifiche",all:"Segna tutto come letto"}}[currentLang]||{title:"Notification inbox",all:"Mark all as read"};document.getElementById("notification-inbox-title").textContent=inboxLabels.title;document.getElementById("notification-mark-all").textContent=inboxLabels.all;document.getElementById("notification-mark-all").onclick=()=>window.parishNotifications?.markAll();window.parishNotifications?.start();
       const button=document.getElementById('enable-parish-push');if(button)button.addEventListener('click',()=>window.parishPush?.enable(button,document.getElementById('parish-push-status')));
     }
@@ -2879,16 +2883,33 @@ window.parishNotifications = (() => {
  }
  return {start,open,markAll,markSectionRead,refreshBadge};
 })();
+let notificationPreferenceQueue=Promise.resolve();
 window.parishPush={
+ loadPreferences:async()=>{
+  if(!currentUser)return getNotificationPrefs();
+  const snapshot=await getDoc(doc(db,"users",currentUser.uid));
+  const remote=snapshot.exists()?snapshot.data().notificationPreferences:null;
+  if(remote&&typeof remote==="object"){
+   const merged={...getNotificationPrefs(),...normalizeLocalNotificationPreferences(remote)};
+   localStorage.setItem("parish-notification-preferences",JSON.stringify(merged));
+   return merged;
+  }
+  return getNotificationPrefs();
+ },
  enable:async(button,statusNode)=>{
   if(!currentUser){if(statusNode)statusNode.textContent=parishPushText("signin");return;}button.disabled=true;if(statusNode)statusNode.textContent="…";
   try{const result=await requestNativePushPermission();if(!result.granted)throw new Error(result.error||parishPushText("disabled"));await registerCurrentPushDevice(result);if(statusNode)statusNode.textContent=parishPushText("enabled");}
   catch(error){if(statusNode)statusNode.textContent=error.message||parishPushText("failed");}finally{button.disabled=false;}
  },
- savePreferences:async prefs=>{
-  if(!currentUser)return;const normalized={announcements:prefs.announcements!==false,massSchedule:prefs.massSchedule!==false,parishLife:prefs.parishLife===true,prayerReplies:prefs.prayerReplies!==false};
-  await setDoc(doc(db,"users",currentUser.uid),{notificationPreferences:normalized,language:document.documentElement.lang||"en"},{merge:true});
-  const devices=await getDocs(collection(db,"users",currentUser.uid,"devices"));await Promise.all(devices.docs.map(item=>updateDoc(item.ref,{preferences:normalized})));
+ savePreferences:prefs=>{
+  if(!currentUser)return Promise.resolve();
+  const normalized={announcements:prefs.announcements!==false,massSchedule:prefs.massSchedule!==false,parishLife:prefs.parishLife===true,prayerReplies:prefs.prayerReplies!==false};
+  notificationPreferenceQueue=notificationPreferenceQueue.catch(()=>{}).then(async()=>{
+   await setDoc(doc(db,"users",currentUser.uid),{notificationPreferences:normalized,language:document.documentElement.lang||"en"},{merge:true});
+   const devices=await getDocs(collection(db,"users",currentUser.uid,"devices"));
+   await Promise.all(devices.docs.map(item=>updateDoc(item.ref,{preferences:normalized})));
+  });
+  return notificationPreferenceQueue;
  }
 };
 function voiceUiText(key){
