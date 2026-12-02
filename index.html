@@ -2802,10 +2802,10 @@ async function enablePrayerReplyNotifications(button,statusNode){
 window.parishNotifications = (() => {
  let unsubscribe = null, cached = [], activeUid = "";
  const labels = {
-  ar:{title:"صندوق الإشعارات",empty:"لا توجد إشعارات حالياً.",signin:"سجّل الدخول لعرض سجل إشعاراتك.",all:"تحديد الكل كمقروء",announcements:"إعلانات",massSchedule:"مواعيد القداديس",parishLife:"حياة الرعية",prayerReplies:"ردود طلبات الصلاة",read:"مقروء",unread:"غير مقروء"},
-  en:{title:"Notification inbox",empty:"No notifications yet.",signin:"Sign in to see your notification history.",all:"Mark all as read",announcements:"Announcements",massSchedule:"Mass schedule",parishLife:"Parish life",prayerReplies:"Prayer replies",read:"Read",unread:"Unread"},
-  fr:{title:"Boîte de notifications",empty:"Aucune notification pour le moment.",signin:"Connectez-vous pour consulter votre historique.",all:"Tout marquer comme lu",announcements:"Annonces",massSchedule:"Horaires des Messes",parishLife:"Vie paroissiale",prayerReplies:"Réponses aux intentions",read:"Lu",unread:"Non lu"},
-  it:{title:"Casella notifiche",empty:"Nessuna notifica al momento.",signin:"Accedi per vedere la cronologia delle notifiche.",all:"Segna tutto come letto",announcements:"Avvisi",massSchedule:"Orari Messe",parishLife:"Vita parrocchiale",prayerReplies:"Risposte alle preghiere",read:"Letto",unread:"Da leggere"}
+  ar:{title:"صندوق الإشعارات",empty:"لا توجد إشعارات حالياً.",signin:"سجّل الدخول لعرض سجل إشعاراتك.",all:"تحديد الكل كمقروء",announcements:"إعلانات",massSchedule:"مواعيد القداديس",parishLife:"حياة الرعية",prayerReplies:"ردود طلبات الصلاة",read:"مقروء",unread:"غير مقروء",delete:"حذف"},
+  en:{title:"Notification inbox",empty:"No notifications yet.",signin:"Sign in to see your notification history.",all:"Mark all as read",announcements:"Announcements",massSchedule:"Mass schedule",parishLife:"Parish life",prayerReplies:"Prayer replies",read:"Read",unread:"Unread",delete:"Delete"},
+  fr:{title:"Boîte de notifications",empty:"Aucune notification pour le moment.",signin:"Connectez-vous pour consulter votre historique.",all:"Tout marquer comme lu",announcements:"Annonces",massSchedule:"Horaires des Messes",parishLife:"Vie paroissiale",prayerReplies:"Réponses aux intentions",read:"Lu",unread:"Non lu",delete:"Supprimer"},
+  it:{title:"Casella notifiche",empty:"Nessuna notifica al momento.",signin:"Accedi per vedere la cronologia delle notifiche.",all:"Segna tutto come letto",announcements:"Avvisi",massSchedule:"Orari Messe",parishLife:"Vita parrocchiale",prayerReplies:"Risposte alle preghiere",read:"Letto",unread:"Da leggere",delete:"Elimina"}
  };
  function sendBadge(count){
   const value=Math.max(0,Number(count)||0);
@@ -2820,9 +2820,10 @@ window.parishNotifications = (() => {
   box.innerHTML=cached.map(item=>{
    const title=escapeHtml(item.title||l.title),body=escapeHtml(item.body||"");
    const category=l[item.category]||l.title;
-   return '<article class="schedule-entry" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><strong>'+title+'</strong><span style="font-size:.75rem;color:var(--gold-light)">'+(item.read?l.read:l.unread)+'</span></div><p style="line-height:1.7;margin:7px 0">'+body+'</p><p class="prayer-audio-note">'+category+'</p><button class="feature-tab" data-inbox-open="'+escapeHtml(item.id)+'" data-inbox-section="'+escapeHtml(item.section||"announcements")+'">'+(currentLang==="ar"?"فتح":currentLang==="fr"?"Ouvrir":currentLang==="it"?"Apri":"Open")+'</button></article>';
+   return '<article class="schedule-entry" style="margin-top:10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><strong>'+title+'</strong><span style="font-size:.75rem;color:var(--gold-light)">'+(item.read?l.read:l.unread)+'</span></div><p style="line-height:1.7;margin:7px 0">'+body+'</p><p class="prayer-audio-note">'+category+'</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="feature-tab" data-inbox-open="'+escapeHtml(item.id)+'" data-inbox-section="'+escapeHtml(item.section||"announcements")+'">'+(currentLang==="ar"?"فتح":currentLang==="fr"?"Ouvrir":currentLang==="it"?"Apri":"Open")+'</button><button class="feature-tab" type="button" data-inbox-delete="'+escapeHtml(item.id)+'" style="border-color:#b85b5b;color:#ffd7d7">'+l.delete+'</button></div></article>';
   }).join("");
   box.querySelectorAll("[data-inbox-open]").forEach(button=>button.addEventListener("click",()=>open(button.dataset.inboxOpen,button.dataset.inboxSection)));
+  box.querySelectorAll("[data-inbox-delete]").forEach(button=>button.addEventListener("click",()=>deleteOne(button.dataset.inboxDelete)));
  }
  async function badgeRequest(action,ids=[]){
   if(!currentUser)return null;
@@ -2859,6 +2860,16 @@ window.parishNotifications = (() => {
    await badgeRequest("read",[id]);
    await refreshBadge();
   }catch(error){console.warn("Could not mark notification read:",error);}
+ }
+ async function deleteOne(id){
+  if(!currentUser||!id)return;
+  try{
+   // Inbox documents live under this user's own account, so this only dismisses the item for this user.
+   await deleteDoc(doc(db,"users",currentUser.uid,"notificationInbox",id));
+   cached=cached.filter(item=>item.id!==id);
+   render();
+   await refreshBadge();
+  }catch(error){console.warn("Could not delete this user's notification:",error);}
  }
  async function open(id,section){
   await markRead(id);
