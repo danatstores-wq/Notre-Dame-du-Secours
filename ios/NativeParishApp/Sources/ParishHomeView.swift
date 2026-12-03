@@ -151,7 +151,9 @@ private struct ParishSectionView: View {
                     .font(.title2.bold())
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                if isLoading {
+                if section == .prayerRequests {
+                    PrayerRequestsContentView(language: language)
+                } else if isLoading {
                     ProgressView().tint(ParishPalette.gold).frame(maxWidth: .infinity)
                 } else if let error {
                     Text(error).foregroundStyle(.orange).frame(maxWidth: .infinity)
@@ -188,14 +190,12 @@ private struct ParishSectionView: View {
 
     @MainActor
     private func loadContent() async {
-        guard contentKey != nil || section == .prayerRequests else { return }
+        guard contentKey != nil else { return }
         isLoading = true
         error = nil
         defer { isLoading = false }
         do {
-            if section == .prayerRequests {
-                content = try await backend.loadMyPrayerRequests()
-            } else if let contentKey {
+            if let contentKey {
                 content = try await backend.loadSiteContent(key: contentKey)
             }
         } catch {
@@ -329,4 +329,125 @@ private struct PrayerLibraryContentView: View {
                     .foregroundStyle(ParishPalette.muted)
             }
         }    }
+}
+
+
+private struct PrayerRequestRecord: Decodable, Identifiable {
+    let id: String
+    let message: String?
+    let reply: String?
+    let status: String?
+    let createdAt: String?
+}
+
+private struct PrayerRequestsContentView: View {
+    let language: ParishLanguage
+    @EnvironmentObject private var backend: ParishBackend
+    @State private var message = ""
+    @State private var requests: [PrayerRequestRecord] = []
+    @State private var statusMessage = ""
+    @State private var isLoading = false
+    @State private var isSubmitting = false
+
+    private var words: [String: String] {
+        switch language {
+        case .arabic:
+            return ["hint": "اكتب طلب الصلاة هنا", "send": "إرسال طلب الصلاة", "mine": "طلباتي والردود", "empty": "لا توجد طلبات سابقة.", "reply": "رد كاهن الرعية", "sent": "تم إرسال طلب الصلاة.", "loading": "جارٍ التحميل…"]
+        case .french:
+            return ["hint": "Écrivez votre intention de prière ici", "send": "Envoyer l’intention", "mine": "Mes intentions et réponses", "empty": "Aucune intention précédente.", "reply": "Réponse du curé", "sent": "Votre intention a été envoyée.", "loading": "Chargement…"]
+        case .italian:
+            return ["hint": "Scrivi qui la tua intenzione di preghiera", "send": "Invia intenzione", "mine": "Le mie intenzioni e risposte", "empty": "Nessuna richiesta precedente.", "reply": "Risposta del parroco", "sent": "La tua intenzione è stata inviata.", "loading": "Caricamento…"]
+        case .english:
+            return ["hint": "Write your prayer request here", "send": "Send prayer request", "mine": "My requests and replies", "empty": "No previous requests.", "reply": "Parish priest's reply", "sent": "Your prayer request was sent.", "loading": "Loading…"]
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(words["hint"] ?? "")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(ParishPalette.gold)
+            TextEditor(text: $message)
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .frame(minHeight: 130)
+                .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 12))
+                .foregroundStyle(.white)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(ParishPalette.gold.opacity(0.35), lineWidth: 1))
+            Button {
+                Task { await submit() }
+            } label: {
+                HStack {
+                    if isSubmitting { ProgressView().tint(ParishPalette.background) }
+                    Text(words["send"] ?? "")
+                }
+                .font(.subheadline.bold())
+                .foregroundStyle(ParishPalette.background)
+                .frame(maxWidth: .infinity)
+                .padding(13)
+                .background(ParishPalette.gold, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .disabled(isSubmitting || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            if !statusMessage.isEmpty {
+                Text(statusMessage).font(.footnote).foregroundStyle(ParishPalette.muted)
+            }
+
+            Divider().overlay(ParishPalette.gold.opacity(0.35))
+            Text(words["mine"] ?? "")
+                .font(.headline)
+                .foregroundStyle(ParishPalette.gold)
+
+            if isLoading {
+                ProgressView(words["loading"] ?? "").tint(ParishPalette.gold)
+            } else if requests.isEmpty {
+                Text(words["empty"] ?? "").font(.footnote).foregroundStyle(ParishPalette.muted)
+            } else {
+                ForEach(requests) { request in
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text(request.message ?? "")
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let reply = request.reply, !reply.isEmpty {
+                            Text(words["reply"] ?? "")
+                                .font(.caption.bold())
+                                .foregroundStyle(ParishPalette.gold)
+                            Text(reply)
+                                .foregroundStyle(ParishPalette.muted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(13)
+                    .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+        .task { await refresh() }
+    }
+
+    @MainActor
+    private func refresh() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let json = try await backend.loadMyPrayerRequests()
+            requests = try JSONDecoder().decode([PrayerRequestRecord].self, from: Data(json.utf8))
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func submit() async {
+        isSubmitting = true
+        defer { isSubmitting = false }
+        do {
+            try await backend.submitPrayerRequest(message: message)
+            message = ""
+            statusMessage = words["sent"] ?? ""
+            await refresh()
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
 }
