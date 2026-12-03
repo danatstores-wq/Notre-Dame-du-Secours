@@ -22,12 +22,12 @@ Implemented in this preparation branch:
 
 ## Not implemented yet
 
-- Bible and Rosary screens, saints calendar, candle feature, priest administration, and a native notification inbox remain to be implemented.
+- Saints calendar, candle feature, priest administration, and a native notification inbox remain to be implemented.
 - Priest-only prayer-request moderation controls.
 - APNs device-token registration and notification tap routing in the native Swift app.
 - ImageKit upload authorization, media gallery, downloads, and share actions.
 - Native voice recording and upload.
-- Native Bible and saints calendar data import.
+- Offline Bible downloads and persistent chapter caching.
 - App icon, launch screen, privacy/support pages, App Store metadata, signing, TestFlight, and App Store submission.
 
 Do not distribute this development scaffold.
@@ -41,6 +41,11 @@ Do not distribute this development scaffold.
 - Parish Life displays Groups, Activities, Photos, and Videos using the existing CMS arrays and ImageKit URLs; video links open externally for now.
 - Discover Our Faith displays the selected language's title, introduction, and topic cards.
 - The section router now uses these native views instead of showing raw JSON.
+- Added a multilingual native Bible reader for Arabic, English, French, and Italian, using the existing 73-book Catholic indexes and chapter files. Arabic deuterocanonical books use the repository's Catholic text files; the other Arabic books use the existing SVD source endpoint.
+- Added a native Rosary guide using the existing parish `src/data/rosary.json`: mystery sets, weekday recommendation, opening/closing prayer labels, decade sequence, and the approved optional Fatima prayer text.
+- Bible book data is cached in memory while the reader is open to avoid downloading the same book again for each chapter. Persistent offline downloads are not implemented.
+- The Rosary guide intentionally does not invent missing prayer texts or audio; the existing parish data notes that full texts and recordings require parish review and approval.
+- The XcodeGen target now bundles the Rosary JSON as a local resource.
 - These changes are limited to the `ios/` directory on `ios-preparation`. No Android, Firebase production, Firestore rules, Cloudflare Worker, or deployment configuration was changed.
 - A successful Xcode build of this newest revision is still pending; do not treat the new screens as compile-verified until the macOS workflow succeeds.
 
