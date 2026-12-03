@@ -14,13 +14,13 @@ struct ParishPrayerAdminView: View {
     private var labels: [String: String] {
         switch language {
         case .arabic:
-            return ["title":"إدارة طلبات الصلاة","refresh":"تحديث","loading":"جارٍ التحميل…","empty":"لا توجد طلبات صلاة.","reply":"رد الكاهن","send":"حفظ الرد","block":"حظر الحساب","unblock":"إلغاء الحظر","delete":"حذف الطلب","confirm":"هل تريد حذف طلب الصلاة نهائياً؟","cancel":"إلغاء","done":"تم تنفيذ العملية.","status":"الحالة","new":"جديد","replied":"تم الرد"]
+            return ["title":"إدارة طلبات الصلاة","refresh":"تحديث","loading":"جارٍ التحميل…","empty":"لا توجد طلبات صلاة.","reply":"رد الكاهن","send":"حفظ الرد","block":"حظر الحساب","unblock":"إلغاء الحظر","delete":"حذف الطلب","confirm":"هل تريد حذف طلب الصلاة نهائياً؟","cancel":"إلغاء","done":"تم تنفيذ العملية.","savedNotificationFailed":"تم حفظ الرد، لكن تعذّر إرسال طلب الإشعار.","status":"الحالة","new":"جديد","replied":"تم الرد"]
         case .french:
-            return ["title":"Gestion des intentions","refresh":"Actualiser","loading":"Chargement…","empty":"Aucune intention de prière.","reply":"Réponse du curé","send":"Enregistrer la réponse","block":"Bloquer le compte","unblock":"Débloquer le compte","delete":"Supprimer la demande","confirm":"Supprimer définitivement cette intention ?","cancel":"Annuler","done":"Opération terminée.","status":"Statut","new":"Nouvelle","replied":"Répondue"]
+            return ["title":"Gestion des intentions","refresh":"Actualiser","loading":"Chargement…","empty":"Aucune intention de prière.","reply":"Réponse du curé","send":"Enregistrer la réponse","block":"Bloquer le compte","unblock":"Débloquer le compte","delete":"Supprimer la demande","confirm":"Supprimer définitivement cette intention ?","cancel":"Annuler","done":"Opération terminée.","savedNotificationFailed":"Réponse enregistrée, mais la demande de notification n’a pas pu être envoyée.","status":"Statut","new":"Nouvelle","replied":"Répondue"]
         case .italian:
-            return ["title":"Gestione delle intenzioni","refresh":"Aggiorna","loading":"Caricamento…","empty":"Nessuna intenzione di preghiera.","reply":"Risposta del parroco","send":"Salva la risposta","block":"Blocca account","unblock":"Sblocca account","delete":"Elimina richiesta","confirm":"Eliminare definitivamente questa richiesta?","cancel":"Annulla","done":"Operazione completata.","status":"Stato","new":"Nuova","replied":"Risposta inviata"]
+            return ["title":"Gestione delle intenzioni","refresh":"Aggiorna","loading":"Caricamento…","empty":"Nessuna intenzione di preghiera.","reply":"Risposta del parroco","send":"Salva la risposta","block":"Blocca account","unblock":"Sblocca account","delete":"Elimina richiesta","confirm":"Eliminare definitivamente questa richiesta?","cancel":"Annulla","done":"Operazione completata.","savedNotificationFailed":"Risposta salvata, ma non è stato possibile inviare la richiesta di notifica.","status":"Stato","new":"Nuova","replied":"Risposta inviata"]
         case .english:
-            return ["title":"Prayer Request Administration","refresh":"Refresh","loading":"Loading…","empty":"There are no prayer requests.","reply":"Priest's reply","send":"Save reply","block":"Block account","unblock":"Unblock account","delete":"Delete request","confirm":"Permanently delete this prayer request?","cancel":"Cancel","done":"Action completed.","status":"Status","new":"New","replied":"Replied"]
+            return ["title":"Prayer Request Administration","refresh":"Refresh","loading":"Loading…","empty":"There are no prayer requests.","reply":"Priest's reply","send":"Save reply","block":"Block account","unblock":"Unblock account","delete":"Delete request","confirm":"Permanently delete this prayer request?","cancel":"Cancel","done":"Action completed.","savedNotificationFailed":"Reply saved, but the notification request could not be sent.","status":"Status","new":"New","replied":"Replied"]
         }
     }
 
@@ -177,7 +177,10 @@ struct ParishPrayerAdminView: View {
         defer { busyID = nil }
         do {
             try await backend.replyToPrayerRequest(id: request.id, reply: replies[request.id] ?? "")
-            statusMessage = labels["done"] ?? ""
+            let notificationRequested = await backend.notifyPrayerReply(id: request.id)
+            statusMessage = notificationRequested
+                ? (labels["done"] ?? "")
+                : (labels["savedNotificationFailed"] ?? "Reply saved, but notification could not be requested.")
             await refresh()
         } catch {
             statusMessage = error.localizedDescription
