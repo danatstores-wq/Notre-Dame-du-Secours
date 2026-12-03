@@ -9,6 +9,7 @@ private enum ParishPalette {
 
 struct ParishHomeView: View {
     @EnvironmentObject private var appState: ParishAppState
+    @State private var showProfile = false
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
@@ -65,6 +66,10 @@ struct ParishHomeView: View {
             }
         }
         .environment(\.layoutDirection, appState.language.isRightToLeft ? .rightToLeft : .leftToRight)
+        .sheet(isPresented: $showProfile) {
+            ParishAuthView()
+                .environmentObject(appState)
+        }
     }
 
     private var header: some View {
@@ -86,6 +91,16 @@ struct ParishHomeView: View {
                     .foregroundStyle(ParishPalette.muted)
             }
             Spacer()
+            Button {
+                showProfile = true
+            } label: {
+                Image(systemName: "person.crop.circle")
+                    .font(.system(size: 25))
+                    .foregroundStyle(ParishPalette.gold)
+                    .frame(width: 44, height: 44)
+                    .background(ParishPalette.card, in: Circle())
+            }
+            .accessibilityLabel(appState.language == .arabic ? "الملف الشخصي" : "Profile")
         }
         .padding(.vertical, 8)
     }
