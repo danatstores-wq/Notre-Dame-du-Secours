@@ -117,16 +117,17 @@ final class ParishBackend: ObservableObject {
             throw ParishBackendError.prayerRequestsBlocked
         }
 
-        try await Firestore.firestore()
+        let requestDocument = Firestore.firestore()
             .collection("prayerRequests")
-            .addDocument(data: [
-                "userId": user.uid,
-                "email": user.email ?? "",
-                "name": user.displayName ?? "",
-                "message": cleanedMessage,
-                "createdAt": FieldValue.serverTimestamp(),
-                "status": "new"
-            ])
+            .document()
+        try await requestDocument.setData([
+            "userId": user.uid,
+            "email": user.email ?? "",
+            "name": user.displayName ?? "",
+            "message": cleanedMessage,
+            "createdAt": FieldValue.serverTimestamp(),
+            "status": "new"
+        ])
     }
 
     private func bundledPrayerLibrary() throws -> [String: Any] {
