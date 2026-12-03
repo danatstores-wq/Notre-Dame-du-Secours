@@ -156,13 +156,17 @@ private struct ParishSectionView: View {
                 } else if let error {
                     Text(error).foregroundStyle(.orange).frame(maxWidth: .infinity)
                 } else if let content {
-                    Text(content)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(ParishPalette.muted)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(14)
-                        .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 12))
+                    if section == .prayerLibrary {
+                        PrayerLibraryContentView(json: content, language: language)
+                    } else {
+                        Text(content)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(ParishPalette.muted)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 12))
+                    }
                 } else if contentKey != nil || section == .prayerRequests {
                     Text("No published content was found for this section.")
                         .foregroundStyle(ParishPalette.muted)
@@ -262,5 +266,75 @@ private struct ParishProfileView: View {
         } catch {
             status = error.localizedDescription
         }
+    }
+}
+
+
+private struct PrayerLibraryPayload: Decodable {
+    let categories: [PrayerCategory]
+}
+
+private struct PrayerCategory: Decodable, Identifiable {
+    let id: String
+    let names: [String: String]
+    let prayers: [PrayerEntry]
+
+    var displayName: String {
+        names[PrayerLibraryContentView.currentLanguage] ?? names["en"] ?? id
+    }
+}
+
+private struct PrayerEntry: Decodable, Identifiable {
+    let id: String
+    let title: [String: String]
+    let text: [String: String]
+}
+
+private struct PrayerLibraryContentView: View {
+    let json: String
+    let language: ParishLanguage
+
+    static var currentLanguage = "en"
+
+    private var categories: [PrayerCategory] {
+        guard let data = json.data(using: .utf8),
+              let library = try? JSONDecoder().decode(PrayerLibraryPayload.self, from: data) else { return [] }
+        return library.categories
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(categories) { category in
+                DisclosureGroup {
+                    ForEach(category.prayers) { prayer in
+                        DisclosureGroup {
+                            Text(prayer.text[language.rawValue] ?? prayer.text["en"] ?? "")
+                                .font(.body)
+                                .foregroundStyle(ParishPalette.muted)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 8)
+                        } label: {
+                            Text(prayer.title[language.rawValue] ?? prayer.title["en"] ?? prayer.id)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                        }
+                        .tint(ParishPalette.gold)
+                        .padding(.vertical, 5)
+                    }
+                } label: {
+                    Text(category.names[language.rawValue] ?? category.names["en"] ?? category.id)
+                        .font(.headline)
+                        .foregroundStyle(ParishPalette.gold)
+                }
+                .tint(ParishPalette.gold)
+                .padding(14)
+                .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 14))
+            }
+            if categories.isEmpty {
+                Text("The prayer library data could not be displayed.")
+                    .foregroundStyle(ParishPalette.muted)
+            }
+        }
+        .onAppear { Self.currentLanguage = language.rawValue }
     }
 }
