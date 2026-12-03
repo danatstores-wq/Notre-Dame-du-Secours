@@ -35,7 +35,6 @@ jobs:
           mkdir -p Config
           printf '%s' "$IOS_GOOGLE_SERVICE_INFO_PLIST" > Config/GoogleService-Info.plist
           plutil -lint Config/GoogleService-Info.plist
-          trap 'rm -f Config/GoogleService-Info.plist' EXIT
 
       - name: Select Xcode
         run: |
@@ -60,3 +59,8 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Remove temporary Firebase configuration
+        if: always()
+        working-directory: ios/NativeParishApp
+        run: rm -f Config/GoogleService-Info.plist
