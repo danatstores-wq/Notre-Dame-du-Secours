@@ -148,3 +148,11 @@ No iPhone device build, signing, TestFlight upload, App Store submission, Pages 
 ## 11. Scope verification
 
 The branch comparison is checked against `main` before any future merge. All current differences are confined to the iOS workflow and the `ios/` directory. The branch remains ahead of `main`; no merge is authorized. Android source/configuration, Firebase production configuration, Cloudflare Workers, and deployment workflows remain unchanged.
+
+
+## 11. Latest verification note
+
+- The native SwiftUI target now includes Firebase Core/Auth/Firestore package declarations, shared Firebase configuration lookup, existing-account sign-in, read-only Firestore content loading, and a bundled prayer-library fallback that merges priest-saved changes by ID.
+- New account creation is intentionally paused in the iOS UI until parish-approved privacy policy and terms are available. This avoids bypassing the consent requirement in the existing parish app.
+- The iOS Simulator workflow was triggered on the preparation branch, but GitHub marked the macOS job cancelled before any build steps were reported. A successful Xcode compile has therefore **not** been verified. The workflow is build-only; no deployment occurred.
+- The current branch comparison shows `ios-preparation` ahead of `main` with no commits behind. The changed-file list contains only the isolated iOS preparation documents, Swift sources/configuration, and the separate iOS build workflow.
