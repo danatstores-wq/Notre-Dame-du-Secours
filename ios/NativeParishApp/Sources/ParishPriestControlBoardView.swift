@@ -45,128 +45,16 @@ struct ParishPriestControlBoardView: View {
                     }
                 }
                 Section(language == .arabic ? "إدارة المحتوى" : language == .french ? "Gestion du contenu" : language == .italian ? "Gestione contenuti" : "Content management") {
-                    ForEach([
-                        language == .arabic ? "حياة الرعية" : language == .french ? "Vie paroissiale" : language == .italian ? "Vita parrocchiale" : "Parish Life",
-                        language == .arabic ? "اكتشف إيماننا" : language == .french ? "Découvrir notre foi" : language == .italian ? "Scopri la nostra fede" : "Discover Our Faith"
-                    ], id: \.self) { name in
-                        HStack {
-                            Text(name)
-                            Spacer()
-                            Text(labels.3).font(.caption).foregroundStyle(.secondary)
-                        }
+                    NavigationLink {
+                        ParishLifeAdminView(language: language)
+                            .environmentObject(backend)
+                    } label: {
+                        Label(language == .arabic ? "حياة الرعية" : language == .french ? "Vie paroissiale" : language == .italian ? "Vita parrocchiale" : "Parish Life", systemImage: "person.3.fill")
                     }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(ParishPalette.background)
-            .navigationTitle(labels.0)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(language == .arabic ? "إغلاق" : language == .french ? "Fermer" : language == .italian ? "Chiudi" : "Close") { dismiss() }
-                }
-            }
-        }
-        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
-    }
-}
-
-struct ParishMassScheduleAdminView: View {
-    let language: ParishLanguage
-    @EnvironmentObject private var backend: ParishBackend
-    @Environment(\.dismiss) private var dismiss
-    @State private var payload: [String: Any] = [:]
-    @State private var entries: [[String: Any]] = []
-    @State private var selectedDate = Date()
-    @State private var selectedID: String?
-    @State private var time = "09:00"
-    @State private var location = ""
-    @State private var titleAR = ""
-    @State private var titleFR = ""
-    @State private var titleIT = ""
-    @State private var titleEN = ""
-    @State private var descriptionAR = ""
-    @State private var descriptionFR = ""
-    @State private var descriptionIT = ""
-    @State private var descriptionEN = ""
-    @State private var isLoading = false
-    @State private var isSaving = false
-    @State private var status = ""
-    @State private var loaded = false
-
-    private var words: [String: String] {
-        switch language {
-        case .arabic:
-            return ["title":"إدارة مواعيد القداديس","hint":"اختر التاريخ وأضف القداس. الموعد خاص بهذا التاريخ ويمكن نسخه إلى كل الأيام المماثلة من الأسبوع في الشهر نفسه.","date":"التاريخ المحدد","add":"إضافة قداس لهذا اليوم","time":"الوقت","location":"المكان","ar":"العربية","fr":"الفرنسية","it":"الإيطالية","en":"الإنجليزية","massTitle":"عنوان القداس","description":"الوصف","copy":"نسخ إلى الأيام المماثلة في هذا الشهر","remove":"حذف","save":"حفظ التغييرات","loading":"جارٍ تحميل المواعيد…","saved":"تم حفظ مواعيد القداديس.","empty":"لا يوجد قداس في هذا التاريخ.","error":"تعذّر تحميل المواعيد." ]
-        case .french:
-            return ["title":"Gérer les horaires des messes","hint":"Choisissez une date et ajoutez une messe. Elle concerne cette date uniquement et peut être copiée aux mêmes jours de la semaine du mois.","date":"Date sélectionnée","add":"Ajouter une messe à cette date","time":"Heure","location":"Lieu","ar":"Arabe","fr":"Français","it":"Italien","en":"Anglais","massTitle":"Titre de la messe","description":"Description","copy":"Copier aux mêmes jours de ce mois","remove":"Supprimer","save":"Enregistrer","loading":"Chargement des horaires…","saved":"Les horaires ont été enregistrés.","empty":"Aucune messe à cette date.","error":"Impossible de charger les horaires."]
-        case .italian:
-            return ["title":"Gestisci gli orari delle Messe","hint":"Scegli una data e aggiungi una Messa. Vale solo per quella data e può essere copiata negli stessi giorni della settimana del mese.","date":"Data selezionata","add":"Aggiungi una Messa per questa data","time":"Ora","location":"Luogo","ar":"Arabo","fr":"Francese","it":"Italiano","en":"Inglese","massTitle":"Titolo della Messa","description":"Descrizione","copy":"Copia negli stessi giorni di questo mese","remove":"Elimina","save":"Salva modifiche","loading":"Caricamento degli orari…","saved":"Orari delle Messe salvati.","empty":"Nessuna Messa in questa data.","error":"Impossibile caricare gli orari."]
-        case .english:
-            return ["title":"Manage Mass Times","hint":"Choose a date and add a Mass. It applies to that date only and can be copied to every matching weekday in the same month.","date":"Selected date","add":"Add Mass for this date","time":"Time","location":"Location","ar":"Arabic","fr":"French","it":"Italian","en":"English","massTitle":"Mass title","description":"Description","copy":"Copy to matching weekdays this month","remove":"Delete","save":"Save changes","loading":"Loading Mass times…","saved":"Mass times saved.","empty":"No Mass is scheduled for this date.","error":"Could not load Mass times."]
-        }
-    }
-
-    private var dateKey: String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = .current
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: selectedDate)
-    }
-
-    private var selectedIndexes: [Int] {
-        entries.indices.filter { (($0 < entries.count ? entries[$0]["date"] as? String : nil) ?? "").prefix(10) == dateKey }
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                Text(words["hint"] ?? "")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                DatePicker(words["date"] ?? "", selection: $selectedDate, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                Button {
-                    addMass()
-                } label: {
-                    Label(words["add"] ?? "", systemImage: "plus.circle.fill")
-                }
-            }
-            if isLoading {
-                Section { ProgressView(words["loading"] ?? "").tint(ParishPalette.gold) }
-            } else if selectedIndexes.isEmpty {
-                Section { Text(words["empty"] ?? "").foregroundStyle(.secondary) }
-            } else {
-                ForEach(selectedIndexes, id: \.self) { index in
-                    Section {
-                        if selectedID != entries[index]["id"] as? String {
-                            Button {
-                                selectEntry(index)
-                            } label: {
-                                HStack {
-                                    Text((entries[index]["title" + language.rawValue.uppercased()] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (entries[index]["time"] as? String ?? "Mass"))
-                                    Spacer()
-                                    Image(systemName: "chevron.right").font(.caption)
-                                }
-                            }
-                        } else {
-                            editorFields
-                            Button {
-                                copySelectedToMatchingWeekdays()
-                            } label: {
-                                Label(words["copy"] ?? "", systemImage: "calendar.badge.plus")
-                                    .font(.subheadline)
-                            }
-                            Button(role: .destructive) {
-                                entries.remove(at: index)
-                                selectedID = nil
-                                clearFields()
-                            } label: {
-                                Label(words["remove"] ?? "", systemImage: "trash")
-                            }
-                        }
+                    HStack {
+                        Text(language == .arabic ? "اكتشف إيماننا" : language == .french ? "Découvrir notre foi" : language == .italian ? "Scopri la nostra fede" : "Discover Our Faith")
+                        Spacer()
+                        Text(labels.3).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
