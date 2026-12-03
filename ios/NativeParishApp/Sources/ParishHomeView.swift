@@ -15,6 +15,7 @@ struct ParishHomeView: View {
     @State private var showProfile = false
     @State private var showInbox = false
     @State private var showFavorites = false
+    @State private var showNotificationSettings = false
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
@@ -88,6 +89,12 @@ struct ParishHomeView: View {
                 .environmentObject(favoritesStore)
                 .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $showNotificationSettings) {
+            ParishNotificationSettingsView(language: appState.language)
+                .environmentObject(backend)
+                .environmentObject(pushManager)
+                .preferredColorScheme(.dark)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .parishOpenSection)) { notification in
             guard let rawValue = notification.userInfo?["section"] as? String,
                   let section = ParishSection(rawValue: rawValue) else { return }
@@ -120,6 +127,12 @@ struct ParishHomeView: View {
                     .foregroundStyle(ParishPalette.gold)
             }
             .accessibilityLabel(appState.language == .arabic ? "المفضلة" : appState.language == .french ? "Favoris" : appState.language == .italian ? "Preferiti" : "Favorites")
+            Button { showNotificationSettings = true } label: {
+                Image(systemName: "bell.badge")
+                    .font(.system(size: 23))
+                    .foregroundStyle(ParishPalette.gold)
+            }
+            .accessibilityLabel(appState.language == .arabic ? "إعدادات الإشعارات" : appState.language == .french ? "Paramètres des notifications" : appState.language == .italian ? "Impostazioni notifiche" : "Notification settings")
             Button { showInbox = true } label: {
                 Image(systemName: "bell")
                     .font(.system(size: 23))
