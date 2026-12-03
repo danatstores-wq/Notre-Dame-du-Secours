@@ -1,0 +1,41 @@
+name: Build Notre-Dame-du-Secours iOS Simulator
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - name: Checkout iOS preparation branch
+        uses: actions/checkout@v4
+        with:
+          ref: ios-preparation
+
+      - name: Select Xcode
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios/NativeParishApp
+        run: xcodegen generate
+
+      - name: Build iOS Simulator app
+        working-directory: ios/NativeParishApp
+        run: |
+          xcodebuild \
+            -project NotreDameParish.xcodeproj \
+            -scheme NotreDameParish \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
