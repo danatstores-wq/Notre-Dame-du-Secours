@@ -49,7 +49,8 @@ struct ParishSaintsCalendarView: View {
 
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
-        value.firstWeekday = Locale(identifier: language.rawValue).firstWeekday ?? 1
+        value.locale = Locale(identifier: language.rawValue)
+        value.firstWeekday = (language == .french || language == .italian) ? 2 : 1
         return value
     }
 
