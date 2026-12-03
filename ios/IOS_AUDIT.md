@@ -70,3 +70,22 @@ These are meaningful native integrations beyond a plain website display, but the
 ## 8. Scope verification
 
 At the time of this audit, `ios-preparation` was two documentation commits ahead of `main`, zero commits behind. The only changed path compared with `main` was `ios/IOS_PREPARATION_PLAN.md`. This audit is being added as a second documentation-only file on `ios-preparation`; application code and production configuration remain untouched.
+
+
+## 9. Decision and native Swift foundation
+
+The user approved a separate native Swift iOS application, keeping the current Android application independent. A first SwiftUI foundation now exists under `ios/NativeParishApp/`:
+
+- XcodeGen project definition targeting iOS 16 and bundle ID `com.notredamedusecours.parish`.
+- SwiftUI app entry point and initial home/dashboard navigation.
+- Arabic, English, French, and Italian language selection with right-to-left layout for Arabic.
+- Initial section cards for Bible, Rosary, Mass Schedule, Priest Announcements, Prayer Library, Prayer Requests, Parish Life, Saints Calendar, Light a Candle, and Discover Our Faith.
+- Manual-only GitHub Actions workflow `.github/workflows/build-ios-simulator.yml`, pinned to checkout `ios-preparation` and building an iOS Simulator target without signing or deploying.
+
+The section destinations are explicitly placeholders. Firebase Auth/Firestore, live parish content, APNs registration, ImageKit operations, voice recording, and the Bible import have not yet been implemented in the Swift app.
+
+A separate `ios/FIREBASE_DATA_MAP.md` records the existing Firestore document and collection shapes observed in the web app and notification worker. This is the reference for the next implementation stage.
+
+## 10. Build verification status
+
+The GitHub Actions workflow has been added but has not yet been run. This environment cannot execute Xcode or compile an iOS Simulator app locally. Do not describe the Swift project as build-verified until the manual macOS workflow completes successfully. No iPhone device build, signing, TestFlight upload, or App Store submission has occurred.
