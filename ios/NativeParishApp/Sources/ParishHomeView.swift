@@ -68,8 +68,8 @@ struct ParishHomeView: View {
         }
         .environment(\.layoutDirection, appState.language.isRightToLeft ? .rightToLeft : .leftToRight)
         .sheet(isPresented: $showProfile) {
-            ParishProfileView()
-                .environmentObject(backend)
+            ParishAuthView()
+                .environmentObject(appState)
                 .preferredColorScheme(.dark)
         }
     }
