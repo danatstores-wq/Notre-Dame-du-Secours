@@ -12,6 +12,7 @@ struct ParishHomeView: View {
     @EnvironmentObject private var backend: ParishBackend
     @EnvironmentObject private var pushManager: ParishPushManager
     @State private var showProfile = false
+    @State private var showInbox = false
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
@@ -75,6 +76,11 @@ struct ParishHomeView: View {
                 .environmentObject(pushManager)
                 .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $showInbox) {
+            ParishNotificationInboxView(language: appState.language)
+                .environmentObject(backend)
+                .preferredColorScheme(.dark)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .parishOpenSection)) { notification in
             guard let rawValue = notification.userInfo?["section"] as? String,
                   let section = ParishSection(rawValue: rawValue) else { return }
@@ -101,6 +107,12 @@ struct ParishHomeView: View {
                     .foregroundStyle(ParishPalette.muted)
             }
             Spacer()
+            Button { showInbox = true } label: {
+                Image(systemName: "bell")
+                    .font(.system(size: 23))
+                    .foregroundStyle(ParishPalette.gold)
+            }
+            .accessibilityLabel("Notification inbox")
             Button { showProfile = true } label: {
                 Image(systemName: "person.crop.circle")
                     .font(.system(size: 27))
@@ -463,5 +475,118 @@ private struct PrayerRequestsContentView: View {
         } catch {
             statusMessage = error.localizedDescription
         }
+    }
+}
+
+
+private struct ParishNotificationInboxView: View {
+    let language: ParishLanguage
+    @EnvironmentObject private var backend: ParishBackend
+    @Environment(\.dismiss) private var dismiss
+    @State private var notifications: [ParishNotificationRecord] = []
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+
+    private var strings: [String: String] {
+        switch language {
+        case .arabic:
+            return ["title": "الإشعارات", "empty": "لا توجد إشعارات بعد.", "loading": "جارٍ التحميل…", "close": "إغلاق", "retry": "إعادة المحاولة"]
+        case .french:
+            return ["title": "Notifications", "empty": "Aucune notification pour le moment.", "loading": "Chargement…", "close": "Fermer", "retry": "Réessayer"]
+        case .italian:
+            return ["title": "Notifiche", "empty": "Nessuna notifica al momento.", "loading": "Caricamento…", "close": "Chiudi", "retry": "Riprova"]
+        case .english:
+            return ["title": "Notifications", "empty": "No notifications yet.", "loading": "Loading…", "close": "Close", "retry": "Retry"]
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if isLoading {
+                    ProgressView(strings["loading"] ?? "Loading…")
+                        .tint(ParishPalette.gold)
+                } else if let errorMessage {
+                    VStack(spacing: 12) {
+                        Text(errorMessage).foregroundStyle(.orange).multilineTextAlignment(.center)
+                        Button(strings["retry"] ?? "Retry") { Task { await load() } }
+                    }
+                    .padding()
+                } else if notifications.isEmpty {
+                    Text(strings["empty"] ?? "No notifications yet.")
+                        .foregroundStyle(ParishPalette.muted)
+                } else {
+                    List(notifications) { item in
+                        Button {
+                            Task { await open(item) }
+                        } label: {
+                            HStack(alignment: .top, spacing: 12) {
+                                Circle()
+                                    .fill(item.isRead ? ParishPalette.muted.opacity(0.35) : ParishPalette.gold)
+                                    .frame(width: 8, height: 8)
+                                    .padding(.top, 6)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(item.title)
+                                        .font(.subheadline.weight(item.isRead ? .medium : .bold))
+                                        .foregroundStyle(.white)
+                                    Text(item.body)
+                                        .font(.footnote)
+                                        .foregroundStyle(ParishPalette.muted)
+                                        .multilineTextAlignment(.leading)
+                                    if let date = item.createdAt {
+                                        Text(date.formatted(date: .abbreviated, time: .shortened))
+                                            .font(.caption2)
+                                            .foregroundStyle(ParishPalette.muted.opacity(0.8))
+                                    }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 5)
+                            .contentShape(Rectangle())
+                        }
+                        .listRowBackground(ParishPalette.card)
+                        .buttonStyle(.plain)
+                    }
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(ParishPalette.background)
+            .navigationTitle(strings["title"] ?? "Notifications")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(strings["close"] ?? "Close") { dismiss() }
+                }
+            }
+        }
+        .task { await load() }
+        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    @MainActor
+    private func load() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            notifications = try await backend.loadNotificationInbox(limit: 50)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func open(_ item: ParishNotificationRecord) async {
+        if !item.isRead {
+            try? await backend.markNotificationsRead(ids: [item.id])
+        }
+        dismiss()
+        guard !item.section.isEmpty else { return }
+        NotificationCenter.default.post(
+            name: .parishOpenSection,
+            object: nil,
+            userInfo: ["section": item.section]
+        )
     }
 }
