@@ -284,6 +284,27 @@ struct ParishRosaryView: View {
                                 .padding(.vertical, 5)
                         }
                     }
+                    if let decade = sequence.first(where: { ($0["id"] as? String) == "decade" }),
+                       let steps = decade["steps"] as? [[String: Any]] {
+                        ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+                            if (step["type"] as? String) == "mystery" {
+                                Label(language == .arabic ? "تأمل في السر المختار" : language == .french ? "Méditer le mystère choisi" : language == .italian ? "Medita sul mistero scelto" : "Meditate on the selected mystery", systemImage: "cross")
+                                    .font(.subheadline).foregroundStyle(BiblePalette.gold).padding(.vertical, 4)
+                            } else if let label = step["label"] as? [String: String] {
+                                let count = step["count"] as? Int
+                                HStack {
+                                    Text(localized(label)).font(.subheadline).foregroundStyle(.white)
+                                    if let count { Text("×\\(count)").font(.caption.bold()).foregroundStyle(BiblePalette.gold) }
+                                }
+                                .padding(.vertical, 4)
+                                if let prayerText = (step["text"] as? [String: String]).map(localized), !prayerText.isEmpty {
+                                    Text(prayerText).font(.footnote).foregroundStyle(BiblePalette.muted)
+                                }
+                            }
+                        }
+                    }
+                    Text(language == .arabic ? "تظهر أسماء الصلوات والتأملات المتاحة. النصوص الكاملة والتسجيلات الصوتية تضاف بعد مراجعتها واعتمادها من الرعية." : language == .french ? "Les noms des prières et méditations disponibles sont affichés. Les textes complets et les enregistrements seront ajoutés après vérification et approbation de la paroisse." : language == .italian ? "Sono mostrati i nomi delle preghiere e meditazioni disponibili. I testi completi e le registrazioni saranno aggiunti dopo la revisione e l’approvazione della parrocchia." : "Available prayer and meditation names are shown. Full prayer texts and audio recordings will be added after parish review and approval.")
+                        .font(.caption).foregroundStyle(BiblePalette.muted)
                     HStack {
                         Text(language == .arabic ? "العشرات المكتملة" : language == .french ? "Dizaines terminées" : language == .italian ? "Decine completate" : "Completed decades")
                             .font(.caption).foregroundStyle(BiblePalette.muted)
