@@ -24,6 +24,7 @@ struct ParishPrayerLibraryView: View {
     @EnvironmentObject private var favorites: ParishFavoritesStore
     @State private var selectedPrayer: ParishPrayerEntry?
     @State private var selectedCategoryTitle: [String: String] = [:]
+    @State private var selectedCategoryID = ""
     @State private var decoded: ParishPrayerLibraryPayload?
 
     var body: some View {
@@ -63,7 +64,7 @@ struct ParishPrayerLibraryView: View {
             decoded = try? JSONDecoder().decode(ParishPrayerLibraryPayload.self, from: Data(json.utf8))
         }
         .sheet(item: $selectedPrayer) { prayer in
-            ParishPrayerDetailView(prayer: prayer, categoryTitle: selectedCategoryTitle, language: language)
+            ParishPrayerDetailView(prayer: prayer, categoryID: selectedCategoryID, categoryTitle: selectedCategoryTitle, language: language)
                 .environmentObject(favorites)
         }
     }
@@ -76,6 +77,7 @@ struct ParishPrayerLibraryView: View {
             ForEach(category.prayers ?? []) { prayer in
                 Button {
                     selectedCategoryTitle = category.names ?? [:]
+                    selectedCategoryID = category.id
                     selectedPrayer = prayer
                 } label: {
                     HStack(spacing: 12) {
@@ -108,14 +110,14 @@ struct ParishPrayerLibraryView: View {
 
 private struct ParishPrayerDetailView: View {
     let prayer: ParishPrayerEntry
+    let categoryID: String
     let categoryTitle: [String: String]
     let language: ParishLanguage
     @EnvironmentObject private var favorites: ParishFavoritesStore
     @Environment(\.dismiss) private var dismiss
 
     private var favoriteID: String {
-        let category = categoryTitle[language.rawValue] ?? categoryTitle["en"] ?? "category"
-        return "\(category)|\(prayer.id)"
+        return "\(categoryID)|\(prayer.id)"
     }
     private var favorite: ParishFavoritePrayer {
         ParishFavoritePrayer(id: favoriteID, title: prayer.title ?? [:],
