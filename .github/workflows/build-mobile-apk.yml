@@ -8,6 +8,7 @@ on:
     paths:
       - "mobile-app/App.js"
       - "index.html"
+      - "bibles/ar/**"
 
 permissions:
   contents: read
@@ -88,19 +89,16 @@ jobs:
           print("Firebase API key injected into the APK site bundle.")
           PY
 
-      - name: Bundle the remaining Arabic Bible books for offline reading
+      - name: Verify all Arabic Bible files are bundled locally
         run: |
-          mkdir -p android/app/src/main/assets/site/bibles/ar/books
-          jq -r '.[] | select(.sourceType == "svd") | .sourceCode' ../bibles/ar/index.json | while IFS= read -r code; do
-            test -n "$code"
-            curl --fail --location --silent --show-error --retry 3 \
-              "https://raw.githubusercontent.com/midvash/bible-data/main/versions/ar/svd/books/${code}.json" \
-              --output "android/app/src/main/assets/site/bibles/ar/books/${code}.json"
-            test -s "android/app/src/main/assets/site/bibles/ar/books/${code}.json"
+          test -f android/app/src/main/assets/site/bibles/ar/index.json
+          test "$(jq 'length' android/app/src/main/assets/site/bibles/ar/index.json)" -eq 73
+          test "$(find android/app/src/main/assets/site/bibles/ar/books -maxdepth 1 -type f -name '*.json' | wc -l)" -eq 66
+          for file in tobit_arabic_catholic.json judith_arabic_catholic.json 1_maccabees_full_ar.json 2_maccabees_full_ar.json wisdom_arabic_catholic.json sirach_arabic_catholic.json baruch_arabic_catholic.json; do
+            test -s "android/app/src/main/assets/site/bibles/ar/$file"
           done
-          echo "Bundled Bible and audio payload:"
-          du -sh android/app/src/main/assets/site/bibles android/app/src/main/assets/site/assets/audio
-          test "$(find android/app/src/main/assets/site/bibles/ar/books -type f -name '*.json' | wc -l)" -eq 66
+          echo "Verified: 73-book Arabic index, 66 local SVD books, and all 7 Catholic deuterocanonical books."
+          du -sh android/app/src/main/assets/site/bibles/ar
 
       - name: Build standalone testing APK
         working-directory: mobile-app/android

@@ -1165,7 +1165,6 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       return fetch(path,options);
     }
     const AR_BIBLE_BASE='./bibles/ar/books/';
-    const AR_BIBLE_REMOTE_BASE='https://raw.githubusercontent.com/midvash/bible-data/main/versions/ar/svd/books/';
     let arabicBibleIndex=null,arabicBibleBook=null,arabicBibleChapter=1;
     // All 73 Arabic Catholic books are driven by one canonical index and one book selector.
     const EN_BIBLE_BASE='./bibles/en/';
@@ -1336,9 +1335,8 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
         if(!response.ok)throw new Error('تعذّر تحميل '+bookMeta.name);
         source=await response.json();
       }else{
-        let response=await fetchBibleAsset(AR_BIBLE_BASE+encodeURIComponent(bookMeta.sourceCode)+'.json');
-        if(!response.ok)response=await fetch(AR_BIBLE_REMOTE_BASE+encodeURIComponent(bookMeta.sourceCode)+'.json');
-        if(!response.ok)throw new Error('Arabic book unavailable: '+bookMeta.name);
+        const response=await fetchBibleAsset(AR_BIBLE_BASE+encodeURIComponent(bookMeta.sourceCode)+'.json');
+        if(!response.ok)throw new Error('Arabic book is missing from the local Bible bundle: '+bookMeta.name);
         source=await response.json();
       }
       if(!source||!Array.isArray(source.chapters)||source.chapters.length!==bookMeta.chapterCount)throw new Error('سفر غير مكتمل: '+bookMeta.name);
