@@ -1,6 +1,6 @@
 import SwiftUI
 
-private enum ParishPalette {
+enum ParishPalette {
     static let background = Color(red: 16/255, green: 26/255, blue: 49/255)
     static let card = Color(red: 25/255, green: 39/255, blue: 66/255)
     static let gold = Color(red: 200/255, green: 169/255, blue: 106/255)
@@ -156,7 +156,11 @@ private struct ParishSectionView: View {
                 } else if section == .rosary {
                     ParishRosaryView(language: language)
                 } else if section == .prayerRequests {
-                    PrayerRequestsContentView(language: language)
+                    if backend.isPriest {
+                        ParishPrayerAdminView(language: language)
+                    } else {
+                        PrayerRequestsContentView(language: language)
+                    }
                 } else if section == .saintsCalendar {
                     ParishSaintsCalendarView(language: language)
                 } else if isLoading {
