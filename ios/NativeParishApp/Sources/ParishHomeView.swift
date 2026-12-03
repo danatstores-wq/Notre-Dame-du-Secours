@@ -11,8 +11,10 @@ struct ParishHomeView: View {
     @EnvironmentObject private var appState: ParishAppState
     @EnvironmentObject private var backend: ParishBackend
     @EnvironmentObject private var pushManager: ParishPushManager
+    @EnvironmentObject private var favoritesStore: ParishFavoritesStore
     @State private var showProfile = false
     @State private var showInbox = false
+    @State private var showFavorites = false
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
@@ -81,6 +83,11 @@ struct ParishHomeView: View {
                 .environmentObject(backend)
                 .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $showFavorites) {
+            ParishFavoritesView(language: appState.language)
+                .environmentObject(favoritesStore)
+                .preferredColorScheme(.dark)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .parishOpenSection)) { notification in
             guard let rawValue = notification.userInfo?["section"] as? String,
                   let section = ParishSection(rawValue: rawValue) else { return }
@@ -107,6 +114,12 @@ struct ParishHomeView: View {
                     .foregroundStyle(ParishPalette.muted)
             }
             Spacer()
+            Button { showFavorites = true } label: {
+                Image(systemName: "star")
+                    .font(.system(size: 23))
+                    .foregroundStyle(ParishPalette.gold)
+            }
+            .accessibilityLabel(appState.language == .arabic ? "المفضلة" : appState.language == .french ? "Favoris" : appState.language == .italian ? "Preferiti" : "Favorites")
             Button { showInbox = true } label: {
                 Image(systemName: "bell")
                     .font(.system(size: 23))
