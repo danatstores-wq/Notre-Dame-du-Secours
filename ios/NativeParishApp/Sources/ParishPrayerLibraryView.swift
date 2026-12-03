@@ -35,17 +35,25 @@ struct ParishPrayerLibraryView: View {
                     .padding(16)
                 }
             } else {
-                ContentUnavailableView(
-                    language == .arabic ? "تعذّر تحميل مكتبة الصلاة" :
-                    language == .french ? "Bibliothèque de prières indisponible" :
-                    language == .italian ? "Biblioteca delle preghiere non disponibile" :
-                    "Prayer library unavailable",
-                    systemImage: "hands.sparkles",
-                    description: Text(language == .arabic ? "تحقق من اتصالك وحاول مجدداً." :
-                                       language == .french ? "Vérifiez votre connexion et réessayez." :
-                                       language == .italian ? "Controlla la connessione e riprova." :
-                                       "Check your connection and try again.")
-                )
+                VStack(spacing: 12) {
+                    Image(systemName: "hands.sparkles")
+                        .font(.system(size: 36))
+                        .foregroundStyle(Color(red: 0.78, green: 0.66, blue: 0.42))
+                    Text(language == .arabic ? "تعذّر تحميل مكتبة الصلاة" :
+                         language == .french ? "Bibliothèque de prières indisponible" :
+                         language == .italian ? "Biblioteca delle preghiere non disponibile" :
+                         "Prayer library unavailable")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    Text(language == .arabic ? "تحقق من اتصالك وحاول مجدداً." :
+                         language == .french ? "Vérifiez votre connexion et réessayez." :
+                         language == .italian ? "Controlla la connessione e riprova." :
+                         "Check your connection and try again.")
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(24)
             }
         }
         .task(id: json) {
