@@ -21,7 +21,7 @@ Implemented in this preparation branch:
 ## Not implemented yet
 
 - Final, fully designed native screens for every content section. Some currently display fetched JSON as a technical preview rather than the finished parish UI.
-- Prayer-request submission and priest-only moderation controls.
+- Priest-only prayer-request moderation controls.
 - APNs device-token registration and notification tap routing in the native Swift app.
 - ImageKit upload authorization, media gallery, downloads, and share actions.
 - Native voice recording and upload.
