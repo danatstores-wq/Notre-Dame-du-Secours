@@ -25,6 +25,12 @@ struct ParishPriestControlBoardView: View {
                     } label: {
                         Label(labels.1, systemImage: "calendar")
                     }
+                    NavigationLink {
+                        ParishAnnouncementsAdminView(language: language)
+                            .environmentObject(backend)
+                    } label: {
+                        Label(language == .arabic ? "إعلانات الكاهن" : language == .french ? "Annonces du curé" : language == .italian ? "Avvisi del parroco" : "Priest Announcements", systemImage: "megaphone.fill")
+                    }
                     Button {
                         dismiss()
                         appState.select(.prayerRequests)
@@ -34,7 +40,6 @@ struct ParishPriestControlBoardView: View {
                 }
                 Section(language == .arabic ? "إدارة المحتوى" : language == .french ? "Gestion du contenu" : language == .italian ? "Gestione contenuti" : "Content management") {
                     ForEach([
-                        language == .arabic ? "الإعلانات" : language == .french ? "Annonces" : language == .italian ? "Avvisi" : "Announcements",
                         language == .arabic ? "مكتبة الصلوات" : language == .french ? "Bibliothèque de prières" : language == .italian ? "Biblioteca delle preghiere" : "Prayer Library",
                         language == .arabic ? "حياة الرعية" : language == .french ? "Vie paroissiale" : language == .italian ? "Vita parrocchiale" : "Parish Life",
                         language == .arabic ? "اكتشف إيماننا" : language == .french ? "Découvrir notre foi" : language == .italian ? "Scopri la nostra fede" : "Discover Our Faith"
