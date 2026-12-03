@@ -108,22 +108,55 @@ struct ParishPrayerLibraryView: View {
 
 private struct ParishPrayerDetailView: View {
     let prayer: ParishPrayerEntry
+    let categoryTitle: [String: String]
     let language: ParishLanguage
+    @EnvironmentObject private var favorites: ParishFavoritesStore
     @Environment(\.dismiss) private var dismiss
+
+    private var favoriteID: String {
+        let category = categoryTitle[language.rawValue] ?? categoryTitle["en"] ?? "category"
+        return "\(category)|\(prayer.id)"
+    }
+    private var favorite: ParishFavoritePrayer {
+        ParishFavoritePrayer(id: favoriteID, title: prayer.title ?? [:],
+                             text: prayer.text ?? [:], categoryTitle: categoryTitle)
+    }
+    private var title: String { prayer.title?[language.rawValue] ?? prayer.title?["en"] ?? "" }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                Text(prayer.text?[language.rawValue] ?? prayer.text?["en"] ?? "")
-                    .font(.system(size: 17))
-                    .lineSpacing(8)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, alignment: language.isRightToLeft ? .trailing : .leading)
-                    .multilineTextAlignment(language.isRightToLeft ? .trailing : .leading)
-                    .padding(20)
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Text(categoryTitle[language.rawValue] ?? categoryTitle["en"] ?? "")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(red: 0.78, green: 0.66, blue: 0.42))
+                        Spacer()
+                        Button {
+                            favorites.toggle(favorite)
+                        } label: {
+                            Label(
+                                language == .arabic ? (favorites.contains(favoriteID) ? "إزالة من المفضلة" : "إضافة إلى المفضلة") :
+                                language == .french ? (favorites.contains(favoriteID) ? "Retirer des favoris" : "Ajouter aux favoris") :
+                                language == .italian ? (favorites.contains(favoriteID) ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti") :
+                                (favorites.contains(favoriteID) ? "Remove favorite" : "Add to favorites"),
+                                systemImage: favorites.contains(favoriteID) ? "star.fill" : "star"
+                            )
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(red: 0.78, green: 0.66, blue: 0.42))
+                        }
+                    }
+                    Text(prayer.text?[language.rawValue] ?? prayer.text?["en"] ?? "")
+                        .font(.system(size: 17))
+                        .lineSpacing(8)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, alignment: language.isRightToLeft ? .trailing : .leading)
+                        .multilineTextAlignment(language.isRightToLeft ? .trailing : .leading)
+                }
+                .padding(20)
             }
             .background(Color(red: 16/255, green: 26/255, blue: 49/255).ignoresSafeArea())
-            .navigationTitle(prayer.title?[language.rawValue] ?? prayer.title?["en"] ?? "")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
