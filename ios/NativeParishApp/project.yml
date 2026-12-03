@@ -25,5 +25,10 @@ targets:
         PRODUCT_NAME: Notre-Dame-du-Secours
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
         ENABLE_PREVIEWS: YES
-    scheme:
-      testTargets: []
+schemes:
+  NotreDameParish:
+    build:
+      targets:
+        NotreDameParish: all
+    run:
+      config: Debug
