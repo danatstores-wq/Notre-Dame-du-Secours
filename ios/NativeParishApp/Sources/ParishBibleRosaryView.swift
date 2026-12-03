@@ -35,6 +35,7 @@ struct ParishBibleView: View {
     @State private var selectedBook: BibleBook?
     @State private var chapterNumber = 1
     @State private var verses: [BibleVerse] = []
+    @State private var loadedBooks: [String: [BibleChapter]] = [:]
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var searchText = ""
@@ -131,7 +132,7 @@ struct ParishBibleView: View {
         defer { isLoading = false }
         do {
             let lang = language.rawValue
-            let url = URL(string: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/bibles/\(lang)/index.json")!
+            let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/\(lang)/index.json")!
             let (data, _) = try await URLSession.shared.data(from: url)
             guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw BibleLoadError.invalidIndex }
             let parsed = rows.compactMap { row -> BibleBook? in
@@ -161,36 +162,45 @@ struct ParishBibleView: View {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            let url: URL
-            if language == .arabic {
-                if book.sourceType == "catholic", let file = book.file {
-                    url = URL(string: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/bibles/ar/\(file)")!
-                } else if let code = book.sourceCode {
-                    url = URL(string: "https://raw.githubusercontent.com/midvash/bible-data/main/versions/ar/svd/books/\(code).json")!
-                } else { throw BibleLoadError.bookUnavailable }
+            let parsedChapters: [BibleChapter]
+            if let cached = loadedBooks[book.slug] {
+                parsedChapters = cached
             } else {
-                url = URL(string: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/bibles/\(language.rawValue)/books/\(book.slug).json")!
+                let url: URL
+                if language == .arabic {
+                    if book.sourceType == "catholic", let file = book.file {
+                        url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/ar/\(file)")!
+                    } else if let code = book.sourceCode {
+                        url = URL(string: "https://raw.githubusercontent.com/midvash/bible-data/main/versions/ar/svd/books/\(code).json")!
+                    } else { throw BibleLoadError.bookUnavailable }
+                } else {
+                    url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/\(language.rawValue)/books/\(book.slug).json")!
+                }
+                let (data, _) = try await URLSession.shared.data(from: url)
+                guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let rawChapters = root["chapters"] as? [Any],
+                      rawChapters.count == book.chapterCount else { throw BibleLoadError.bookUnavailable }
+                parsedChapters = rawChapters.enumerated().map { chapterIndex, rawChapter in
+                    let rawVerses: [Any]
+                    if let chapter = rawChapter as? [String: Any], let list = chapter["verses"] as? [Any] {
+                        rawVerses = list
+                    } else if let list = rawChapter as? [Any] {
+                        rawVerses = list
+                    } else { return BibleChapter(number: chapterIndex + 1, verses: []) }
+                    let items = rawVerses.enumerated().compactMap { verseIndex, item -> BibleVerse? in
+                        if let text = item as? String { return BibleVerse(number: verseIndex + 1, text: text) }
+                        guard let row = item as? [String: Any] else { return nil }
+                        let text = row["text"] as? String ?? row["t"] as? String ?? ""
+                        let number = row["verse"] as? Int ?? row["number"] as? Int ?? verseIndex + 1
+                        return text.isEmpty ? nil : BibleVerse(number: number, text: text)
+                    }
+                    return BibleChapter(number: chapterIndex + 1, verses: items)
+                }
+                guard parsedChapters.allSatisfy({ !$0.verses.isEmpty }) else { throw BibleLoadError.bookUnavailable }
+                loadedBooks[book.slug] = parsedChapters
             }
-            let (data, _) = try await URLSession.shared.data(from: url)
-            guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let chapters = root["chapters"] as? [Any],
-                  chapterNumber > 0, chapterNumber <= chapters.count else { throw BibleLoadError.bookUnavailable }
-            let rawChapter = chapters[chapterNumber - 1]
-            let rawVerses: [Any]
-            if let chapter = rawChapter as? [String: Any], let list = chapter["verses"] as? [Any] {
-                rawVerses = list
-            } else if let list = rawChapter as? [Any] {
-                rawVerses = list
-            } else { throw BibleLoadError.bookUnavailable }
-            let parsed = rawVerses.enumerated().compactMap { index, item -> BibleVerse? in
-                if let text = item as? String { return BibleVerse(number: index + 1, text: text) }
-                guard let row = item as? [String: Any] else { return nil }
-                let text = row["text"] as? String ?? row["t"] as? String ?? ""
-                let number = row["verse"] as? Int ?? row["number"] as? Int ?? index + 1
-                return text.isEmpty ? nil : BibleVerse(number: number, text: text)
-            }
-            guard !parsed.isEmpty else { throw BibleLoadError.bookUnavailable }
-            verses = parsed
+            guard chapterNumber > 0, chapterNumber <= parsedChapters.count else { throw BibleLoadError.bookUnavailable }
+            verses = parsedChapters[chapterNumber - 1].verses
         } catch {
             verses = []
             errorMessage = localizedError
