@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ParishAuthView: View {
     @EnvironmentObject private var appState: ParishAppState
+    @EnvironmentObject private var pushManager: ParishPushManager
     @Environment(\.dismiss) private var dismiss
 
     @State private var email = ""
@@ -63,6 +64,12 @@ struct ParishAuthView: View {
 
                 if ParishFirebase.isConfigured && ParishFirebase.auth.currentUser != nil {
                     Section {
+                        Button(message("enableNotifications")) {
+                            Task { await pushManager.enable(language: appState.language) }
+                        }
+                        if !pushManager.statusMessage.isEmpty {
+                            Text(pushManager.statusMessage).font(.footnote).foregroundStyle(.secondary)
+                        }
                         Button(message("signOut"), role: .destructive) {
                             do {
                                 try ParishFirebase.auth.signOut()
@@ -128,6 +135,7 @@ struct ParishAuthView: View {
             "login": [.arabic: "تسجيل الدخول", .english: "Sign in", .french: "Se connecter", .italian: "Accedi"],
             "haveAccount": [.arabic: "لديك حساب؟ تسجيل الدخول", .english: "Already have an account? Sign in", .french: "Vous avez déjà un compte ? Connectez-vous", .italian: "Hai già un account? Accedi"],
             "needAccount": [.arabic: "إنشاء حساب جديد", .english: "Create a new account", .french: "Créer un nouveau compte", .italian: "Crea un nuovo account"],
+            "enableNotifications": [.arabic: "تفعيل الإشعارات", .english: "Enable notifications", .french: "Activer les notifications", .italian: "Attiva le notifiche"],
             "signOut": [.arabic: "تسجيل الخروج", .english: "Sign out", .french: "Se déconnecter", .italian: "Esci"],
             "signedOut": [.arabic: "تم تسجيل الخروج.", .english: "You have signed out.", .french: "Vous êtes déconnecté.", .italian: "Hai effettuato la disconnessione."],
             "verificationSent": [.arabic: "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيده قبل استخدام الميزات التي تتطلب التحقق.", .english: "Account created. Check your email and verify it before using features that require verification.", .french: "Compte créé. Vérifiez votre adresse e-mail avant d’utiliser les fonctions qui exigent une vérification.", .italian: "Account creato. Verifica il tuo indirizzo email prima di usare le funzioni che richiedono la verifica."],
