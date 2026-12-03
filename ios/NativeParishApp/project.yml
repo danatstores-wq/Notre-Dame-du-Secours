@@ -25,6 +25,8 @@ targets:
     sources:
       - path: Sources
     resources:
+      - path: ../../src/data/prayers.json
+    resources:
       - path: Config
         type: folder
     dependencies:
