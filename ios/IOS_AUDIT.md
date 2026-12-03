@@ -89,3 +89,21 @@ A separate `ios/FIREBASE_DATA_MAP.md` records the existing Firestore document an
 ## 10. Build verification status
 
 The GitHub Actions workflow has been added but has not yet been run. This environment cannot execute Xcode or compile an iOS Simulator app locally. Do not describe the Swift project as build-verified until the manual macOS workflow completes successfully. No iPhone device build, signing, TestFlight upload, or App Store submission has occurred.
+
+
+## 11. Firebase client integration progress
+
+The Swift target now declares Firebase Core, Authentication, and Firestore Swift Package Manager dependencies. The native backend:
+
+- Detects a locally supplied `GoogleService-Info.plist` and configures Firebase only when present.
+- Uses existing email/password Firebase Authentication accounts.
+- Reads existing `siteContent/{key}.payload` documents for the five current CMS content keys.
+- Reads only the signed-in user's own prayer requests and checks the email-verified state before requesting them.
+- Bundles the existing multilingual `src/data/prayers.json` and mirrors the website's prayer merge behavior (default categories and prayers retained, saved entries overlaid by ID, priest-created entries/categories appended).
+- Allows the bundled default prayer library to display even before the Firebase plist is supplied.
+
+The section view currently displays fetched content as a JSON integration preview. This is deliberate scaffolding for validating the data connection, not the final parish UI. Registration/password recovery, request submission, replies presentation, priest administration, Bible/Rosary rendering, saints calendar, media, voice, APNs registration, and notification inbox remain future work.
+
+## 12. Build state after Firebase integration
+
+An initial macOS simulator workflow run completed successfully for the first SwiftUI shell. Subsequent commits added Firebase dependencies and the read-only backend; a new simulator build was queued for the latest branch state. Do not claim the Firebase-integrated revision has compiled until that latest run completes successfully.
