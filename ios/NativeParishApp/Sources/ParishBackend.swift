@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import FirebaseCore
 import FirebaseAuth
 import FirebaseFirestore
@@ -38,8 +39,8 @@ final class ParishBackend: ObservableObject {
         guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
         _ = try await Auth.auth().signIn(withEmail: email, password: password)
         try await Auth.auth().currentUser?.reload()
-        email = Auth.auth().currentUser?.email
-        isEmailVerified = Auth.auth().currentUser?.isEmailVerified ?? false
+        self.email = Auth.auth().currentUser?.email
+        self.isEmailVerified = Auth.auth().currentUser?.isEmailVerified ?? false
     }
 
     func signOut() throws {
