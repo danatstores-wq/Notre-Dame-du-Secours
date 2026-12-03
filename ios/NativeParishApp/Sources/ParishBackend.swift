@@ -40,7 +40,7 @@ final class ParishBackend: ObservableObject {
         _ = try await Auth.auth().signIn(withEmail: email, password: password)
         try await Auth.auth().currentUser?.reload()
         self.email = Auth.auth().currentUser?.email
-        self.isEmailVerified = Auth.auth().currentUser?.isEmailVerified ?? false
+        isEmailVerified = Auth.auth().currentUser?.isEmailVerified ?? false
     }
 
     func signOut() throws {
@@ -57,8 +57,17 @@ final class ParishBackend: ObservableObject {
             .document(key)
             .getDocument()
 
-        guard let payload = snapshot.data()?["payload"] else { return nil }
-        let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
+        guard let payload = snapshot.data()?["payload"] as? [String: Any] else {
+            if key == "prayers" {
+                return try bundledPrayerLibrary()
+            }
+            return nil
+        }
+
+        let resolved: Any = key == "prayers"
+            ? try mergedPrayerLibrary(saved: payload)
+            : payload
+        let data = try JSONSerialization.data(withJSONObject: resolved, options: [.prettyPrinted, .sortedKeys])
         return String(data: data, encoding: .utf8)
     }
 
@@ -72,9 +81,79 @@ final class ParishBackend: ObservableObject {
             .whereField("userId", isEqualTo: user.uid)
             .getDocuments()
 
-        let records = snapshot.documents.map { ["id": $0.documentID, "data": $0.data()] as [String: Any] }
+        let formatter = ISO8601DateFormatter()
+        let records: [[String: Any]] = snapshot.documents.map { document in
+            var fields = document.data()
+            for (key, value) in fields {
+                if let timestamp = value as? Timestamp {
+                    fields[key] = formatter.string(from: timestamp.dateValue())
+                }
+            }
+            fields["id"] = document.documentID
+            return fields
+        }
         let data = try JSONSerialization.data(withJSONObject: records, options: [.prettyPrinted, .sortedKeys])
         return String(data: data, encoding: .utf8) ?? "[]"
+    }
+
+    private func bundledPrayerLibrary() throws -> [String: Any] {
+        guard let url = Bundle.main.url(forResource: "prayers", withExtension: "json") else {
+            throw ParishBackendError.prayerLibraryUnavailable
+        }
+        let data = try Data(contentsOf: url)
+        guard let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw ParishBackendError.invalidPrayerLibrary
+        }
+        return value
+    }
+
+    // Mirrors the web app's merge rule: retain every bundled prayer, overlay
+    // saved edits by ID, append priest-created prayers and categories.
+    private func mergedPrayerLibrary(saved: [String: Any]) throws -> [String: Any] {
+        let defaults = try bundledPrayerLibrary()
+        let defaultCategories = defaults["categories"] as? [[String: Any]] ?? []
+        let savedCategories = saved["categories"] as? [[String: Any]] ?? []
+
+        var mergedCategories: [[String: Any]] = defaultCategories.map { defaultCategory in
+            let categoryID = defaultCategory["id"] as? String
+            let savedCategory = savedCategories.first {
+                ($0["id"] as? String) == categoryID
+            }
+            let defaultPrayers = defaultCategory["prayers"] as? [[String: Any]] ?? []
+            let savedPrayers = savedCategory?["prayers"] as? [[String: Any]] ?? []
+
+            var mergedPrayers = defaultPrayers.map { defaultPrayer -> [String: Any] in
+                guard let prayerID = defaultPrayer["id"] as? String,
+                      let savedPrayer = savedPrayers.first(where: { ($0["id"] as? String) == prayerID })
+                else { return defaultPrayer }
+                return defaultPrayer.merging(savedPrayer) { _, new in new }
+            }
+            for savedPrayer in savedPrayers {
+                let prayerID = savedPrayer["id"] as? String
+                if !mergedPrayers.contains(where: { ($0["id"] as? String) == prayerID }) {
+                    mergedPrayers.append(savedPrayer)
+                }
+            }
+
+            var category = defaultCategory
+            if let savedCategory {
+                category.merge(savedCategory) { _, new in new }
+            }
+            category["prayers"] = mergedPrayers
+            return category
+        }
+
+        for savedCategory in savedCategories {
+            let categoryID = savedCategory["id"] as? String
+            if !mergedCategories.contains(where: { ($0["id"] as? String) == categoryID }) {
+                mergedCategories.append(savedCategory)
+            }
+        }
+
+        var result = defaults
+        result.merge(saved) { _, new in new }
+        result["categories"] = mergedCategories
+        return result
     }
 }
 
@@ -82,6 +161,8 @@ enum ParishBackendError: LocalizedError {
     case firebaseNotConfigured
     case signInRequired
     case emailVerificationRequired
+    case prayerLibraryUnavailable
+    case invalidPrayerLibrary
 
     var errorDescription: String? {
         switch self {
@@ -91,6 +172,10 @@ enum ParishBackendError: LocalizedError {
             return "Please sign in to view your prayer requests."
         case .emailVerificationRequired:
             return "Please verify your email address before viewing prayer requests."
+        case .prayerLibraryUnavailable:
+            return "The bundled prayer library could not be found in this build."
+        case .invalidPrayerLibrary:
+            return "The bundled prayer library data is invalid."
         }
     }
 }
