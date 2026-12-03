@@ -159,7 +159,7 @@ private struct ParishSectionView: View {
                     Text(error).foregroundStyle(.orange).frame(maxWidth: .infinity)
                 } else if let content {
                     if section == .prayerLibrary {
-                        PrayerLibraryContentView(json: content, language: language)
+                        ParishPrayerLibraryView(json: content, language: language)
                     } else {
                         Text(content)
                             .font(.system(size: 12, design: .monospaced))
@@ -190,12 +190,14 @@ private struct ParishSectionView: View {
 
     @MainActor
     private func loadContent() async {
-        guard contentKey != nil else { return }
+        guard contentKey != nil || section == .prayerRequests else { return }
         isLoading = true
         error = nil
         defer { isLoading = false }
         do {
-            if let contentKey {
+            if section == .prayerRequests {
+                content = try await backend.loadMyPrayerRequests()
+            } else if let contentKey {
                 content = try await backend.loadSiteContent(key: contentKey)
             }
         } catch {
