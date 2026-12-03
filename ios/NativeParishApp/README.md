@@ -11,6 +11,7 @@ Implemented in this preparation branch:
 - Dark navy and gold dashboard foundation.
 - Arabic, English, French, and Italian language selection, including right-to-left layout for Arabic.
 - Navigation cards for the ten parish sections.
+- A native multilingual prayer-library screen using the existing seven-category prayer dataset, with saved edits merged over bundled defaults.
 - Firebase iOS SDK dependencies for Core, Authentication, and Firestore.
 - Local-only Firebase configuration lookup from `Config/GoogleService-Info.plist`.
 - Email/password sign-in UI using the existing Firebase Authentication accounts.
@@ -21,7 +22,7 @@ Implemented in this preparation branch:
 
 ## Not implemented yet
 
-- Final, fully designed native screens for every content section. Some currently display fetched JSON as a technical preview rather than the finished parish UI.
+- Final, fully designed native screens for the remaining content sections. Mass schedule, announcements, parish life, Discover Our Faith, and prayer-request history still need purpose-built presentation instead of the current technical JSON preview.
 - Priest-only prayer-request moderation controls.
 - APNs device-token registration and notification tap routing in the native Swift app.
 - ImageKit upload authorization, media gallery, downloads, and share actions.
