@@ -14,12 +14,23 @@ settings:
     INFOPLIST_KEY_NSMicrophoneUsageDescription: "The parish priest can record voice notes for parish announcements and parish life."
     INFOPLIST_KEY_UIUserInterfaceStyle: Dark
     SWIFT_EMIT_LOC_STRINGS: YES
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 11.0.0
 targets:
   NotreDameParish:
     type: application
     platform: iOS
     sources:
       - path: Sources
+    dependencies:
+      - package: Firebase
+        product: FirebaseCore
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
     settings:
       base:
         PRODUCT_NAME: Notre-Dame-du-Secours
