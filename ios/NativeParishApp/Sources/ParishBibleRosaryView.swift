@@ -148,7 +148,8 @@ struct ParishBibleView: View {
             } else {
                 let lang = language.rawValue
                 let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/\(lang)/index.json")!
-                (data, _) = try await URLSession.shared.data(from: url)
+                let (remoteData, _) = try await URLSession.shared.data(from: url)
+                data = remoteData
             }
             guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw BibleLoadError.invalidIndex }
             let parsed = rows.compactMap { row -> BibleBook? in
