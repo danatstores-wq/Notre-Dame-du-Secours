@@ -43,6 +43,64 @@ final class ParishBackend: ObservableObject {
         isEmailVerified = false
     }
 
+    func loadNotificationInbox(limit: Int = 50) async throws -> [ParishNotificationRecord] {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
+        try await user.reload()
+        guard Auth.auth().currentUser?.isEmailVerified == true else {
+            throw ParishBackendError.emailVerificationRequired
+        }
+        let snapshot = try await Firestore.firestore()
+            .collection("users").document(user.uid)
+            .collection("notificationInbox")
+            .order(by: "createdAt", descending: true)
+            .limit(to: max(1, min(limit, 100)))
+            .getDocuments()
+        return snapshot.documents.map { document in
+            let data = document.data()
+            return ParishNotificationRecord(
+                id: document.documentID,
+                category: data["category"] as? String ?? "",
+                section: data["section"] as? String ?? "",
+                title: data["title"] as? String ?? "",
+                body: data["body"] as? String ?? "",
+                createdAt: (data["createdAt"] as? Timestamp)?.dateValue(),
+                isRead: data["read"] as? Bool ?? false,
+                data: data["data"] as? [String: String] ?? [:]
+            )
+        }
+    }
+
+    func markNotificationsRead(ids: [String]) async throws {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
+        let safeIDs = Array(Set(ids.filter { !$0.isEmpty })).prefix(450)
+        guard !safeIDs.isEmpty else { return }
+        let collection = Firestore.firestore().collection("users").document(user.uid).collection("notificationInbox")
+        let batch = Firestore.firestore().batch()
+        for id in safeIDs {
+            batch.updateData(["read": true], forDocument: collection.document(id))
+        }
+        try await batch.commit()
+
+        // Keep the server-side badge counter in sync with the inbox read state.
+        do {
+            let idToken = try await user.getIDToken()
+            let url = URL(string: "https://notre-dame-du-secours-api.notredamedusecours5.workers.dev/notification-badge")!
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \\(idToken)", forHTTPHeaderField: "Authorization")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["action": "read", "ids": Array(safeIDs)])
+            let (_, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                throw ParishNotificationError.badgeSyncFailed
+            }
+        } catch {
+            // The Firestore read state remains authoritative; badge can be refreshed later.
+        }
+    }
+
     func loadSiteContent(key: String) async throws -> String? {
         if !isConfigured {
             if key == "prayers" {
@@ -278,6 +336,21 @@ final class ParishBackend: ObservableObject {
         result["categories"] = mergedCategories
         return result
     }
+}
+
+struct ParishNotificationRecord: Identifiable {
+    let id: String
+    let category: String
+    let section: String
+    let title: String
+    let body: String
+    let createdAt: Date?
+    let isRead: Bool
+    let data: [String: String]
+}
+
+private enum ParishNotificationError: Error {
+    case badgeSyncFailed
 }
 
 struct ParishPrayerAdminRecord: Identifiable {
