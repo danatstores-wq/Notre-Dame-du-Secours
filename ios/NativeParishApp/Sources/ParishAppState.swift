@@ -1,0 +1,97 @@
+import Foundation
+import SwiftUI
+
+enum ParishLanguage: String, CaseIterable, Identifiable {
+    case arabic = "ar"
+    case english = "en"
+    case french = "fr"
+    case italian = "it"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .arabic: return "العربية"
+        case .english: return "English"
+        case .french: return "Français"
+        case .italian: return "Italiano"
+        }
+    }
+
+    var isRightToLeft: Bool { self == .arabic }
+}
+
+enum ParishSection: String, CaseIterable, Identifiable {
+    case bible
+    case rosary
+    case massSchedule
+    case announcements
+    case prayerLibrary
+    case prayerRequests
+    case parishLife
+    case saintsCalendar
+    case candle
+    case discoverFaith
+
+    var id: String { rawValue }
+
+    func title(for language: ParishLanguage) -> String {
+        let values: [ParishLanguage: String]
+        switch self {
+        case .bible:
+            values = [.arabic: "الكتاب المقدس", .english: "Bible", .french: "Bible", .italian: "Bibbia"]
+        case .rosary:
+            values = [.arabic: "المسبحة الوردية", .english: "Rosary", .french: "Chapelet", .italian: "Rosario"]
+        case .massSchedule:
+            values = [.arabic: "مواعيد القداديس", .english: "Mass Schedule", .french: "Horaires des messes", .italian: "Orari delle messe"]
+        case .announcements:
+            values = [.arabic: "إعلانات الكاهن", .english: "Priest Announcements", .french: "Annonces du curé", .italian: "Avvisi del parroco"]
+        case .prayerLibrary:
+            values = [.arabic: "مكتبة الصلاة", .english: "Prayer Library", .french: "Bibliothèque de prières", .italian: "Biblioteca delle preghiere"]
+        case .prayerRequests:
+            values = [.arabic: "طلبات الصلاة", .english: "Prayer Requests", .french: "Intentions de prière", .italian: "Richieste di preghiera"]
+        case .parishLife:
+            values = [.arabic: "حياة الرعية", .english: "Parish Life", .french: "Vie paroissiale", .italian: "Vita parrocchiale"]
+        case .saintsCalendar:
+            values = [.arabic: "روزنامة القديسين", .english: "Saints Calendar", .french: "Calendrier des saints", .italian: "Calendario dei santi"]
+        case .candle:
+            values = [.arabic: "إضاءة شمعة", .english: "Light a Candle", .french: "Allumer un cierge", .italian: "Accendi una candela"]
+        case .discoverFaith:
+            values = [.arabic: "اكتشف إيماننا", .english: "Discover Our Faith", .french: "Découvrir notre foi", .italian: "Scopri la nostra fede"]
+        }
+        return values[language] ?? values[.english]!
+    }
+
+    var symbol: String {
+        switch self {
+        case .bible: return "book.closed.fill"
+        case .rosary: return "circle.grid.3x3.fill"
+        case .massSchedule: return "calendar"
+        case .announcements: return "megaphone.fill"
+        case .prayerLibrary: return "hands.sparkles.fill"
+        case .prayerRequests: return "heart.text.square.fill"
+        case .parishLife: return "person.3.fill"
+        case .saintsCalendar: return "calendar.badge.clock"
+        case .candle: return "flame.fill"
+        case .discoverFaith: return "cross.case.fill"
+        }
+    }
+}
+
+@MainActor
+final class ParishAppState: ObservableObject {
+    @AppStorage("parish.language") private var storedLanguage = ParishLanguage.english.rawValue
+    @Published var selectedSection: ParishSection?
+
+    var language: ParishLanguage {
+        get { ParishLanguage(rawValue: storedLanguage) ?? .english }
+        set {
+            storedLanguage = newValue.rawValue
+            objectWillChange.send()
+        }
+    }
+
+    func select(_ section: ParishSection) {
+        selectedSection = section
+    }
+}
