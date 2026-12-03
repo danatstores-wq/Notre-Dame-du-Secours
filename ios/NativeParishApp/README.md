@@ -13,7 +13,8 @@ Implemented in this preparation branch:
 - Navigation cards for the ten parish sections.
 - Firebase iOS SDK dependencies for Core, Authentication, and Firestore.
 - Local-only Firebase configuration lookup from `Config/GoogleService-Info.plist`.
-- Email/password sign-in and account creation UI with email verification.
+- Email/password sign-in UI using the existing Firebase Authentication accounts.
+- New account registration is deliberately paused until parish-approved privacy policy and terms are added; this preserves the existing registration-consent requirement.
 - Read-only Firestore access to existing `siteContent` records and the signed-in user's prayer requests.
 - Bundled multilingual prayer library fallback and merge of saved edits with bundled default prayers.
 - Manual iOS Simulator build workflow on pushes to `ios-preparation`; it does not deploy or change Android.
