@@ -151,7 +151,11 @@ private struct ParishSectionView: View {
                     .font(.title2.bold())
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                if section == .prayerRequests {
+                if section == .bible {
+                    ParishBibleView(language: language)
+                } else if section == .rosary {
+                    ParishRosaryView(language: language)
+                } else if section == .prayerRequests {
                     PrayerRequestsContentView(language: language)
                 } else if isLoading {
                     ProgressView().tint(ParishPalette.gold).frame(maxWidth: .infinity)
