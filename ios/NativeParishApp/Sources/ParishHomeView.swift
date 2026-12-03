@@ -10,6 +10,7 @@ enum ParishPalette {
 struct ParishHomeView: View {
     @EnvironmentObject private var appState: ParishAppState
     @EnvironmentObject private var backend: ParishBackend
+    @EnvironmentObject private var pushManager: ParishPushManager
     @State private var showProfile = false
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
@@ -71,7 +72,7 @@ struct ParishHomeView: View {
             ParishAuthView()
                 .environmentObject(appState)
                 .environmentObject(backend)
-                .environmentObject(ParishAppPushEnvironment.shared)
+                .environmentObject(pushManager)
                 .preferredColorScheme(.dark)
         }
         .onReceive(NotificationCenter.default.publisher(for: .parishOpenSection)) { notification in
