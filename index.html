@@ -2364,6 +2364,21 @@ function renderFaithContentAdmin(){
  collect();
 }
 let cmsLoadSequence=0;
+const parishCmsReadCache=new Map();
+const parishCmsReadPending=new Map();
+const parishCmsCacheVersions=new Map();
+const PARISH_CMS_CACHE_TTL_MS=30000;
+function invalidateParishCmsCache(key){
+ if(key){
+  parishCmsCacheVersions.set(key,(parishCmsCacheVersions.get(key)||0)+1);
+  parishCmsReadCache.delete(key);parishCmsReadPending.delete(key);return;
+ }
+ for(const cachedKey of new Set([...parishCmsReadCache.keys(),...parishCmsReadPending.keys(),...parishCmsCacheVersions.keys()])){
+  parishCmsCacheVersions.set(cachedKey,(parishCmsCacheVersions.get(cachedKey)||0)+1);
+ }
+ parishCmsReadCache.clear();parishCmsReadPending.clear();
+}
+
 async function loadCmsEditor(){
  const t=lang(),selector=document.getElementById("parish-cms-type"),key=selector.value,editor=document.getElementById("parish-cms-editor"),panel=document.getElementById("mass-admin-panel"),requestId=++cmsLoadSequence;currentCmsKey=key;
  const visualEditor=["announcements","prayers","faithContent","parishLife","massSchedule"].includes(key);
@@ -2741,6 +2756,7 @@ async function saveCmsEditor(){
    if(payload&&typeof payload==="object"&&!Array.isArray(payload)){delete payload._notes;if(key==="announcements"||key==="parishLife")delete payload.note;if(key==="prayers"){delete payload.reviewNote;delete payload.prayerSourceAudit;}}
   currentCmsKey=key;
   await setDoc(doc(db,"siteContent",key),{payload,updatedAt:serverTimestamp(),updatedBy:currentUser.email});
+  invalidateParishCmsCache(key);
   status(lang().saved);
   if(["announcements","parishLife","massSchedule"].includes(key)){
    try{const idToken=await currentUser.getIdToken();const response=await fetch(PARISH_PUSH_API+"/notify-content",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify({key})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||("Notification service returned HTTP "+response.status));if(result.sent>0)status(lang().saved+" "+({ar:"تم إرسال إشعارات الهاتف: ",en:"Phone notifications sent: ",fr:"Notifications envoyées aux téléphones : ",it:"Notifiche inviate ai telefoni: "}[document.documentElement.lang]||"Phone notifications sent: ")+result.sent+(result.failed?({ar:"، وفشل إرسال بعضها.",en:", some failed.",fr:", certaines ont échoué.",it:", alcune non sono riuscite."}[document.documentElement.lang]||", some failed."):"")+(result.pendingApple?({ar:" إعداد إشعارات iPhone لا يزال قيد الانتظار.",en:" iPhone notification setup is still pending.",fr:" La configuration des notifications iPhone est en attente.",it:" La configurazione delle notifiche iPhone è in attesa."}[document.documentElement.lang]||" iPhone setup is pending."):""));else if(result.failed>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة مؤهلة، لكن فشل إرسال الإشعار إلى ",en:"Eligible devices were found, but notification delivery failed for ",fr:"Des appareils éligibles ont été trouvés, mais l’envoi a échoué pour ",it:"Sono stati trovati dispositivi idonei, ma l’invio è fallito per "}[document.documentElement.lang]||"Eligible devices were found, but notification delivery failed for ")+result.failed+ " ("+(result.eligibleDevices||0)+" eligible / "+(result.registeredDevices||0)+" registered)."+(result.deliveryError?(" Error: "+result.deliveryError):""),true);else if(result.pendingApple>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة iPhone، لكن إعداد إرسال إشعارات Apple غير مكتمل.",en:"iPhone devices were found, but Apple push notification setup is incomplete.",fr:"Des iPhone ont été trouvés, mais la configuration des notifications Apple est incomplète.",it:"Sono stati trovati iPhone, ma la configurazione delle notifiche Apple è incompleta."}[document.documentElement.lang]||"iPhone devices were found, but Apple push notification setup is incomplete."));else status(lang().saved+" "+({ar:"الأجهزة المسجلة: ",en:"Registered devices: ",fr:"Appareils enregistrés : ",it:"Dispositivi registrati: "}[document.documentElement.lang]||"Registered devices: ")+(result.registeredDevices||0)+"؛ "+({ar:"الأجهزة المؤهلة: ",en:"eligible: ",fr:"éligibles : ",it:"idonei: "}[document.documentElement.lang]||"eligible: ")+(result.eligibleDevices||0)+". "+({ar:"تحقق من تفعيل فئة هذا الإشعار في إعدادات الهاتف.",en:"Check that this notification category is enabled in the phone settings.",fr:"Vérifiez que cette catégorie de notification est activée sur le téléphone.",it:"Verifica che questa categoria di notifica sia attiva nelle impostazioni del telefono."}[document.documentElement.lang]||"Check that this notification category is enabled in the phone settings."));}
@@ -3150,15 +3166,47 @@ async function deletePrayerRequest(requestId){
  try{await deleteDoc(doc(db,"prayerRequests",requestId));await loadPrayerAdmin();}
  catch(err){const target=document.getElementById("prayer-admin-list");if(target)target.insertAdjacentHTML("afterbegin",'<p style="color:#ffb8b8">'+safe(err.message)+'</p>');}
 }
+const myPrayerRepliesCache=new Map();
+const myPrayerRepliesPending=new Map();
+const myPrayerRepliesCacheVersions=new Map();
+const MY_PRAYER_REPLIES_CACHE_TTL_MS=30000;
+function invalidateMyPrayerRepliesCache(uid){
+ if(uid){
+  myPrayerRepliesCacheVersions.set(uid,(myPrayerRepliesCacheVersions.get(uid)||0)+1);
+  myPrayerRepliesCache.delete(uid);myPrayerRepliesPending.delete(uid);return;
+ }
+ for(const cachedUid of new Set([...myPrayerRepliesCache.keys(),...myPrayerRepliesPending.keys(),...myPrayerRepliesCacheVersions.keys()])){
+  myPrayerRepliesCacheVersions.set(cachedUid,(myPrayerRepliesCacheVersions.get(cachedUid)||0)+1);
+ }
+ myPrayerRepliesCache.clear();myPrayerRepliesPending.clear();
+}
 async function loadMyPrayerReplies(host,l){
  if(!currentUser||!host)return;
+ const uid=currentUser.uid;
  host.innerHTML='<p class="empty-state">…</p>';
  try{
-  const snap=await getDocs(query(collection(db,"prayerRequests"),where("userId","==",currentUser.uid)));
-  const replied=snap.docs.map(x=>({data:x.data()})).filter(x=>typeof x.data.reply==="string"&&x.data.reply.trim()).sort((a,b)=>(b.data.repliedAt?.toMillis?.()||0)-(a.data.repliedAt?.toMillis?.()||0));
+  let replied=null;
+  const cached=myPrayerRepliesCache.get(uid);
+  if(cached&&cached.expiresAt>Date.now())replied=cached.items;
+  else{
+   let pending=myPrayerRepliesPending.get(uid);
+   if(!pending){
+    const version=myPrayerRepliesCacheVersions.get(uid)||0;
+    pending=getDocs(query(collection(db,"prayerRequests"),where("userId","==",uid))).then(snap=>
+     snap.docs.map(x=>({data:x.data()})).filter(x=>typeof x.data.reply==="string"&&x.data.reply.trim()).sort((a,b)=>(b.data.repliedAt?.toMillis?.()||0)-(a.data.repliedAt?.toMillis?.()||0))
+    );
+    myPrayerRepliesPending.set(uid,pending);
+    pending.then(items=>{
+     if((myPrayerRepliesCacheVersions.get(uid)||0)===version)myPrayerRepliesCache.set(uid,{items,expiresAt:Date.now()+MY_PRAYER_REPLIES_CACHE_TTL_MS});
+    }).finally(()=>{
+     if(myPrayerRepliesPending.get(uid)===pending)myPrayerRepliesPending.delete(uid);
+    }).catch(()=>{});
+   }
+   replied=await pending;
+  }
   if(!replied.length){host.innerHTML='<p class="prayer-audio-note">'+l.noReplies+'</p>';return;}
   host.innerHTML='<h3 style="color:var(--gold-light);margin:8px 0">'+l.myRequests+'</h3>'+replied.map(x=>'<article class="schedule-entry" style="border:1px solid rgba(229,182,87,.35);border-radius:12px;padding:12px;margin:9px 0"><p style="white-space:pre-wrap;line-height:1.7">'+safe(x.data.message||"")+'</p><strong style="display:block;color:var(--gold-light);margin-top:10px">'+l.replyLabel+'</strong><p style="white-space:pre-wrap;line-height:1.7;margin-top:5px">'+safe(x.data.reply)+'</p></article>').join("");
- }catch(err){host.innerHTML='<p class="prayer-audio-note">'+safe(err.message||l.error)+'</p>';}
+ }catch(err){myPrayerRepliesPending.delete(uid);host.innerHTML='<p class="prayer-audio-note">'+safe(err.message||l.error)+'</p>';}
 }
 async function renderPrayerRequestForm(){
  const area=document.getElementById("prayer-request-form-area");if(!area)return;
@@ -3179,6 +3227,7 @@ async function renderPrayerRequestForm(){
    try{await currentUser.reload();if(!currentUser.emailVerified)throw new Error(l.login);
     const latest=await getDoc(doc(db,"users",currentUser.uid));if(latest.exists()&&latest.data().prayerBlocked===true)throw new Error(l.blocked);
     await addDoc(collection(db,"prayerRequests"),{userId:currentUser.uid,email:currentUser.email,name:currentUser.displayName||"",message,createdAt:serverTimestamp(),status:"new"});
+    invalidateMyPrayerRepliesCache(currentUser.uid);
     statusNode.textContent=l.success;document.getElementById("prayer-request-message").value="";
    }catch(err){statusNode.textContent=err.message||l.error;}finally{button.disabled=false;}
   });
@@ -3191,7 +3240,23 @@ window.parishAuth={renderProfile:profileShell};
 if(window.__parishAuthWaitTimer){clearTimeout(window.__parishAuthWaitTimer);window.__parishAuthWaitTimer=null;}
 window.dispatchEvent(new Event("parish-auth-ready"));
 window.parishCms={
- async load(key){try{const snap=await getDoc(doc(db,"siteContent",key));return snap.exists()?snap.data().payload:null;}catch(e){console.warn("Cloud content unavailable",e);return null;}}
+ async load(key){
+  const cached=parishCmsReadCache.get(key);
+  if(cached&&cached.expiresAt>Date.now())return cached.value;
+  let pending=parishCmsReadPending.get(key);
+  if(!pending){
+   const version=parishCmsCacheVersions.get(key)||0;
+   pending=getDoc(doc(db,"siteContent",key)).then(snap=>{
+    const value=snap.exists()?snap.data().payload:null;
+    if((parishCmsCacheVersions.get(key)||0)===version)parishCmsReadCache.set(key,{value,expiresAt:Date.now()+PARISH_CMS_CACHE_TTL_MS});
+    return value;
+   }).catch(e=>{console.warn("Cloud content unavailable",e);return null;}).finally(()=>{
+    if(parishCmsReadPending.get(key)===pending)parishCmsReadPending.delete(key);
+   });
+   parishCmsReadPending.set(key,pending);
+  }
+  return pending;
+ }
 };
 </script>
 </body>
