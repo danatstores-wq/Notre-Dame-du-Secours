@@ -9,6 +9,7 @@ private enum ParishPalette {
 
 struct ParishHomeView: View {
     @EnvironmentObject private var appState: ParishAppState
+    @EnvironmentObject private var backend: ParishBackend
     @State private var showProfile = false
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
@@ -61,14 +62,15 @@ struct ParishHomeView: View {
                 set: { if !$0 { appState.selectedSection = nil } }
             )) {
                 if let section = appState.selectedSection {
-                    ParishSectionPlaceholder(section: section, language: appState.language)
+                    ParishSectionView(section: section, language: appState.language)
                 }
             }
         }
         .environment(\.layoutDirection, appState.language.isRightToLeft ? .rightToLeft : .leftToRight)
         .sheet(isPresented: $showProfile) {
-            ParishAuthView()
-                .environmentObject(appState)
+            ParishProfileView()
+                .environmentObject(backend)
+                .preferredColorScheme(.dark)
         }
     }
 
@@ -91,16 +93,12 @@ struct ParishHomeView: View {
                     .foregroundStyle(ParishPalette.muted)
             }
             Spacer()
-            Button {
-                showProfile = true
-            } label: {
+            Button { showProfile = true } label: {
                 Image(systemName: "person.crop.circle")
-                    .font(.system(size: 25))
+                    .font(.system(size: 27))
                     .foregroundStyle(ParishPalette.gold)
-                    .frame(width: 44, height: 44)
-                    .background(ParishPalette.card, in: Circle())
             }
-            .accessibilityLabel(appState.language == .arabic ? "الملف الشخصي" : "Profile")
+            .accessibilityLabel("Profile and sign in")
         }
         .padding(.vertical, 8)
     }
@@ -122,33 +120,147 @@ struct ParishHomeView: View {
     }
 }
 
-private struct ParishSectionPlaceholder: View {
+private struct ParishSectionView: View {
     let section: ParishSection
     let language: ParishLanguage
+    @EnvironmentObject private var backend: ParishBackend
+    @State private var content: String?
+    @State private var error: String?
+    @State private var isLoading = false
+
+    private var contentKey: String? {
+        switch section {
+        case .massSchedule: return "massSchedule"
+        case .announcements: return "announcements"
+        case .prayerLibrary: return "prayers"
+        case .parishLife: return "parishLife"
+        case .discoverFaith: return "faithContent"
+        default: return nil
+        }
+    }
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: section.symbol)
-                .font(.system(size: 42))
-                .foregroundStyle(ParishPalette.gold)
-            Text(section.title(for: language))
-                .font(.title2.bold())
-                .foregroundStyle(.white)
-            Text(language == .arabic ? "سيتم ربط هذا القسم بمحتوى الرعية الحالي في المرحلة التالية." :
-                 language == .french ? "Cette section sera reliée au contenu actuel de la paroisse à l’étape suivante." :
-                 language == .italian ? "Questa sezione sarà collegata ai contenuti attuali della parrocchia nella fase successiva." :
-                 "This section will be connected to the existing parish content in the next stage.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(ParishPalette.muted)
-                .padding(.horizontal, 28)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Image(systemName: section.symbol)
+                    .font(.system(size: 40))
+                    .foregroundStyle(ParishPalette.gold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 24)
+                Text(section.title(for: language))
+                    .font(.title2.bold())
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                if isLoading {
+                    ProgressView().tint(ParishPalette.gold).frame(maxWidth: .infinity)
+                } else if let error {
+                    Text(error).foregroundStyle(.orange).frame(maxWidth: .infinity)
+                } else if let content {
+                    Text(content)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(ParishPalette.muted)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 12))
+                } else if contentKey != nil || section == .prayerRequests {
+                    Text("No published content was found for this section.")
+                        .foregroundStyle(ParishPalette.muted)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Text("This section is scheduled for the next native implementation stage.")
+                        .foregroundStyle(ParishPalette.muted)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(18)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ParishPalette.background.ignoresSafeArea())
         .toolbarBackground(ParishPalette.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        .task(id: section) { await loadContent() }
+    }
+
+    @MainActor
+    private func loadContent() async {
+        guard contentKey != nil || section == .prayerRequests else { return }
+        isLoading = true
+        error = nil
+        defer { isLoading = false }
+        do {
+            if section == .prayerRequests {
+                content = try await backend.loadMyPrayerRequests()
+            } else if let contentKey {
+                content = try await backend.loadSiteContent(key: contentKey)
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }
 
-#Preview {
-    ParishHomeView().environmentObject(ParishAppState())
+private struct ParishProfileView: View {
+    @EnvironmentObject private var backend: ParishBackend
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var password = ""
+    @State private var status: String?
+    @State private var isWorking = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let signedInEmail = backend.email {
+                    Section("Account") {
+                        Text(signedInEmail)
+                        Label(backend.isEmailVerified ? "Email verified" : "Email not verified",
+                              systemImage: backend.isEmailVerified ? "checkmark.seal.fill" : "exclamationmark.triangle")
+                        Button("Sign out", role: .destructive) {
+                            do { try backend.signOut() }
+                            catch { status = error.localizedDescription }
+                        }
+                    }
+                } else {
+                    Section("Sign in") {
+                        TextField("Email address", text: $email)
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.emailAddress)
+                            .autocorrectionDisabled()
+                        SecureField("Password", text: $password)
+                        Button(isWorking ? "Signing in…" : "Sign in") {
+                            Task { await signIn() }
+                        }
+                        .disabled(isWorking || email.isEmpty || password.isEmpty)
+                    }
+                    Text("Use your existing parish account. Account registration and password recovery will be added in a later stage.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if let status { Text(status).foregroundStyle(.orange) }
+            }
+            .scrollContentBackground(.hidden)
+            .background(ParishPalette.background)
+            .navigationTitle("Profile")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func signIn() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await backend.signIn(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+            password = ""
+            status = "Signed in."
+        } catch {
+            status = error.localizedDescription
+        }
+    }
 }
