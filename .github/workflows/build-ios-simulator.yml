@@ -22,6 +22,21 @@ jobs:
         with:
           ref: ios-preparation
 
+      - name: Prepare Firebase configuration securely
+        working-directory: ios/NativeParishApp
+        env:
+          IOS_GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          set -euo pipefail
+          if [ -z "${IOS_GOOGLE_SERVICE_INFO_PLIST:-}" ]; then
+            echo "Missing repository secret: IOS_GOOGLE_SERVICE_INFO_PLIST"
+            exit 1
+          fi
+          mkdir -p Config
+          printf '%s' "$IOS_GOOGLE_SERVICE_INFO_PLIST" > Config/GoogleService-Info.plist
+          plutil -lint Config/GoogleService-Info.plist
+          trap 'rm -f Config/GoogleService-Info.plist' EXIT
+
       - name: Select Xcode
         run: |
           xcodebuild -version
@@ -45,4 +60,3 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             build
-
