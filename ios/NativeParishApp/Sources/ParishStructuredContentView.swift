@@ -1,0 +1,354 @@
+import Foundation
+import SwiftUI
+
+struct ParishStructuredContentView: View {
+    let json: String
+    let section: ParishSection
+    let language: ParishLanguage
+
+    @State private var payload: [String: Any] = [:]
+    @State private var selectedDate = Calendar.current.startOfDay(for: Date())
+    @State private var displayedMonth = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
+    @State private var selectedTab = 0
+
+    private let gold = Color(red: 0.90, green: 0.80, blue: 0.60)
+    private let card = Color(red: 0.10, green: 0.15, blue: 0.24)
+
+    private var languageCode: String { language.rawValue }
+    private var locale: Locale { Locale(identifier: languageCode) }
+
+    var body: some View {
+        Group {
+            switch section {
+            case .massSchedule:
+                massSchedule
+            case .announcements:
+                announcements
+            case .parishLife:
+                parishLife
+            case .discoverFaith:
+                discoverFaith
+            default:
+                emptyState(text: localized("This section is not available yet.", ar: "هذا القسم غير متاح بعد.", fr: "Cette section n’est pas encore disponible.", it: "Questa sezione non è ancora disponibile."))
+            }
+        }
+        .task(id: json) { decodePayload() }
+        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    private var massSchedule: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            tabPicker(labels: [
+                localized("Masses", ar: "القداديس", fr: "Messes", it: "Messe"),
+                localized("Activities", ar: "النشاطات", fr: "Activités", it: "Attività")
+            ])
+            HStack {
+                Button { shiftMonth(-1) } label: { Image(systemName: "chevron.left") }
+                Spacer()
+                Text(monthTitle).font(.headline).foregroundStyle(.white)
+                Spacer()
+                Button { shiftMonth(1) } label: { Image(systemName: "chevron.right") }
+            }
+            .buttonStyle(.plain)
+            .tint(gold)
+            calendarGrid
+            Button {
+                selectedDate = Calendar.current.startOfDay(for: Date())
+                displayedMonth = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
+            } label: {
+                Text(localized("Today", ar: "اليوم", fr: "Aujourd’hui", it: "Oggi"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(gold)
+            }
+            Text(selectedDate.formatted(date: .complete, time: .omitted, locale: locale))
+                .font(.headline)
+                .foregroundStyle(gold)
+                .frame(maxWidth: .infinity, alignment: language.isRightToLeft ? .trailing : .leading)
+            let items = entriesForSelectedDate
+            if items.isEmpty {
+                emptyState(text: localized("No events are scheduled for this date.", ar: "لا توجد مواعيد لهذا اليوم.", fr: "Aucun événement n’est prévu à cette date.", it: "Nessun evento previsto per questa data."))
+            } else {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    scheduleCard(item)
+                }
+            }
+        }
+    }
+
+    private var calendarGrid: some View {
+        let calendar = Calendar(identifier: .gregorian)
+        let first = calendar.date(from: calendar.dateComponents([.year, .month], from: displayedMonth)) ?? displayedMonth
+        let weekday = calendar.component(.weekday, from: first)
+        let days = calendar.range(of: .day, in: .month, for: first)?.count ?? 30
+        let symbols = weekdaySymbols
+        return VStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 7) {
+                ForEach(Array(symbols.enumerated()), id: \.offset) { _, symbol in
+                    Text(symbol).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                ForEach(0..<(weekday - 1), id: \.self) { _ in
+                    Color.clear.frame(height: 38)
+                }
+                ForEach(1...days, id: \.self) { day in
+                    let date = calendar.date(byAdding: .day, value: day - 1, to: first) ?? first
+                    let isSelected = calendar.isDate(date, inSameDayAs: selectedDate)
+                    let hasItems = entries(on: date).isEmpty == false
+                    Button { selectedDate = date } label: {
+                        VStack(spacing: 3) {
+                            Text("\(day)").font(.subheadline.weight(isSelected ? .bold : .regular))
+                            Circle().fill(hasItems ? gold : .clear).frame(width: 4, height: 4)
+                        }
+                        .foregroundStyle(isSelected ? Color(red: 0.06, green: 0.10, blue: 0.17) : .white)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .background(isSelected ? gold : card, in: RoundedRectangle(cornerRadius: 9))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var announcements: some View {
+        let items = payload["announcements"] as? [[String: Any]] ?? []
+        return VStack(alignment: .leading, spacing: 12) {
+            if items.isEmpty {
+                emptyState(text: localized("No announcements have been published yet.", ar: "لا توجد إعلانات منشورة حالياً.", fr: "Aucune annonce n’a encore été publiée.", it: "Nessun avviso è stato ancora pubblicato."))
+            } else {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(announcementTitle(item))
+                            .font(.headline)
+                            .foregroundStyle(gold)
+                        Text(announcementBody(item))
+                            .font(.body)
+                            .lineSpacing(5)
+                            .foregroundStyle(.white)
+                        if let date = item["date"] as? String, !date.isEmpty {
+                            Label(date, systemImage: "calendar")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let voice = item["voiceNote"] as? [String: Any],
+                           let url = voice["url"] as? String,
+                           let link = URL(string: url) {
+                            Link(destination: link) {
+                                Label(localized("Open voice message", ar: "فتح الرسالة الصوتية", fr: "Écouter le message vocal", it: "Apri il messaggio vocale"), systemImage: "waveform")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(gold)
+                            }
+                        }
+                    }
+                    .padding(15)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(card, in: RoundedRectangle(cornerRadius: 15))
+                }
+            }
+        }
+    }
+
+    private var parishLife: some View {
+        let keys = ["groups", "activities", "galleries", "videos"]
+        let labels = [
+            localized("Groups", ar: "المجموعات", fr: "Groupes", it: "Gruppi"),
+            localized("Activities", ar: "النشاطات", fr: "Activités", it: "Attività"),
+            localized("Photos", ar: "الصور", fr: "Photos", it: "Foto"),
+            localized("Videos", ar: "الفيديوهات", fr: "Vidéos", it: "Video")
+        ]
+        let key = keys[min(selectedTab, keys.count - 1)]
+        let items = payload[key] as? [[String: Any]] ?? []
+        return VStack(alignment: .leading, spacing: 12) {
+            tabPicker(labels: labels)
+            if items.isEmpty {
+                emptyState(text: localized("Nothing has been published in this section yet.", ar: "لا يوجد محتوى منشور في هذا القسم حالياً.", fr: "Aucun contenu n’a encore été publié dans cette rubrique.", it: "Nessun contenuto è stato ancora pubblicato in questa sezione."))
+            } else {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text(itemText(item, keys: ["title", "name"]))
+                            .font(.headline)
+                            .foregroundStyle(gold)
+                        let description = itemText(item, keys: ["description"])
+                        if !description.isEmpty {
+                            Text(description).foregroundStyle(.white).lineSpacing(4)
+                        }
+                        if selectedTab == 2 {
+                            let images = (item["images"] as? [Any] ?? []).compactMap { imageValue -> String? in
+                                if let value = imageValue as? String { return value }
+                                if let object = imageValue as? [String: Any] { return object["url"] as? String }
+                                return nil
+                            }
+                            ForEach(Array(images.enumerated()), id: \.offset) { _, source in
+                                if let url = URL(string: source) {
+                                    AsyncImage(url: url) { image in
+                                        image.resizable().scaledToFit()
+                                    } placeholder: {
+                                        ProgressView().tint(gold)
+                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                }
+                            }
+                            if let image = item["image"] as? String, let url = URL(string: image) {
+                                AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView().tint(gold) }
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                        }
+                        if selectedTab == 3,
+                           let video = item["video"] as? [String: Any],
+                           let source = video["url"] as? String,
+                           let url = URL(string: source) {
+                            Link(destination: url) {
+                                Label(localized("Open video", ar: "فتح الفيديو", fr: "Ouvrir la vidéo", it: "Apri il video"), systemImage: "play.rectangle")
+                                    .foregroundStyle(gold)
+                            }
+                        }
+                        let date = (item["date"] as? String) ?? (item["startDate"] as? String) ?? ""
+                        if !date.isEmpty { Text(date).font(.caption).foregroundStyle(.secondary) }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(card, in: RoundedRectangle(cornerRadius: 15))
+                }
+            }
+        }
+    }
+
+    private var discoverFaith: some View {
+        let languageContent = payload[languageCode] as? [String: Any]
+            ?? payload["en"] as? [String: Any]
+            ?? [:]
+        let title = languageContent["title"] as? String ?? ""
+        let intro = languageContent["intro"] as? String ?? ""
+        let sections = languageContent["sections"] as? [[String: Any]] ?? []
+        return VStack(alignment: .leading, spacing: 13) {
+            if !title.isEmpty {
+                Text(title).font(.title3.bold()).foregroundStyle(gold)
+            }
+            if !intro.isEmpty {
+                Text(intro).foregroundStyle(.white).lineSpacing(5)
+            }
+            ForEach(Array(sections.enumerated()), id: \.offset) { _, item in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(item["title"] as? String ?? "").font(.headline).foregroundStyle(gold)
+                    Text(item["text"] as? String ?? "").foregroundStyle(.white).lineSpacing(5)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(card, in: RoundedRectangle(cornerRadius: 14))
+            }
+            if title.isEmpty && intro.isEmpty && sections.isEmpty {
+                emptyState(text: localized("No faith articles have been published yet.", ar: "لم تُنشر مقالات في هذا القسم بعد.", fr: "Aucun article n’a encore été publié.", it: "Nessun articolo è stato ancora pubblicato."))
+            }
+        }
+    }
+
+    private var entriesForSelectedDate: [[String: Any]] { entries(on: selectedDate) }
+
+    private func entries(on date: Date) -> [[String: Any]] {
+        let key = date.formatted(.iso8601.year().month().day().dateSeparator(.dash))
+        let collection = selectedTab == 0 ? "massSchedule" : "activities"
+        let base = payload[collection] as? [[String: Any]] ?? []
+        let legacy = selectedTab == 0 ? (payload["specialMasses"] as? [[String: Any]] ?? []) : []
+        return (base + legacy).filter { item in
+            let itemDate = (item["date"] as? String) ?? (item["startDate"] as? String) ?? (item["datetime"] as? String) ?? ""
+            return String(itemDate.prefix(10)) == key
+        }
+    }
+
+    private var monthTitle: String {
+        displayedMonth.formatted(.dateTime.month(.wide).year().locale(locale))
+    }
+
+    private var weekdaySymbols: [String] {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        return formatter.shortWeekdaySymbols
+    }
+
+    private func shiftMonth(_ amount: Int) {
+        if let next = Calendar.current.date(byAdding: .month, value: amount, to: displayedMonth) {
+            displayedMonth = next
+        }
+    }
+
+    private func scheduleCard(_ item: [String: Any]) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(itemText(item, keys: ["title", "label", "name"]))
+                .font(.headline)
+                .foregroundStyle(gold)
+            let time = (item["time"] as? String) ?? (item["startTime"] as? String) ?? ""
+            let location = (item["location"] as? String) ?? (item["place"] as? String) ?? ""
+            let description = itemText(item, keys: ["description"])
+            if !time.isEmpty { Label(time, systemImage: "clock").foregroundStyle(.white) }
+            if !location.isEmpty { Label(location, systemImage: "mappin.and.ellipse").foregroundStyle(.white) }
+            if !description.isEmpty { Text(description).foregroundStyle(.secondary).lineSpacing(4) }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(card, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func tabPicker(labels: [String]) -> some View {
+        HStack(spacing: 7) {
+            ForEach(Array(labels.enumerated()), id: \.offset) { index, label in
+                Button(label) { selectedTab = index }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(selectedTab == index ? Color(red: 0.06, green: 0.10, blue: 0.17) : .white)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 9)
+                    .background(selectedTab == index ? gold : card, in: Capsule())
+            }
+        }
+    }
+
+    private func itemText(_ item: [String: Any], keys: [String]) -> String {
+        for key in keys {
+            let upper = languageCode.uppercased()
+            if let value = item[key + upper] as? String, !value.isEmpty { return value }
+            if let map = item[key] as? [String: Any],
+               let value = map[languageCode] as? String, !value.isEmpty { return value }
+            if let value = item[key] as? String, !value.isEmpty { return value }
+        }
+        return ""
+    }
+
+    private func announcementTitle(_ item: [String: Any]) -> String {
+        item["title" + languageCode.uppercased()] as? String
+            ?? ((item["title"] as? [String: Any])?[languageCode] as? String)
+            ?? item["title"] as? String
+            ?? ""
+    }
+
+    private func announcementBody(_ item: [String: Any]) -> String {
+        item["body" + languageCode.uppercased()] as? String
+            ?? ((item["body"] as? [String: Any])?[languageCode] as? String)
+            ?? item["body"] as? String
+            ?? ""
+    }
+
+    private func decodePayload() {
+        guard let data = json.data(using: .utf8),
+              let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            payload = [:]
+            return
+        }
+        payload = value
+    }
+
+    private func emptyState(text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(20)
+            .background(card, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func localized(_ en: String, ar: String, fr: String, it: String) -> String {
+        switch language {
+        case .arabic: return ar
+        case .french: return fr
+        case .italian: return it
+        case .english: return en
+        }
+    }
+}
