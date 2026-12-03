@@ -6,6 +6,10 @@ on:
       - ios-preparation
   workflow_dispatch:
 
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
