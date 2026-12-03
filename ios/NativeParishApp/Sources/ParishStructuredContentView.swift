@@ -60,7 +60,7 @@ struct ParishStructuredContentView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(gold)
             }
-            Text(selectedDate.formatted(date: .complete, time: .omitted, locale: locale))
+            Text(selectedDate.formatted(date: .complete, time: .omitted))
                 .font(.headline)
                 .foregroundStyle(gold)
                 .frame(maxWidth: .infinity, alignment: language.isRightToLeft ? .trailing : .leading)
