@@ -278,10 +278,6 @@ private struct PrayerCategory: Decodable, Identifiable {
     let id: String
     let names: [String: String]
     let prayers: [PrayerEntry]
-
-    var displayName: String {
-        names[PrayerLibraryContentView.currentLanguage] ?? names["en"] ?? id
-    }
 }
 
 private struct PrayerEntry: Decodable, Identifiable {
@@ -293,8 +289,6 @@ private struct PrayerEntry: Decodable, Identifiable {
 private struct PrayerLibraryContentView: View {
     let json: String
     let language: ParishLanguage
-
-    static var currentLanguage = "en"
 
     private var categories: [PrayerCategory] {
         guard let data = json.data(using: .utf8),
@@ -334,7 +328,5 @@ private struct PrayerLibraryContentView: View {
                 Text("The prayer library data could not be displayed.")
                     .foregroundStyle(ParishPalette.muted)
             }
-        }
-        .onAppear { Self.currentLanguage = language.rawValue }
-    }
+        }    }
 }
