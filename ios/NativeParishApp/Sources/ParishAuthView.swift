@@ -22,30 +22,34 @@ struct ParishAuthView: View {
                     }
                 }
 
-                Section(message("account")) {
-                    if isCreatingAccount {
-                        TextField(message("name"), text: $displayName)
-                            .textContentType(.name)
-                            .textInputAutocapitalization(.words)
+                if isCreatingAccount {
+                    Section {
+                        Text(message("registrationPending"))
+                            .foregroundStyle(.orange)
                     }
-                    TextField(message("email"), text: $email)
-                        .textContentType(.emailAddress)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    SecureField(message("password"), text: $password)
-                        .textContentType(isCreatingAccount ? .newPassword : .password)
+                } else {
+                    Section(message("account")) {
+                        TextField(message("email"), text: $email)
+                            .textContentType(.emailAddress)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        SecureField(message("password"), text: $password)
+                            .textContentType(.password)
+                    }
+
+                    Section {
+                        Button(message("login")) {
+                            Task { await submit() }
+                        }
+                        .disabled(isBusy || !ParishFirebase.isConfigured || email.isEmpty || password.isEmpty)
+                    }
                 }
 
                 Section {
-                    Button(isCreatingAccount ? message("create") : message("login")) {
-                        Task { await submit() }
-                    }
-                    .disabled(isBusy || !ParishFirebase.isConfigured || email.isEmpty || password.isEmpty)
-
                     Button(isCreatingAccount ? message("haveAccount") : message("needAccount")) {
                         isCreatingAccount.toggle()
-                        statusMessage = ""
+                        statusMessage = isCreatingAccount ? message("registrationPending") : ""
                     }
                     .disabled(isBusy || !ParishFirebase.isConfigured)
                 }
@@ -91,32 +95,21 @@ struct ParishAuthView: View {
         isBusy = true
         defer { isBusy = false }
 
+        guard !isCreatingAccount else {
+            statusMessage = message("registrationPending")
+            return
+        }
         do {
-            if isCreatingAccount {
-                let result = try await ParishFirebase.auth.createUser(
-                    withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                    password: password
-                )
-                let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !name.isEmpty {
-                    let request = result.user.createProfileChangeRequest()
-                    request.displayName = name
-                    try await request.commitChanges()
-                }
-                try await result.user.sendEmailVerification()
-                statusMessage = message("verificationSent")
-            } else {
-                let result = try await ParishFirebase.auth.signIn(
-                    withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                    password: password
-                )
-                try await result.user.reload()
-                guard ParishFirebase.auth.currentUser?.isEmailVerified == true else {
-                    statusMessage = message("verifyFirst")
-                    return
-                }
-                dismiss()
+            let result = try await ParishFirebase.auth.signIn(
+                withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                password: password
+            )
+            try await result.user.reload()
+            guard ParishFirebase.auth.currentUser?.isEmailVerified == true else {
+                statusMessage = message("verifyFirst")
+                return
             }
+            dismiss()
         } catch {
             statusMessage = error.localizedDescription
         }
@@ -126,6 +119,7 @@ struct ParishAuthView: View {
         let language = appState.language
         let strings: [String: [ParishLanguage: String]] = [
             "firebaseMissing": [.arabic: "لم يتم إعداد اتصال Firebase لهذا التطبيق بعد.", .english: "Firebase is not configured for this iOS app yet.", .french: "Firebase n’est pas encore configuré pour cette application iOS.", .italian: "Firebase non è ancora configurato per questa app iOS."],
+            "registrationPending": [.arabic: "إنشاء الحسابات الجديدة متوقف مؤقتاً إلى أن نضيف سياسة الخصوصية وشروط الاستخدام المعتمدة من الرعية. يمكنك تسجيل الدخول بحسابك الحالي.", .english: "New account creation is paused until the parish-approved privacy policy and terms are added. You can still sign in with an existing account.", .french: "La création de nouveaux comptes est suspendue jusqu’à l’ajout de la politique de confidentialité et des conditions approuvées par la paroisse. Vous pouvez vous connecter avec un compte existant.", .italian: "La creazione di nuovi account è sospesa finché non saranno aggiunte l’informativa sulla privacy e le condizioni approvate dalla parrocchia. Puoi accedere con un account esistente."],
             "account": [.arabic: "الحساب", .english: "Account", .french: "Compte", .italian: "Account"],
             "name": [.arabic: "الاسم", .english: "Name", .french: "Nom", .italian: "Nome"],
             "email": [.arabic: "البريد الإلكتروني", .english: "Email address", .french: "Adresse e-mail", .italian: "Indirizzo email"],
