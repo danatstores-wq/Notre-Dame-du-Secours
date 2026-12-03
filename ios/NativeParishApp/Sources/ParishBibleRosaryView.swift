@@ -125,15 +125,31 @@ struct ParishBibleView: View {
         .task { await loadIndex() }
     }
 
+    private func bundledBibleData(path: String) throws -> Data {
+        let components = path.split(separator: "/")
+        guard let file = components.last else { throw BibleLoadError.bookUnavailable }
+        let directory = components.dropLast().joined(separator: "/")
+        let name = String(file).replacingOccurrences(of: ".json", with: "")
+        guard let url = Bundle.main.url(forResource: name, withExtension: "json", subdirectory: directory) else {
+            throw BibleLoadError.bookUnavailable
+        }
+        return try Data(contentsOf: url)
+    }
+
     @MainActor
     private func loadIndex() async {
         guard books.isEmpty else { return }
         isLoading = true
         defer { isLoading = false }
         do {
-            let lang = language.rawValue
-            let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/\(lang)/index.json")!
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let data: Data
+            if language == .arabic {
+                data = try bundledBibleData(path: "ar/index.json")
+            } else {
+                let lang = language.rawValue
+                let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/\(lang)/index.json")!
+                (data, _) = try await URLSession.shared.data(from: url)
+            }
             guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw BibleLoadError.invalidIndex }
             let parsed = rows.compactMap { row -> BibleBook? in
                 let slug = row["slug"] as? String ?? row["s"] as? String
@@ -166,17 +182,17 @@ struct ParishBibleView: View {
             if let cached = loadedBooks[book.slug] {
                 parsedChapters = cached
             } else {
-                let url: URL
+                let data: Data
                 if language == .arabic {
                     if book.sourceType == "catholic", let file = book.file {
-                        url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/ar/\(file)")!
+                        data = try bundledBibleData(path: "ar/\(file)")
                     } else if let code = book.sourceCode {
-                        url = URL(string: "https://raw.githubusercontent.com/midvash/bible-data/main/versions/ar/svd/books/\(code).json")!
+                        data = try bundledBibleData(path: "ar/books/\(code).json")
                     } else { throw BibleLoadError.bookUnavailable }
                 } else {
-                    url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/\(language.rawValue)/books/\(book.slug).json")!
+                    let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/\(language.rawValue)/books/\(book.slug).json")!
+                    (data, _) = try await URLSession.shared.data(from: url)
                 }
-                let (data, _) = try await URLSession.shared.data(from: url)
                 guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                       let rawChapters = root["chapters"] as? [Any],
                       rawChapters.count == book.chapterCount else { throw BibleLoadError.bookUnavailable }
