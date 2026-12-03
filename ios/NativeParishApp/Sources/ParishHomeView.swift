@@ -16,6 +16,7 @@ struct ParishHomeView: View {
     @State private var showInbox = false
     @State private var showFavorites = false
     @State private var showNotificationSettings = false
+    @State private var showPriestBoard = false
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
@@ -95,6 +96,12 @@ struct ParishHomeView: View {
                 .environmentObject(pushManager)
                 .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $showPriestBoard) {
+            ParishPriestControlBoardView(language: appState.language)
+                .environmentObject(backend)
+                .environmentObject(appState)
+                .preferredColorScheme(.dark)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .parishOpenSection)) { notification in
             guard let rawValue = notification.userInfo?["section"] as? String,
                   let section = ParishSection(rawValue: rawValue) else { return }
@@ -139,6 +146,14 @@ struct ParishHomeView: View {
                     .foregroundStyle(ParishPalette.gold)
             }
             .accessibilityLabel("Notification inbox")
+            if backend.isPriest {
+                Button { showPriestBoard = true } label: {
+                    Image(systemName: "person.badge.key.fill")
+                        .font(.system(size: 23))
+                        .foregroundStyle(ParishPalette.gold)
+                }
+                .accessibilityLabel(appState.language == .arabic ? "لوحة تحكم الكاهن" : appState.language == .french ? "Tableau du curé" : appState.language == .italian ? "Pannello del parroco" : "Priest Control Board")
+            }
             Button { showProfile = true } label: {
                 Image(systemName: "person.crop.circle")
                     .font(.system(size: 27))
