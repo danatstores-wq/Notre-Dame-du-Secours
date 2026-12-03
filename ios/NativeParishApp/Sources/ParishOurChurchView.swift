@@ -1,5 +1,6 @@
 import SwiftUI
 
+// Native counterpart of the Android Our Church, Contact, and Map screens.
 struct ParishOurChurchView: View {
     let language: ParishLanguage
     @State private var selectedPage = 0
