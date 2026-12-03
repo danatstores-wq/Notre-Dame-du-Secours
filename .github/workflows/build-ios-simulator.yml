@@ -57,8 +57,17 @@ jobs:
             -sdk iphonesimulator \
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Upload iOS Simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: notre-dame-du-secours-ios-simulator
+          path: ios/NativeParishApp/build/DerivedData/Build/Products/Debug-iphonesimulator/NotreDameParish.app
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Remove temporary Firebase configuration
         if: always()
