@@ -22,16 +22,8 @@ enum ParishLanguage: String, CaseIterable, Identifiable {
 }
 
 enum ParishSection: String, CaseIterable, Identifiable {
-    case bible
-    case rosary
-    case massSchedule
-    case announcements
-    case prayerLibrary
-    case prayerRequests
-    case parishLife
-    case saintsCalendar
-    case candle
-    case discoverFaith
+    case bible, rosary, massSchedule, announcements, prayerLibrary
+    case prayerRequests, parishLife, saintsCalendar, candle, discoverFaith
 
     var id: String { rawValue }
 
@@ -80,15 +72,14 @@ enum ParishSection: String, CaseIterable, Identifiable {
 
 @MainActor
 final class ParishAppState: ObservableObject {
-    @AppStorage("parish.language") private var storedLanguage = ParishLanguage.english.rawValue
+    @Published var language: ParishLanguage {
+        didSet { UserDefaults.standard.set(language.rawValue, forKey: "parish.language") }
+    }
     @Published var selectedSection: ParishSection?
 
-    var language: ParishLanguage {
-        get { ParishLanguage(rawValue: storedLanguage) ?? .english }
-        set {
-            storedLanguage = newValue.rawValue
-            objectWillChange.send()
-        }
+    init() {
+        let saved = UserDefaults.standard.string(forKey: "parish.language") ?? ParishLanguage.english.rawValue
+        self.language = ParishLanguage(rawValue: saved) ?? .english
     }
 
     func select(_ section: ParishSection) {
