@@ -23,7 +23,7 @@ enum ParishLanguage: String, CaseIterable, Identifiable {
 
 enum ParishSection: String, CaseIterable, Identifiable {
     case bible, rosary, massSchedule, announcements, prayerLibrary
-    case prayerRequests, parishLife, saintsCalendar, candle, discoverFaith
+    case prayerRequests, parishLife, saintsCalendar, candle, discoverFaith, ourChurch
 
     var id: String { rawValue }
 
@@ -50,6 +50,8 @@ enum ParishSection: String, CaseIterable, Identifiable {
             values = [.arabic: "إضاءة شمعة", .english: "Light a Candle", .french: "Allumer un cierge", .italian: "Accendi una candela"]
         case .discoverFaith:
             values = [.arabic: "اكتشف إيماننا", .english: "Discover Our Faith", .french: "Découvrir notre foi", .italian: "Scopri la nostra fede"]
+        case .ourChurch:
+            values = [.arabic: "كنيستنا", .english: "Our Church", .french: "Notre église", .italian: "La nostra chiesa"]
         }
         return values[language] ?? values[.english]!
     }
@@ -66,6 +68,7 @@ enum ParishSection: String, CaseIterable, Identifiable {
         case .saintsCalendar: return "calendar.badge.clock"
         case .candle: return "flame.fill"
         case .discoverFaith: return "cross.case.fill"
+        case .ourChurch: return "church"
         }
     }
 }
