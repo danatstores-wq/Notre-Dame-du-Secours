@@ -157,6 +157,8 @@ private struct ParishSectionView: View {
                     ParishRosaryView(language: language)
                 } else if section == .prayerRequests {
                     PrayerRequestsContentView(language: language)
+                } else if section == .saintsCalendar {
+                    ParishSaintsCalendarView(language: language)
                 } else if isLoading {
                     ProgressView().tint(ParishPalette.gold).frame(maxWidth: .infinity)
                 } else if let error {
