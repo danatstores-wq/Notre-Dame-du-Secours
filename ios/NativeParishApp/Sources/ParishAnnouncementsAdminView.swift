@@ -1,4 +1,6 @@
+import AVFoundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ParishAnnouncementsAdminView: View {
     let language: ParishLanguage
@@ -9,11 +11,17 @@ struct ParishAnnouncementsAdminView: View {
     @State private var isSaving = false
     @State private var loaded = false
     @State private var status = ""
+    @State private var recorder: AVAudioRecorder?
+    @State private var recordingURL: URL?
+    @State private var recordingIndex: Int?
+    @State private var uploadingIndex: Int?
+    @State private var showAudioImporter = false
+    @State private var audioImportIndex: Int?
 
     private var words: [String: String] {
         switch language {
         case .arabic:
-            return ["title":"إدارة إعلانات الكاهن","hint":"أضف الإعلان وحدد تاريخ نشره وانتهائه، وأدخل العنوان والنص باللغات الأربع.","add":"إضافة إعلان","date":"تاريخ الإعلان","expiry":"تاريخ انتهاء الإعلان","hasExpiry":"تحديد تاريخ انتهاء","titleField":"العنوان","body":"نص الإعلان","ar":"العربية","fr":"الفرنسية","it":"الإيطالية","en":"الإنجليزية","voice":"الملاحظة الصوتية الحالية","voicePreserved":"سيتم الاحتفاظ بالملاحظة الصوتية الحالية. تسجيل ورفع الصوت من iOS غير متاحين بعد.","remove":"حذف الإعلان","save":"حفظ ونشر التغييرات","loading":"جارٍ تحميل الإعلانات…","saved":"تم حفظ الإعلانات.","empty":"لا توجد إعلانات بعد.","error":"تعذّر تحميل الإعلانات."]
+            return ["title":"إدارة إعلانات الكاهن","hint":"أضف الإعلان وحدد تاريخ نشره وانتهائه، وأدخل العنوان والنص باللغات الأربع.","add":"إضافة إعلان","date":"تاريخ الإعلان","expiry":"تاريخ انتهاء الإعلان","hasExpiry":"تحديد تاريخ انتهاء","titleField":"العنوان","body":"نص الإعلان","ar":"العربية","fr":"الفرنسية","it":"الإيطالية","en":"الإنجليزية","voice":"الملاحظة الصوتية الحالية","voicePreserved":"سيتم الاحتفاظ بالملاحظة الصوتية الحالية. تسجيل ورفع الصوت من iOS غير متاحين بعد.", "record":"Record voice note","stopUpload":"Stop and upload","chooseAudio":"Choose audio file","uploadingAudio":"Uploading audio file…","microphonePermission":"Microphone permission is required to record a voice note., "record":"Registra una nota vocale","stopUpload":"Ferma e carica","chooseAudio":"Scegli un file audio","uploadingAudio":"Caricamento del file audio…","microphonePermission":"È necessario consentire l’accesso al microfono per registrare una nota vocale., "record":"Enregistrer une note vocale","stopUpload":"Arrêter et téléverser","chooseAudio":"Choisir un fichier audio","uploadingAudio":"Téléversement du fichier audio…","microphonePermission":"L’accès au microphone est nécessaire pour enregistrer une note vocale., "record":"تسجيل ملاحظة صوتية","stopUpload":"إيقاف التسجيل ورفعه","chooseAudio":"اختيار ملف صوتي","uploadingAudio":"جارٍ رفع الملف الصوتي…","microphonePermission":"يجب السماح باستخدام الميكروفون لتسجيل الملاحظة الصوتية.,"remove":"حذف الإعلان","save":"حفظ ونشر التغييرات","loading":"جارٍ تحميل الإعلانات…","saved":"تم حفظ الإعلانات.","empty":"لا توجد إعلانات بعد.","error":"تعذّر تحميل الإعلانات."]
         case .french:
             return ["title":"Gérer les annonces du curé","hint":"Ajoutez une annonce, définissez ses dates de publication et d’expiration, puis saisissez le titre et le texte dans les quatre langues.","add":"Ajouter une annonce","date":"Date de l’annonce","expiry":"Date d’expiration","hasExpiry":"Définir une date d’expiration","titleField":"Titre","body":"Texte de l’annonce","ar":"Arabe","fr":"Français","it":"Italien","en":"Anglais","voice":"Note vocale actuelle","voicePreserved":"La note vocale actuelle sera conservée. L’enregistrement et le téléversement audio depuis iOS ne sont pas encore disponibles.","remove":"Supprimer l’annonce","save":"Enregistrer et publier","loading":"Chargement des annonces…","saved":"Annonces enregistrées.","empty":"Aucune annonce pour le moment.","error":"Impossible de charger les annonces."]
         case .italian:
@@ -73,6 +81,32 @@ struct ParishAnnouncementsAdminView: View {
         .navigationTitle(words["title"] ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .fileImporter(isPresented: $showAudioImporter, allowedContentTypes: [.audio], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                guard let source = urls.first, let index = audioImportIndex else { return }
+                let hasAccess = source.startAccessingSecurityScopedResource()
+                defer { if hasAccess { source.stopAccessingSecurityScopedResource() } }
+                do {
+                    let copy = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("parish-audio-\(UUID().uuidString).\(source.pathExtension.isEmpty ? "m4a" : source.pathExtension)")
+                    try FileManager.default.copyItem(at: source, to: copy)
+                    Task { await uploadAudio(fileURL: copy, for: index) }
+                } catch {
+                    status = error.localizedDescription
+                }
+            case .failure(let error):
+                status = error.localizedDescription
+            }
+        }
+        .onDisappear {
+            recorder?.stop()
+            recorder = nil
+            if let recordingURL { try? FileManager.default.removeItem(at: recordingURL) }
+            recordingURL = nil
+            recordingIndex = nil
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
     }
 
@@ -102,6 +136,30 @@ struct ParishAnnouncementsAdminView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
+            }
+
+            HStack {
+                Button {
+                    if recordingIndex == index {
+                        stopAndUploadRecording()
+                    } else {
+                        Task { await startRecording(for: index) }
+                    }
+                } label: {
+                    Label(recordingIndex == index ? (words["stopUpload"] ?? "Stop and upload") : (words["record"] ?? "Record voice note"),
+                          systemImage: recordingIndex == index ? "stop.circle.fill" : "mic.circle.fill")
+                }
+                .disabled(uploadingIndex != nil || (recordingIndex != nil && recordingIndex != index))
+                Button {
+                    audioImportIndex = index
+                    showAudioImporter = true
+                } label: {
+                    Label(words["chooseAudio"] ?? "Choose audio file", systemImage: "waveform")
+                }
+                .disabled(uploadingIndex != nil || recordingIndex != nil)
+            }
+            if uploadingIndex == index {
+                ProgressView(words["uploadingAudio"] ?? "")
             }
 
             Button(role: .destructive) {
@@ -192,6 +250,73 @@ struct ParishAnnouncementsAdminView: View {
         formatter.timeZone = .current
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.date(from: String(value.prefix(10)))
+    }
+
+    private func startRecording(for index: Int) async {
+        guard backend.isPriest, recordingIndex == nil, uploadingIndex == nil else { return }
+        let session = AVAudioSession.sharedInstance()
+        let granted = await withCheckedContinuation { continuation in
+            session.requestRecordPermission { allowed in continuation.resume(returning: allowed) }
+        }
+        guard granted else {
+            status = words["microphonePermission"] ?? "Microphone permission is required."
+            return
+        }
+        do {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+            try session.setActive(true)
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("parish-announcement-\(UUID().uuidString).m4a")
+            let settings: [String: Any] = [
+                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+                AVSampleRateKey: 44_100,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
+            ]
+            let newRecorder = try AVAudioRecorder(url: url, settings: settings)
+            guard newRecorder.record() else {
+                throw NSError(domain: "ParishAudioRecorder", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not start audio recording."])
+            }
+            recorder = newRecorder
+            recordingURL = url
+            recordingIndex = index
+            status = ""
+        } catch {
+            status = error.localizedDescription
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    private func stopAndUploadRecording() {
+        guard let activeRecorder = recorder,
+              let url = recordingURL,
+              let index = recordingIndex else { return }
+        activeRecorder.stop()
+        recorder = nil
+        recordingURL = nil
+        recordingIndex = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Task { await uploadAudio(fileURL: url, for: index) }
+    }
+
+    @MainActor
+    private func uploadAudio(fileURL: URL, for index: Int) async {
+        guard backend.isPriest, announcements.indices.contains(index) else { return }
+        uploadingIndex = index
+        status = words["uploadingAudio"] ?? "Uploading audio…"
+        defer {
+            uploadingIndex = nil
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+        do {
+            let expiry = announcements[index]["expiresOn"] as? String ?? ""
+            let uploaded = try await ParishImageKitUploader.uploadAnnouncementAudio(fileURL: fileURL, expiryDate: expiry)
+            guard announcements.indices.contains(index) else { return }
+            announcements[index]["voiceNote"] = uploaded
+            status = words["saved"] == nil ? "Voice note uploaded. Save changes to publish it." : "Voice note uploaded. Save changes to publish it."
+        } catch {
+            status = error.localizedDescription
+        }
     }
 
     private func addAnnouncement() {
