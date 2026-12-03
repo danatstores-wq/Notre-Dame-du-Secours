@@ -65,7 +65,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: notre-dame-du-secours-ios-simulator
-          path: ios/NativeParishApp/build/DerivedData/Build/Products/Debug-iphonesimulator/NotreDameParish.app
+          path: ios/NativeParishApp/build/DerivedData/Build/Products/Debug-iphonesimulator/Notre-Dame-du-Secours.app
           if-no-files-found: error
           retention-days: 14
 
