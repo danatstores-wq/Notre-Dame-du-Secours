@@ -82,3 +82,15 @@ The two workers have distinct responsibilities. The iOS app must preserve that s
 6. Use the existing ImageKit media flow and media worker; do not route media uploads through the notification worker.
 7. Before writing native admin screens, inspect the current Firestore security rules and verify that privileged actions are protected server-side.
 8. Test with a non-admin account and the verified priest account before considering the app ready.
+
+## Security-rule behavior verified in `firestore.rules`
+
+- `siteContent/{contentId}`: public read; create/update/delete require the verified priest account.
+- `prayerRequests/{requestId}`: creation requires a signed-in, verified user, matching UID/email, a non-empty message within the configured limit, and an account not marked `prayerBlocked`. Users can read only their own requests; only the verified priest can update or delete.
+- `users/{uid}`: users can read their own document and update only `notificationPreferences` and `language`; the priest can administer user records.
+- `users/{uid}/devices/{deviceId}`: a user can manage only their own valid device token record; the priest can read devices.
+- `users/{uid}/notificationInbox/{notificationId}`: users can read their own inbox and update only read state. The current rules permit deletion only by the priest.
+
+**Important mismatch to resolve before native inbox deletion:** the existing web app attempts to let a user delete an inbox item for their own account, but the current Firestore rule shown above does not allow that user delete. The native app must not promise this feature until the rules or trusted backend behavior are reconciled in a separately approved security change. No Firestore rules were changed for iOS preparation.
+
+The native client must never rely on hidden buttons as authorization. Firestore rules and the trusted worker must remain the security boundary.
