@@ -1,0 +1,11 @@
+# Local Xcode project and build output
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.hmap
+
+# Firebase app configuration — add locally, do not commit
+GoogleService-Info.plist
