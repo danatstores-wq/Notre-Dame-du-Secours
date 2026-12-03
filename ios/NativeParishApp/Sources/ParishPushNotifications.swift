@@ -33,6 +33,10 @@ final class ParishPushManager: ObservableObject {
         }
     }
 
+    func setRegistrationFailure(_ error: Error) {
+        statusMessage = "Apple push registration failed: \(error.localizedDescription)"
+    }
+
     func register(deviceToken: Data) async {
         guard let user = Auth.auth().currentUser else {
             statusMessage = "Sign in to register this device for notifications."
@@ -107,7 +111,7 @@ final class ParishAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Task { @MainActor in
-            Self.pushManager?.statusMessage = "Apple push registration failed: \(error.localizedDescription)"
+            Self.pushManager?.setRegistrationFailure(error)
         }
     }
 
