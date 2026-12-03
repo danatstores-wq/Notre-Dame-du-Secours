@@ -161,13 +161,7 @@ private struct ParishSectionView: View {
                     if section == .prayerLibrary {
                         ParishPrayerLibraryView(json: content, language: language)
                     } else {
-                        Text(content)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(ParishPalette.muted)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14)
-                            .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 12))
+                        ParishStructuredContentView(json: content, section: section, language: language)
                     }
                 } else if contentKey != nil || section == .prayerRequests {
                     Text("No published content was found for this section.")
