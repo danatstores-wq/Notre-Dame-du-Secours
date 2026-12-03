@@ -80,6 +80,7 @@ final class ParishAppState: ObservableObject {
     init() {
         let saved = UserDefaults.standard.string(forKey: "parish.language") ?? ParishLanguage.english.rawValue
         self.language = ParishLanguage(rawValue: saved) ?? .english
+        ParishFirebase.configure()
     }
 
     func select(_ section: ParishSection) {
