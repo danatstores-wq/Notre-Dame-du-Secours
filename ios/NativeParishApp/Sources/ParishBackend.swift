@@ -96,6 +96,39 @@ final class ParishBackend: ObservableObject {
         return String(data: data, encoding: .utf8) ?? "[]"
     }
 
+    func submitPrayerRequest(message: String) async throws {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
+        try await user.reload()
+        guard Auth.auth().currentUser?.isEmailVerified == true else {
+            throw ParishBackendError.emailVerificationRequired
+        }
+
+        let cleanedMessage = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanedMessage.isEmpty, cleanedMessage.count <= 5000 else {
+            throw ParishBackendError.invalidPrayerRequest
+        }
+
+        let userSnapshot = try await Firestore.firestore()
+            .collection("users")
+            .document(user.uid)
+            .getDocument()
+        guard userSnapshot.data()?["prayerBlocked"] as? Bool != true else {
+            throw ParishBackendError.prayerRequestsBlocked
+        }
+
+        try await Firestore.firestore()
+            .collection("prayerRequests")
+            .addDocument(data: [
+                "userId": user.uid,
+                "email": user.email ?? "",
+                "name": user.displayName ?? "",
+                "message": cleanedMessage,
+                "createdAt": FieldValue.serverTimestamp(),
+                "status": "new"
+            ])
+    }
+
     private func bundledPrayerLibrary() throws -> [String: Any] {
         guard let url = Bundle.main.url(forResource: "prayers", withExtension: "json") else {
             throw ParishBackendError.prayerLibraryUnavailable
@@ -163,6 +196,8 @@ enum ParishBackendError: LocalizedError {
     case emailVerificationRequired
     case prayerLibraryUnavailable
     case invalidPrayerLibrary
+    case invalidPrayerRequest
+    case prayerRequestsBlocked
 
     var errorDescription: String? {
         switch self {
@@ -176,6 +211,10 @@ enum ParishBackendError: LocalizedError {
             return "The bundled prayer library could not be found in this build."
         case .invalidPrayerLibrary:
             return "The bundled prayer library data is invalid."
+        case .invalidPrayerRequest:
+            return "Enter a prayer request of up to 5,000 characters."
+        case .prayerRequestsBlocked:
+            return "Your account is currently unable to submit prayer requests. Please contact the parish."
         }
     }
 }
