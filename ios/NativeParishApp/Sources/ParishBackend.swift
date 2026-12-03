@@ -1,6 +1,5 @@
 import Foundation
 import Combine
-import FirebaseCore
 import FirebaseAuth
 import FirebaseFirestore
 
@@ -13,13 +12,7 @@ final class ParishBackend: ObservableObject {
     private var authListener: AuthStateDidChangeListenerHandle?
 
     init() {
-        // The Firebase plist is supplied locally after registering the iOS app
-        // in the existing parish Firebase project. Never commit that file.
-        guard Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil else {
-            return
-        }
-
-        FirebaseApp.configure()
+        guard ParishFirebase.configure() else { return }
         isConfigured = true
         authListener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             Task { @MainActor in
@@ -58,9 +51,7 @@ final class ParishBackend: ObservableObject {
             .getDocument()
 
         guard let payload = snapshot.data()?["payload"] as? [String: Any] else {
-            if key == "prayers" {
-                return try bundledPrayerLibrary()
-            }
+            if key == "prayers" { return try bundledPrayerLibraryString() }
             return nil
         }
 
@@ -74,7 +65,10 @@ final class ParishBackend: ObservableObject {
     func loadMyPrayerRequests() async throws -> String {
         guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
         guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
-        guard user.isEmailVerified else { throw ParishBackendError.emailVerificationRequired }
+        try await user.reload()
+        guard Auth.auth().currentUser?.isEmailVerified == true else {
+            throw ParishBackendError.emailVerificationRequired
+        }
 
         let snapshot = try await Firestore.firestore()
             .collection("prayerRequests")
@@ -107,8 +101,12 @@ final class ParishBackend: ObservableObject {
         return value
     }
 
-    // Mirrors the web app's merge rule: retain every bundled prayer, overlay
-    // saved edits by ID, append priest-created prayers and categories.
+    private func bundledPrayerLibraryString() throws -> String {
+        let value = try bundledPrayerLibrary()
+        let data = try JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
+        return String(data: data, encoding: .utf8) ?? "{}"
+    }
+
     private func mergedPrayerLibrary(saved: [String: Any]) throws -> [String: Any] {
         let defaults = try bundledPrayerLibrary()
         let defaultCategories = defaults["categories"] as? [[String: Any]] ?? []
@@ -116,9 +114,7 @@ final class ParishBackend: ObservableObject {
 
         var mergedCategories: [[String: Any]] = defaultCategories.map { defaultCategory in
             let categoryID = defaultCategory["id"] as? String
-            let savedCategory = savedCategories.first {
-                ($0["id"] as? String) == categoryID
-            }
+            let savedCategory = savedCategories.first { ($0["id"] as? String) == categoryID }
             let defaultPrayers = defaultCategory["prayers"] as? [[String: Any]] ?? []
             let savedPrayers = savedCategory?["prayers"] as? [[String: Any]] ?? []
 
@@ -136,9 +132,7 @@ final class ParishBackend: ObservableObject {
             }
 
             var category = defaultCategory
-            if let savedCategory {
-                category.merge(savedCategory) { _, new in new }
-            }
+            if let savedCategory { category.merge(savedCategory) { _, new in new } }
             category["prayers"] = mergedPrayers
             return category
         }
@@ -171,7 +165,7 @@ enum ParishBackendError: LocalizedError {
         case .signInRequired:
             return "Please sign in to view your prayer requests."
         case .emailVerificationRequired:
-            return "Please verify your email address before viewing prayer requests."
+            return "Please verify your email address before viewing your prayer requests."
         case .prayerLibraryUnavailable:
             return "The bundled prayer library could not be found in this build."
         case .invalidPrayerLibrary:
