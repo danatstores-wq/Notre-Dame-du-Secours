@@ -21,7 +21,9 @@ struct ParishPrayerLibraryView: View {
     let json: String
     let language: ParishLanguage
 
+    @EnvironmentObject private var favorites: ParishFavoritesStore
     @State private var selectedPrayer: ParishPrayerEntry?
+    @State private var selectedCategoryTitle: [String: String] = [:]
     @State private var decoded: ParishPrayerLibraryPayload?
 
     var body: some View {
@@ -61,7 +63,8 @@ struct ParishPrayerLibraryView: View {
             decoded = try? JSONDecoder().decode(ParishPrayerLibraryPayload.self, from: Data(json.utf8))
         }
         .sheet(item: $selectedPrayer) { prayer in
-            ParishPrayerDetailView(prayer: prayer, language: language)
+            ParishPrayerDetailView(prayer: prayer, categoryTitle: selectedCategoryTitle, language: language)
+                .environmentObject(favorites)
         }
     }
 
@@ -72,6 +75,7 @@ struct ParishPrayerLibraryView: View {
                 .foregroundStyle(Color(red: 0.90, green: 0.80, blue: 0.60))
             ForEach(category.prayers ?? []) { prayer in
                 Button {
+                    selectedCategoryTitle = category.names ?? [:]
                     selectedPrayer = prayer
                 } label: {
                     HStack(spacing: 12) {
