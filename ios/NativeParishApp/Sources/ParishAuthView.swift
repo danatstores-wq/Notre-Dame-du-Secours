@@ -75,7 +75,7 @@ struct ParishAuthView: View {
             .navigationTitle(message("profile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button(message("close")) { dismiss() }
                 }
             }
