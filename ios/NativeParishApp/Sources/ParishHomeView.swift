@@ -70,7 +70,14 @@ struct ParishHomeView: View {
         .sheet(isPresented: $showProfile) {
             ParishAuthView()
                 .environmentObject(appState)
+                .environmentObject(backend)
+                .environmentObject(ParishAppPushEnvironment.shared)
                 .preferredColorScheme(.dark)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .parishOpenSection)) { notification in
+            guard let rawValue = notification.userInfo?["section"] as? String,
+                  let section = ParishSection(rawValue: rawValue) else { return }
+            appState.select(section)
         }
     }
 
