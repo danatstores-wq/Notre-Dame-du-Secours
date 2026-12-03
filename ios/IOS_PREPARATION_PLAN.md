@@ -31,3 +31,30 @@
 - This document is the only intended initial change.
 - No application source, Android configuration, Firebase configuration, Cloudflare Worker, or deployment workflow has been changed.
 - No Apple Developer account or signing credentials are available yet.
+
+## Confirmed release target
+
+The owner confirmed that the goal is public distribution through the Apple App Store.
+
+## App Store-specific preparation
+
+- Treat this as a real iOS product, not an automatic website wrapper.
+- Apple Guideline 4.2 requires useful app functionality, content, and UI beyond a repackaged website. The current PWA must therefore be evaluated carefully before selecting a packaging approach.
+- Prioritize native-feeling iOS behavior and test the actual app on iPhones and iPads.
+- Prepare App Store metadata, screenshots showing real app use, support contact, privacy policy, age-rating answers, and reviewer instructions.
+- Prepare a stable reviewer/demo account for user-facing features and a separate explanation of priest-only administrative access. Never put credentials in this repository.
+- Keep the app's existing account, prayer, parish, media, and notification functionality available during review.
+- The Apple Developer Program membership is not yet available; do not create signing secrets or attempt App Store submission until the owner enrolls.
+
+## Immediate next audit
+
+Read-only audit the existing app source and identify iOS-specific risks in:
+- iOS Safari/PWA installation and viewport/safe-area layout
+- media capture, upload, playback, download, and share flows
+- Firebase Authentication and Firestore usage from iOS browsers
+- web push support and limitations versus native APNs notifications
+- service worker and manifest support
+- privacy disclosures and permissions
+- whether the product needs a native iOS app implementation to meet App Review Guideline 4.2
+
+No production configuration or Android source may be changed during this audit.
