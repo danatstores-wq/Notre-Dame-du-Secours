@@ -297,8 +297,11 @@ struct ParishRosaryView: View {
                                     if let count { Text("×\\(count)").font(.caption.bold()).foregroundStyle(BiblePalette.gold) }
                                 }
                                 .padding(.vertical, 4)
-                                if let prayerText = (step["text"] as? [String: String]).map(localized), !prayerText.isEmpty {
-                                    Text(prayerText).font(.footnote).foregroundStyle(BiblePalette.muted)
+                                if let prayerValues = step["text"] as? [String: String] {
+                                    let prayerText = localized(prayerValues)
+                                    if !prayerText.isEmpty {
+                                        Text(prayerText).font(.footnote).foregroundStyle(BiblePalette.muted)
+                                    }
                                 }
                             }
                         }
