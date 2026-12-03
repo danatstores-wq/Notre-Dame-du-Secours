@@ -22,7 +22,7 @@ Implemented in this preparation branch:
 
 ## Not implemented yet
 
-- Final, fully designed native screens for the remaining content sections. Mass schedule, announcements, parish life, Discover Our Faith, and prayer-request history still need purpose-built presentation instead of the current technical JSON preview.
+- Bible and Rosary screens, saints calendar, candle feature, priest administration, and a native notification inbox remain to be implemented.
 - Priest-only prayer-request moderation controls.
 - APNs device-token registration and notification tap routing in the native Swift app.
 - ImageKit upload authorization, media gallery, downloads, and share actions.
@@ -31,6 +31,18 @@ Implemented in this preparation branch:
 - App icon, launch screen, privacy/support pages, App Store metadata, signing, TestFlight, and App Store submission.
 
 Do not distribute this development scaffold.
+
+
+## Latest implementation update
+
+- Added `ParishStructuredContentView.swift` for native presentation of the existing Mass schedule, priest announcements, Parish Life, and Discover Our Faith payloads.
+- Mass schedule includes a month calendar, date selection, Masses/activities tabs, and the existing date-based payload fields.
+- Announcements display localized title/body fields, publication date, and a link to an existing voice-note URL when present.
+- Parish Life displays Groups, Activities, Photos, and Videos using the existing CMS arrays and ImageKit URLs; video links open externally for now.
+- Discover Our Faith displays the selected language's title, introduction, and topic cards.
+- The section router now uses these native views instead of showing raw JSON.
+- These changes are limited to the `ios/` directory on `ios-preparation`. No Android, Firebase production, Firestore rules, Cloudflare Worker, or deployment configuration was changed.
+- A successful Xcode build of this newest revision is still pending; do not treat the new screens as compile-verified until the macOS workflow succeeds.
 
 ## Firebase configuration required
 
