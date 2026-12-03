@@ -101,6 +101,45 @@ final class ParishBackend: ObservableObject {
         }
     }
 
+    func loadNotificationPreferences() async throws -> [String: Bool] {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
+        let snapshot = try await Firestore.firestore().collection("users").document(user.uid).getDocument()
+        let saved = snapshot.data()?["notificationPreferences"] as? [String: Bool] ?? [:]
+        return [
+            "announcements": saved["announcements"] ?? true,
+            "massSchedule": saved["massSchedule"] ?? true,
+            "parishLife": saved["parishLife"] ?? false,
+            "prayerReplies": saved["prayerReplies"] ?? true
+        ]
+    }
+
+    func saveNotificationPreferences(_ preferences: [String: Bool], language: ParishLanguage) async throws {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
+        try await user.reload()
+        guard user.isEmailVerified else { throw ParishBackendError.emailVerificationRequired }
+
+        let normalized: [String: Bool] = [
+            "announcements": preferences["announcements"] != false,
+            "massSchedule": preferences["massSchedule"] != false,
+            "parishLife": preferences["parishLife"] == true,
+            "prayerReplies": preferences["prayerReplies"] != false
+        ]
+        let db = Firestore.firestore()
+        try await db.collection("users").document(user.uid).setData([
+            "notificationPreferences": normalized,
+            "language": language.rawValue
+        ], merge: true)
+
+        let devices = try await db.collection("users").document(user.uid).collection("devices").getDocuments()
+        let batch = db.batch()
+        for device in devices.documents.prefix(450) {
+            batch.updateData(["preferences": normalized], forDocument: device.reference)
+        }
+        if !devices.documents.isEmpty { try await batch.commit() }
+    }
+
     func loadSiteContent(key: String) async throws -> String? {
         if !isConfigured {
             if key == "prayers" {
