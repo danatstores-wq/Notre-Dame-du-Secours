@@ -22,7 +22,7 @@ Implemented in this preparation branch:
 
 ## Not implemented yet
 
-- Saints calendar, candle feature, priest administration, and a native notification inbox remain to be implemented.
+- Candle feature, priest administration, and a native notification inbox remain to be implemented.
 - Priest-only prayer-request moderation controls.
 - APNs device-token registration and notification tap routing in the native Swift app.
 - ImageKit upload authorization, media gallery, downloads, and share actions.
@@ -81,3 +81,11 @@ The app reuses the existing Firebase Auth users and Firestore data. No new Fireb
 6. Test on physical iPhones and prepare App Store privacy, support, metadata, and review materials.
 
 Do not merge this folder into `main` or alter Android workflows without explicit approval.
+
+
+## Saints Calendar update
+
+- Added a native month-grid Saints Calendar for 2026 and 2027 using the repository's existing JSON datasets.
+- Displays Catholic and Maronite observances for the selected date.
+- Uses the available Catholic English/French/Italian names and Maronite Arabic/English names; missing translations are identified rather than fabricated.
+- Calendar JSON is bundled in the iOS app, so browsing the calendar does not create Firebase reads or require a network connection.
