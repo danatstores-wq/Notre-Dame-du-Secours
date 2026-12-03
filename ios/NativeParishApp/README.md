@@ -2,34 +2,57 @@
 
 This is a separate SwiftUI iOS application. It does not replace the current website or Android application.
 
-## Current stage
+## Implemented foundation
 
-The first commit establishes the native SwiftUI project structure, app identity, dark navy/gold visual foundation, language selection (Arabic, English, French, Italian), and the parish section navigation shell.
+- SwiftUI home/dashboard and native navigation.
+- Dark navy and gold visual foundation.
+- Arabic, English, French, and Italian language selection, with RTL layout for Arabic.
+- Initial parish section navigation.
+- Firebase iOS SDK dependencies (Firebase Core, Authentication, Firestore).
+- Read-only Firestore access to existing `siteContent/{key}.payload` documents for Mass Schedule, Announcements, Prayer Library, Parish Life, and Discover Our Faith.
+- Existing Firebase email/password sign-in and sign-out.
+- Current user's own prayer requests, subject to the same verified-email requirement and Firestore security rules.
+- Bundled `src/data/prayers.json` fallback and a merge routine that overlays saved prayer edits by ID while retaining default prayers and appending priest-created entries.
 
-**The section screens are placeholders at this stage.** Firebase authentication, live Firestore content, media operations, voice recording, and APNs registration have not yet been connected. Do not distribute this prototype.
+## Important limitations
+
+The Firebase connection remains disabled until the iOS app is registered in the existing Firebase project and its `GoogleService-Info.plist` is added locally to the Xcode target. That file is ignored by Git and has not been supplied or committed. Until then, live Firestore/Auth operations show a setup message.
+
+The current section view is an integration/test view that displays fetched JSON. It is not the final user-friendly content presentation. Bible, Rosary, Saints Calendar, candle feature, parish request submission, priest administration, media upload/download/share, voice recording, notification inbox, and APNs device registration are not implemented in native Swift yet.
+
+Do not distribute this foundation as a finished parish app.
 
 ## Build approach
 
 - SwiftUI and Xcode.
 - XcodeGen generates the Xcode project from `project.yml`.
+- Firebase iOS SDK via Swift Package Manager.
 - No Expo, EAS, React Native, or Flutter dependency in this native iOS target.
-- The bundle identifier is `com.notredamedusecours.parish`.
-- Deployment target is iOS 16.0.
-- The project is intended to build on a macOS GitHub Actions runner; a Windows machine cannot run Xcode.
+- Bundle identifier: `com.notredamedusecours.parish`.
+- Deployment target: iOS 16.0.
+- The isolated GitHub Actions workflow builds the iOS Simulator target on a macOS runner. It does not sign, upload, publish, or deploy the app.
 
-## Backend integration plan
+## Firebase setup required later
 
-Reuse the existing Firebase project and existing parish data. Before enabling Firebase in this target, register an iOS app with bundle ID `com.notredamedusecours.parish` in the existing Firebase project and add its `GoogleService-Info.plist` to this project as a protected configuration file. Do not commit private service-account credentials or Cloudflare secrets.
+1. In Firebase Console, add an iOS app to the existing project `notre-dame-du-secours` using bundle ID `com.notredamedusecours.parish`.
+2. Download that app's `GoogleService-Info.plist`.
+3. Add it to the Xcode target locally (or later through an approved protected build-secret workflow). Do not add service-account JSON or Cloudflare secrets to the iOS bundle.
+4. Test sign-in with an existing verified parish account and confirm reads against the live `siteContent` documents.
 
-The existing notification worker already contains an APNs delivery path. Its required APNs environment values and actual live configuration must be checked separately by the account owner. No worker source or configuration was changed as part of this scaffold.
+No Firebase production settings or Firestore rules were changed during this preparation.
+
+## Backend preservation
+
+The app reuses the existing Firebase project and Firestore schema documented in `../FIREBASE_DATA_MAP.md`. The notification worker and ImageKit media worker remain separate and unchanged. APNs client registration still needs implementation and live configuration verification.
 
 ## Next implementation stages
 
-1. Add Firebase iOS SDK and connect sign-in to the existing Firebase Authentication users.
-2. Map existing Firestore collections and document fields before implementing live content screens.
-3. Implement parish content, prayer requests, priest-only administration, and language-specific content.
-4. Add native APNs device-token registration against the existing parish notification API.
-5. Add media upload/download/share and voice recording using the existing ImageKit integration.
-6. Test on physical iPhones and prepare App Store privacy, support, metadata, and review materials.
+1. Finish readable, language-aware screens for live parish content.
+2. Implement registration, email verification handling, and password recovery using existing Firebase Authentication.
+3. Implement prayer request submission and owner-specific replies; priest-only admin functions must remain protected by Firestore rules.
+4. Import and render the Catholic Bible and Rosary data.
+5. Add native APNs token registration against the existing parish notification API.
+6. Add media operations through the existing ImageKit worker and native voice recording.
+7. Test on physical iPhones and prepare App Store privacy, support, metadata, and review materials.
 
 Do not merge this folder into `main` or alter Android workflows without explicit approval.
