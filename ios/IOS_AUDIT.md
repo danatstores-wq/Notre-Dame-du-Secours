@@ -131,7 +131,7 @@ Implemented in `ios/NativeParishApp/`:
 - A native expandable prayer library UI showing categories and prayers in the selected language.
 - A manual iOS Simulator workflow on pushes to `ios-preparation`, with concurrency control to keep the latest build.
 
-The remaining CMS content sections still display a technical JSON preview. The following are not yet implemented: prayer-request submission, replies presentation, priest administration, Bible/Rosary rendering, saints calendar, candle feature, APNs registration and notification inbox, ImageKit media, native voice recording, App Store assets, signing, TestFlight, and submission.
+The remaining CMS content sections still display a technical JSON preview. Native prayer-request submission and the user's own request/reply list are implemented with verified-email and blocked-account checks. The following are not yet implemented: priest administration, Bible/Rosary rendering, saints calendar, candle feature, APNs registration and notification inbox, ImageKit media, native voice recording, App Store assets, signing, TestFlight, and submission.
 
 ## 9. Existing backend map and security
 
