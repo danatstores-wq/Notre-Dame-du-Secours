@@ -55,8 +55,13 @@ struct ParishHomeView: View {
             }
             .background(ParishPalette.background.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(item: $appState.selectedSection) { section in
-                ParishSectionPlaceholder(section: section, language: appState.language)
+            .navigationDestination(isPresented: Binding(
+                get: { appState.selectedSection != nil },
+                set: { if !$0 { appState.selectedSection = nil } }
+            )) {
+                if let section = appState.selectedSection {
+                    ParishSectionPlaceholder(section: section, language: appState.language)
+                }
             }
         }
         .environment(\.layoutDirection, appState.language.isRightToLeft ? .rightToLeft : .leftToRight)
