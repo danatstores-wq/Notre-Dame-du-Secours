@@ -130,6 +130,74 @@ final class ParishBackend: ObservableObject {
         ])
     }
 
+
+    var isPriest: Bool {
+        email?.lowercased() == "notredamedusecours5@gmail.com" && isEmailVerified
+    }
+
+    func loadAllPrayerRequests() async throws -> [ParishPrayerAdminRecord] {
+        try await requireVerifiedPriest()
+        let snapshot = try await Firestore.firestore()
+            .collection("prayerRequests")
+            .order(by: "createdAt", descending: true)
+            .getDocuments()
+        return snapshot.documents.map { document in
+            let data = document.data()
+            return ParishPrayerAdminRecord(
+                id: document.documentID,
+                userId: data["userId"] as? String ?? "",
+                email: data["email"] as? String ?? "",
+                name: data["name"] as? String ?? "",
+                message: data["message"] as? String ?? "",
+                reply: data["reply"] as? String ?? "",
+                status: data["status"] as? String ?? "new",
+                createdAt: (data["createdAt"] as? Timestamp)?.dateValue()
+            )
+        }
+    }
+
+    func replyToPrayerRequest(id: String, reply: String) async throws {
+        try await requireVerifiedPriest()
+        let cleaned = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, !cleaned.isEmpty, cleaned.count <= 3000 else {
+            throw ParishBackendError.invalidPrayerReply
+        }
+        try await Firestore.firestore().collection("prayerRequests").document(id).updateData([
+            "reply": cleaned,
+            "repliedAt": FieldValue.serverTimestamp(),
+            "repliedBy": Auth.auth().currentUser?.uid ?? "",
+            "status": "replied"
+        ])
+    }
+
+    func setPrayerRequestBlocked(userId: String, blocked: Bool) async throws {
+        try await requireVerifiedPriest()
+        guard !userId.isEmpty else { throw ParishBackendError.invalidPrayerRequest }
+        try await Firestore.firestore().collection("users").document(userId).setData([
+            "prayerBlocked": blocked,
+            "prayerBlockedAt": blocked ? FieldValue.serverTimestamp() : NSNull(),
+            "prayerBlockedBy": Auth.auth().currentUser?.uid ?? ""
+        ], merge: true)
+    }
+
+    func deletePrayerRequest(id: String) async throws {
+        try await requireVerifiedPriest()
+        guard !id.isEmpty else { throw ParishBackendError.invalidPrayerRequest }
+        try await Firestore.firestore().collection("prayerRequests").document(id).delete()
+    }
+
+    private func requireVerifiedPriest() async throws {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
+        try await user.reload()
+        guard user.email?.lowercased() == "notredamedusecours5@gmail.com",
+              user.isEmailVerified else {
+            throw ParishBackendError.priestAccessRequired
+        }
+        email = user.email
+        isEmailVerified = user.isEmailVerified
+    }
+
     private func bundledPrayerLibrary() throws -> [String: Any] {
         guard let url = Bundle.main.url(forResource: "prayers", withExtension: "json") else {
             throw ParishBackendError.prayerLibraryUnavailable
@@ -191,6 +259,17 @@ final class ParishBackend: ObservableObject {
     }
 }
 
+struct ParishPrayerAdminRecord: Identifiable {
+    let id: String
+    let userId: String
+    let email: String
+    let name: String
+    let message: String
+    let reply: String
+    let status: String
+    let createdAt: Date?
+}
+
 enum ParishBackendError: LocalizedError {
     case firebaseNotConfigured
     case signInRequired
@@ -199,6 +278,8 @@ enum ParishBackendError: LocalizedError {
     case invalidPrayerLibrary
     case invalidPrayerRequest
     case prayerRequestsBlocked
+    case priestAccessRequired
+    case invalidPrayerReply
 
     var errorDescription: String? {
         switch self {
@@ -216,6 +297,10 @@ enum ParishBackendError: LocalizedError {
             return "Enter a prayer request of up to 5,000 characters."
         case .prayerRequestsBlocked:
             return "Your account is currently unable to submit prayer requests. Please contact the parish."
+        case .priestAccessRequired:
+            return "Only the verified parish priest can manage prayer requests."
+        case .invalidPrayerReply:
+            return "Enter a reply of up to 3,000 characters."
         }
     }
 }
