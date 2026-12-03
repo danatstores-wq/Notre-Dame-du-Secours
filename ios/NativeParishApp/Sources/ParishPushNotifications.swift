@@ -1,0 +1,140 @@
+import Foundation
+import UIKit
+import UserNotifications
+import FirebaseAuth
+
+@MainActor
+final class ParishPushManager: ObservableObject {
+    @Published private(set) var statusMessage = ""
+
+    func enable(language: ParishLanguage) async {
+        guard let user = Auth.auth().currentUser else {
+            statusMessage = "Please sign in before enabling notifications."
+            return
+        }
+        do {
+            try await user.reload()
+            guard Auth.auth().currentUser?.isEmailVerified == true else {
+                statusMessage = "Please verify your email before enabling notifications."
+                return
+            }
+            let granted = try await UNUserNotificationCenter.current()
+                .requestAuthorization(options: [.alert, .sound, .badge])
+            guard granted else {
+                statusMessage = "Notification permission was not granted."
+                return
+            }
+            UIApplication.shared.registerForRemoteNotifications()
+            statusMessage = "Notification permission granted. Registering this iPhone…"
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
+
+    func register(deviceToken: Data) async {
+        guard let user = Auth.auth().currentUser else {
+            statusMessage = "Sign in to register this device for notifications."
+            return
+        }
+        do {
+            try await user.reload()
+            guard Auth.auth().currentUser?.isEmailVerified == true else {
+                statusMessage = "Verify your email before registering notifications."
+                return
+            }
+            let token = deviceToken.map { String(format: "%02.2hhx", $0) }.joined()
+            let idToken = try await user.getIDToken()
+            let language = UserDefaults.standard.string(forKey: "parish.language") ?? "en"
+            let url = URL(string: "https://notre-dame-du-secours-api.notredamedusecours5.workers.dev/register-device")!
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+            let body: [String: Any] = [
+                "uid": user.uid,
+                "token": token,
+                "platform": "ios",
+                "language": ["ar", "en", "fr", "it"].contains(language) ? language : "en",
+                "preferences": [
+                    "announcements": true,
+                    "massSchedule": true,
+                    "parishLife": false,
+                    "prayerReplies": true
+                ]
+            ]
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                let message = String(data: data, encoding: .utf8) ?? "Notification registration failed."
+                throw ParishPushError.registrationFailed(message)
+            }
+            statusMessage = "This iPhone is registered for parish notifications."
+        } catch {
+            statusMessage = error.localizedDescription
+        }
+    }
+}
+
+enum ParishPushError: LocalizedError {
+    case registrationFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .registrationFailed(let message):
+            return message
+        }
+    }
+}
+
+final class ParishAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    static weak var pushManager: ParishPushManager?
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { @MainActor in
+            await Self.pushManager?.register(deviceToken: deviceToken)
+        }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        Task { @MainActor in
+            Self.pushManager?.statusMessage = "Apple push registration failed: \(error.localizedDescription)"
+        }
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound, .badge])
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let data = response.notification.request.content.userInfo
+        let section = (data["section"] as? String) ?? ((data["type"] as? String) == "prayer_reply" ? "prayerRequests" : "")
+        if !section.isEmpty {
+            NotificationCenter.default.post(
+                name: .parishOpenSection,
+                object: nil,
+                userInfo: ["section": section]
+            )
+        }
+        completionHandler()
+    }
+}
+
+extension Notification.Name {
+    static let parishOpenSection = Notification.Name("parishOpenSection")
+}
