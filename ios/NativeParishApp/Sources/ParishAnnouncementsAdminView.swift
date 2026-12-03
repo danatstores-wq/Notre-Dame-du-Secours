@@ -1,0 +1,249 @@
+import SwiftUI
+
+struct ParishAnnouncementsAdminView: View {
+    let language: ParishLanguage
+    @EnvironmentObject private var backend: ParishBackend
+    @State private var payload: [String: Any] = [:]
+    @State private var announcements: [[String: Any]] = []
+    @State private var isLoading = false
+    @State private var isSaving = false
+    @State private var loaded = false
+    @State private var status = ""
+
+    private var words: [String: String] {
+        switch language {
+        case .arabic:
+            return ["title":"إدارة إعلانات الكاهن","hint":"أضف الإعلان وحدد تاريخ نشره وانتهائه، وأدخل العنوان والنص باللغات الأربع.","add":"إضافة إعلان","date":"تاريخ الإعلان","expiry":"تاريخ انتهاء الإعلان","hasExpiry":"تحديد تاريخ انتهاء","titleField":"العنوان","body":"نص الإعلان","ar":"العربية","fr":"الفرنسية","it":"الإيطالية","en":"الإنجليزية","voice":"الملاحظة الصوتية الحالية","voicePreserved":"سيتم الاحتفاظ بالملاحظة الصوتية الحالية. تسجيل ورفع الصوت من iOS غير متاحين بعد.","remove":"حذف الإعلان","save":"حفظ ونشر التغييرات","loading":"جارٍ تحميل الإعلانات…","saved":"تم حفظ الإعلانات.","empty":"لا توجد إعلانات بعد.","error":"تعذّر تحميل الإعلانات."]
+        case .french:
+            return ["title":"Gérer les annonces du curé","hint":"Ajoutez une annonce, définissez ses dates de publication et d’expiration, puis saisissez le titre et le texte dans les quatre langues.","add":"Ajouter une annonce","date":"Date de l’annonce","expiry":"Date d’expiration","hasExpiry":"Définir une date d’expiration","titleField":"Titre","body":"Texte de l’annonce","ar":"Arabe","fr":"Français","it":"Italien","en":"Anglais","voice":"Note vocale actuelle","voicePreserved":"La note vocale actuelle sera conservée. L’enregistrement et le téléversement audio depuis iOS ne sont pas encore disponibles.","remove":"Supprimer l’annonce","save":"Enregistrer et publier","loading":"Chargement des annonces…","saved":"Annonces enregistrées.","empty":"Aucune annonce pour le moment.","error":"Impossible de charger les annonces."]
+        case .italian:
+            return ["title":"Gestisci gli avvisi del parroco","hint":"Aggiungi un avviso, imposta le date di pubblicazione e scadenza e inserisci titolo e testo nelle quattro lingue.","add":"Aggiungi avviso","date":"Data dell’avviso","expiry":"Data di scadenza","hasExpiry":"Imposta una data di scadenza","titleField":"Titolo","body":"Testo dell’avviso","ar":"Arabo","fr":"Francese","it":"Italiano","en":"Inglese","voice":"Nota vocale attuale","voicePreserved":"La nota vocale attuale sarà conservata. La registrazione e il caricamento audio da iOS non sono ancora disponibili.","remove":"Elimina avviso","save":"Salva e pubblica le modifiche","loading":"Caricamento degli avvisi…","saved":"Avvisi salvati.","empty":"Nessun avviso al momento.","error":"Impossibile caricare gli avvisi."]
+        case .english:
+            return ["title":"Manage Priest Announcements","hint":"Add an announcement, set its publication and expiry dates, and enter its title and text in all four languages.","add":"Add announcement","date":"Announcement date","expiry":"Announcement expiry date","hasExpiry":"Set an expiry date","titleField":"Title","body":"Announcement text","ar":"Arabic","fr":"French","it":"Italian","en":"English","voice":"Existing voice note","voicePreserved":"The existing voice note will be preserved. Recording and uploading audio from iOS are not available yet.","remove":"Delete announcement","save":"Save and publish changes","loading":"Loading announcements…","saved":"Announcements saved.","empty":"There are no announcements yet.","error":"Could not load announcements."]
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Text(words["hint"] ?? "")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button {
+                    addAnnouncement()
+                } label: {
+                    Label(words["add"] ?? "", systemImage: "plus.circle.fill")
+                }
+            }
+
+            if isLoading {
+                Section { ProgressView(words["loading"] ?? "").tint(ParishPalette.gold) }
+            } else if announcements.isEmpty {
+                Section { Text(words["empty"] ?? "").foregroundStyle(.secondary) }
+            } else {
+                ForEach(announcements.indices, id: \.self) { index in
+                    announcementSection(index)
+                }
+            }
+
+            if !status.isEmpty {
+                Section {
+                    Text(status)
+                        .font(.footnote)
+                        .foregroundStyle(status == words["saved"] ? .green : .orange)
+                }
+            }
+
+            Section {
+                Button {
+                    Task { await save() }
+                } label: {
+                    HStack {
+                        Spacer()
+                        if isSaving { ProgressView().tint(ParishPalette.background) }
+                        Text(words["save"] ?? "")
+                        Spacer()
+                    }
+                }
+                .disabled(isSaving || isLoading || !loaded)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(ParishPalette.background)
+        .navigationTitle(words["title"] ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    @ViewBuilder
+    private func announcementSection(_ index: Int) -> some View {
+        Section {
+            DatePicker(words["date"] ?? "", selection: dateBinding(index: index, key: "date"), displayedComponents: .date)
+            Toggle(words["hasExpiry"] ?? "", isOn: expiryEnabledBinding(index: index))
+            if (announcements[index]["expiresOn"] as? String) != nil {
+                DatePicker(words["expiry"] ?? "", selection: dateBinding(index: index, key: "expiresOn"), displayedComponents: .date)
+            }
+
+            languageEditor(index: index, code: "AR")
+            languageEditor(index: index, code: "EN")
+            languageEditor(index: index, code: "FR")
+            languageEditor(index: index, code: "IT")
+
+            if let voice = announcements[index]["voiceNote"] as? [String: Any],
+               let rawURL = voice["url"] as? String,
+               let url = URL(string: rawURL) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(words["voice"] ?? "").font(.caption).foregroundStyle(.secondary)
+                    Link(rawURL, destination: url)
+                        .font(.footnote)
+                        .lineLimit(2)
+                    Text(words["voicePreserved"] ?? "")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Button(role: .destructive) {
+                announcements.remove(at: index)
+                status = ""
+            } label: {
+                Label(words["remove"] ?? "", systemImage: "trash")
+            }
+        } header: {
+            Text((announcements[index]["title" + language.rawValue.uppercased()] as? String)
+                .flatMap { $0.isEmpty ? nil : $0 } ?? "\(words["add"] ?? "") #\(index + 1)")
+        }
+    }
+
+    private func languageEditor(index: Int, code: String) -> some View {
+        let label = words[code.lowercased()] ?? code
+        return Group {
+            TextField("\(words["titleField"] ?? "") — \(label)", text: stringBinding(index: index, key: "title\(code)"))
+            VStack(alignment: .leading, spacing: 5) {
+                Text("\(words["body"] ?? "") — \(label)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextEditor(text: stringBinding(index: index, key: "body\(code)"))
+                    .frame(minHeight: 90)
+            }
+        }
+    }
+
+    private func stringBinding(index: Int, key: String) -> Binding<String> {
+        Binding(
+            get: { announcements.indices.contains(index) ? announcements[index][key] as? String ?? "" : "" },
+            set: { value in
+                guard announcements.indices.contains(index) else { return }
+                announcements[index][key] = value
+                status = ""
+            }
+        )
+    }
+
+    private func expiryEnabledBinding(index: Int) -> Binding<Bool> {
+        Binding(
+            get: {
+                guard announcements.indices.contains(index),
+                      let value = announcements[index]["expiresOn"] as? String else { return false }
+                return !value.isEmpty
+            },
+            set: { enabled in
+                guard announcements.indices.contains(index) else { return }
+                if enabled {
+                    announcements[index]["expiresOn"] = announcements[index]["date"] as? String ?? dateString(Date())
+                } else {
+                    announcements[index].removeValue(forKey: "expiresOn")
+                }
+                status = ""
+            }
+        )
+    }
+
+    private func dateBinding(index: Int, key: String) -> Binding<Date> {
+        Binding(
+            get: {
+                guard announcements.indices.contains(index),
+                      let value = announcements[index][key] as? String,
+                      let date = parseDate(value) else { return Date() }
+                return date
+            },
+            set: { date in
+                guard announcements.indices.contains(index) else { return }
+                announcements[index][key] = dateString(date)
+                status = ""
+            }
+        )
+    }
+
+    private func dateString(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    private func parseDate(_ value: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: String(value.prefix(10)))
+    }
+
+    private func addAnnouncement() {
+        announcements.append([
+            "id": "announcement-\(UUID().uuidString)",
+            "date": dateString(Date()),
+            "titleAR": "", "titleEN": "", "titleFR": "", "titleIT": "",
+            "bodyAR": "", "bodyEN": "", "bodyFR": "", "bodyIT": ""
+        ])
+        status = ""
+    }
+
+    @MainActor
+    private func load() async {
+        guard backend.isPriest else {
+            status = "Priest access required."
+            return
+        }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            var raw = try await backend.loadSiteContent(key: "announcements")
+            if raw == nil, let url = Bundle.main.url(forResource: "announcements", withExtension: "json") {
+                raw = try String(contentsOf: url, encoding: .utf8)
+            }
+            guard let raw, let data = raw.data(using: .utf8),
+                  let decoded = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw ParishBackendError.invalidSiteContent
+            }
+            payload = decoded
+            announcements = decoded["announcements"] as? [[String: Any]] ?? []
+            loaded = true
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func save() async {
+        guard backend.isPriest else { status = "Priest access required."; return }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            payload["announcements"] = announcements
+            let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+            guard let json = String(data: data, encoding: .utf8) else {
+                throw ParishBackendError.invalidSiteContent
+            }
+            try await backend.saveSiteContent(key: "announcements", json: json)
+            status = words["saved"] ?? "Saved."
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+}
