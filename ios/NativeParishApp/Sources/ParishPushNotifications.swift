@@ -56,17 +56,19 @@ final class ParishPushManager: ObservableObject {
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+            let savedPreferences = UserDefaults.standard.dictionary(forKey: "parish.notificationPreferences") as? [String: Bool] ?? [:]
+            let notificationPreferences: [String: Bool] = [
+                "announcements": savedPreferences["announcements"] ?? true,
+                "massSchedule": savedPreferences["massSchedule"] ?? true,
+                "parishLife": savedPreferences["parishLife"] ?? false,
+                "prayerReplies": savedPreferences["prayerReplies"] ?? true
+            ]
             let body: [String: Any] = [
                 "uid": user.uid,
                 "token": token,
                 "platform": "ios",
                 "language": ["ar", "en", "fr", "it"].contains(language) ? language : "en",
-                "preferences": [
-                    "announcements": true,
-                    "massSchedule": true,
-                    "parishLife": false,
-                    "prayerReplies": true
-                ]
+                "preferences": notificationPreferences
             ]
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
             let (data, response) = try await URLSession.shared.data(for: request)
