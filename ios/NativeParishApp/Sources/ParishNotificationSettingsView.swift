@@ -1,5 +1,10 @@
 import SwiftUI
 
+private struct ParishNotificationPreferenceRow: Identifiable {
+    let id: String
+    let label: String
+}
+
 struct ParishNotificationSettingsView: View {
     let language: ParishLanguage
     @EnvironmentObject private var backend: ParishBackend
@@ -17,13 +22,13 @@ struct ParishNotificationSettingsView: View {
     private func word(_ en: String, _ ar: String, _ fr: String, _ it: String) -> String {
         switch language { case .arabic: return ar; case .french: return fr; case .italian: return it; case .english: return en }
     }
-    private var rows: [(String, String)] {
+    private var rows: [ParishNotificationPreferenceRow] {
         [
-            ("announcements", word("Priest announcements", "إعلانات كاهن الرعية", "Annonces du curé", "Avvisi del parroco")),
-            ("massSchedule", word("Mass schedule updates", "تحديثات مواعيد القداديس", "Mises à jour des horaires des messes", "Aggiornamenti degli orari delle Messe")),
-            ("parishLife", word("Parish life, activities and videos", "حياة الرعية والنشاطات والفيديوهات", "Vie paroissiale, activités et vidéos", "Vita parrocchiale, attività e video")),
-            ("prayerReplies", word("Replies to prayer requests", "الردود على طلبات الصلاة", "Réponses aux intentions de prière", "Risposte alle intenzioni di preghiera")),
-            ("reminders", word("Personal reminders", "التذكيرات الشخصية", "Rappels personnels", "Promemoria personali"))
+            ParishNotificationPreferenceRow(id: "announcements", label: word("Priest announcements", "إعلانات كاهن الرعية", "Annonces du curé", "Avvisi del parroco")),
+            ParishNotificationPreferenceRow(id: "massSchedule", label: word("Mass schedule updates", "تحديثات مواعيد القداديس", "Mises à jour des horaires des messes", "Aggiornamenti degli orari delle Messe")),
+            ParishNotificationPreferenceRow(id: "parishLife", label: word("Parish life, activities and videos", "حياة الرعية والنشاطات والفيديوهات", "Vie paroissiale, activités et vidéos", "Vita parrocchiale, attività e video")),
+            ParishNotificationPreferenceRow(id: "prayerReplies", label: word("Replies to prayer requests", "الردود على طلبات الصلاة", "Réponses aux intentions de prière", "Risposte alle intenzioni di preghiera")),
+            ParishNotificationPreferenceRow(id: "reminders", label: word("Personal reminders", "التذكيرات الشخصية", "Rappels personnels", "Promemoria personali"))
         ]
     }
 
@@ -31,8 +36,8 @@ struct ParishNotificationSettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    ForEach(rows, id: \.0) { key, label in
-                        Toggle(label, isOn: binding(for: key))
+                    ForEach(rows) { row in
+                        Toggle(row.label, isOn: binding(for: row.id))
                             .tint(ParishPalette.gold)
                     }
                 } header: {
