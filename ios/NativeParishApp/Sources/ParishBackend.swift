@@ -44,7 +44,13 @@ final class ParishBackend: ObservableObject {
     }
 
     func loadSiteContent(key: String) async throws -> String? {
-        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        if !isConfigured {
+            if key == "prayers" {
+                let data = try JSONSerialization.data(withJSONObject: bundledPrayerLibrary(), options: [.prettyPrinted, .sortedKeys])
+                return String(data: data, encoding: .utf8)
+            }
+            throw ParishBackendError.firebaseNotConfigured
+        }
         let snapshot = try await Firestore.firestore()
             .collection("siteContent")
             .document(key)
