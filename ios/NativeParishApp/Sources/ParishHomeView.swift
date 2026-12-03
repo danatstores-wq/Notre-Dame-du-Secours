@@ -184,7 +184,9 @@ private struct ParishSectionView: View {
                     .font(.title2.bold())
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                if section == .bible {
+                if section == .ourChurch {
+                    ParishOurChurchView(language: language)
+                } else if section == .bible {
                     ParishBibleView(language: language)
                 } else if section == .rosary {
                     ParishRosaryView(language: language)
