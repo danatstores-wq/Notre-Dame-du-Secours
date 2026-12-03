@@ -106,4 +106,45 @@ The section view currently displays fetched content as a JSON integration previe
 
 ## 12. Build state after Firebase integration
 
-An initial macOS simulator workflow run completed successfully for the first SwiftUI shell. Subsequent commits added Firebase dependencies and the read-only backend; a new simulator build was queued for the latest branch state. Do not claim the Firebase-integrated revision has compiled until that latest run completes successfully.
+An initial macOS simulator workflow run completed successfully for the first SwiftUI shell. Subsequent commits added Firebase dependencies and the read-only backend; a new simulator build was queued for the latest branch state. Do not claim the Firebase-integrated revision has compiled until that latest run completes successfully.## 7. App Store readiness gaps found in the tracked repository
+
+- No privacy-policy page or privacy-policy URL was found in the tracked repository during the audit. An external policy may exist separately; that has not been verified.
+- No support URL or App Store support page was found in the tracked repository during the audit.
+- No web app manifest or service-worker registration was found in the tracked repository. These are not prerequisites for a native App Store app, but the README's PWA description should not be taken as proof that offline PWA behavior exists.
+- App Store metadata, privacy disclosures, age-rating answers, screenshots, review notes, and a suitable review account still need preparation.
+- A minimal website wrapper may be rejected under App Review Guideline 4.2; the native app needs a complete, useful experience and real device testing.
+
+## 8. Approved direction and current native implementation
+
+The user approved a separate native Swift iOS app. The work is isolated on `ios-preparation`; Android remains separate.
+
+Implemented in `ios/NativeParishApp/`:
+
+- SwiftUI app foundation, XcodeGen project, iOS 16 deployment target, and bundle ID `com.notredamedusecours.parish`.
+- Dark navy/gold dashboard with Arabic, English, French, and Italian language selection and Arabic right-to-left layout.
+- Native section navigation for the ten parish features.
+- Firebase Core, Authentication, and Firestore package dependencies.
+- Firebase configuration lookup from local `Config/GoogleService-Info.plist`; the actual file is not committed.
+- Existing email/password sign-in and account creation, with email verification.
+- Read-only reads from the existing `siteContent/{key}.payload` documents and signed-in user's own prayer requests.
+- Bundled multilingual prayer library, retaining defaults and merging saved edits and custom prayers/categories by ID.
+- A native expandable prayer library UI showing categories and prayers in the selected language.
+- A manual iOS Simulator workflow on pushes to `ios-preparation`, with concurrency control to keep the latest build.
+
+The remaining CMS content sections still display a technical JSON preview. The following are not yet implemented: prayer-request submission, replies presentation, priest administration, Bible/Rosary rendering, saints calendar, candle feature, APNs registration and notification inbox, ImageKit media, native voice recording, App Store assets, signing, TestFlight, and submission.
+
+## 9. Existing backend map and security
+
+The current Firestore rules were inspected. They permit public reads of `siteContent`, restrict prayer request reads to the owner or verified priest, require verified users for submissions, restrict privileged updates/deletes to the verified priest, and permit users to register their own `ios` device records. The exact observed schema is recorded in `ios/FIREBASE_DATA_MAP.md`.
+
+The current app reads from the existing Firebase project. No Firebase project, Firestore rules, or production settings were changed. The existing notification worker's APNs path remains in source; live APNs environment values are not verified. The ImageKit worker and notification worker remain separate and untouched.
+
+## 10. Build verification
+
+The initial SwiftUI shell completed a successful macOS iOS Simulator build. After Firebase dependencies, account screens, prayer library resources, and Firestore integration were added, a new build was queued on the latest branch revision. The latest Firebase-integrated revision must not be called build-verified until that run completes successfully.
+
+No iPhone device build, signing, TestFlight upload, App Store submission, Pages deployment, or Cloudflare deployment has occurred.
+
+## 11. Scope verification
+
+The branch comparison is checked against `main` before any future merge. All current differences are confined to the iOS workflow and the `ios/` directory. The branch remains ahead of `main`; no merge is authorized. Android source/configuration, Firebase production configuration, Cloudflare Workers, and deployment workflows remain unchanged.
