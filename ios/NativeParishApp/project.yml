@@ -26,6 +26,7 @@ targets:
       - path: Sources
     resources:
       - path: ../../src/data/prayers.json
+      - path: ../../src/data/mass-schedule.json
       - path: ../../src/data/rosary.json
       - path: ../../src/data/saints-calendar/2026.json
       - path: ../../src/data/saints-calendar/2027.json
