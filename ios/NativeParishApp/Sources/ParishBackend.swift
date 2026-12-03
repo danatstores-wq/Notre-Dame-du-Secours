@@ -170,6 +170,27 @@ final class ParishBackend: ObservableObject {
         ])
     }
 
+    func notifyPrayerReply(id: String) async -> Bool {
+        guard let user = Auth.auth().currentUser,
+              user.email?.lowercased() == "notredamedusecours5@gmail.com" else { return false }
+        do {
+            try await user.reload()
+            guard Auth.auth().currentUser?.isEmailVerified == true else { return false }
+            let idToken = try await user.getIDToken()
+            let url = URL(string: "https://notre-dame-du-secours-api.notredamedusecours5.workers.dev/notify-prayer-reply")!
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \\(idToken)", forHTTPHeaderField: "Authorization")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["requestId": id])
+            let (_, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return false }
+            return (200..<300).contains(http.statusCode)
+        } catch {
+            return false
+        }
+    }
+
     func setPrayerRequestBlocked(userId: String, blocked: Bool) async throws {
         try await requireVerifiedPriest()
         guard !userId.isEmpty else { throw ParishBackendError.invalidPrayerRequest }
