@@ -165,6 +165,27 @@ final class ParishBackend: ObservableObject {
         return String(data: data, encoding: .utf8)
     }
 
+    /// Publishes a visual-editor payload to the existing siteContent/{key}.payload contract.
+    /// This client-side gate complements (and does not replace) the Firestore security rules.
+    func saveSiteContent(key: String, json: String) async throws {
+        try await requireVerifiedPriest()
+        let allowedKeys: Set<String> = ["massSchedule", "announcements", "prayers", "parishLife", "faithContent"]
+        guard allowedKeys.contains(key),
+              let data = json.data(using: .utf8),
+              let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              JSONSerialization.isValidJSONObject(payload) else {
+            throw ParishBackendError.invalidSiteContent
+        }
+        try await Firestore.firestore()
+            .collection("siteContent")
+            .document(key)
+            .setData([
+                "payload": payload,
+                "updatedAt": FieldValue.serverTimestamp(),
+                "updatedBy": Auth.auth().currentUser?.uid ?? ""
+            ], merge: true)
+    }
+
     func loadMyPrayerRequests() async throws -> String {
         guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
         guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
@@ -413,6 +434,7 @@ enum ParishBackendError: LocalizedError {
     case prayerRequestsBlocked
     case priestAccessRequired
     case invalidPrayerReply
+    case invalidSiteContent
 
     var errorDescription: String? {
         switch self {
@@ -434,6 +456,8 @@ enum ParishBackendError: LocalizedError {
             return "Only the verified parish priest can manage prayer requests."
         case .invalidPrayerReply:
             return "Enter a reply of up to 3,000 characters."
+        case .invalidSiteContent:
+            return "The content could not be saved. Check the editor data and try again."
         }
     }
 }
