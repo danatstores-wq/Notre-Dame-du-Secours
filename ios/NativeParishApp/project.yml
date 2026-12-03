@@ -3,6 +3,10 @@ options:
   bundleIdPrefix: com.notredamedusecours
   deploymentTarget:
     iOS: "16.0"
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    from: 11.0.0
 settings:
   base:
     SWIFT_VERSION: "5.9"
