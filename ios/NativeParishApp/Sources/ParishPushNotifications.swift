@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import UIKit
 import UserNotifications
 import FirebaseAuth
@@ -8,6 +9,7 @@ final class ParishPushManager: ObservableObject {
     @Published private(set) var statusMessage = ""
 
     func enable(language: ParishLanguage) async {
+        UserDefaults.standard.set(language.rawValue, forKey: "parish.language")
         guard let user = Auth.auth().currentUser else {
             statusMessage = "Please sign in before enabling notifications."
             return
