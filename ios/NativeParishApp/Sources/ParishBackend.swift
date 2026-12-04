@@ -159,7 +159,7 @@ final class ParishBackend: ObservableObject {
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("Bearer \\(idToken)", forHTTPHeaderField: "Authorization")
+            request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
             request.httpBody = try JSONSerialization.data(withJSONObject: ["action": "read", "ids": Array(safeIDs)])
             let (_, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
