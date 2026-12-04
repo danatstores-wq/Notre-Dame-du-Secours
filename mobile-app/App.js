@@ -348,7 +348,7 @@ export default function App() {
                         massDate: reminder.date || null,
                       },
                     },
-                    trigger: fireAt,
+                    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt },
                   });
                   const detail = JSON.stringify({ requestId: message.requestId, success: true });
                   webViewRef.current?.injectJavaScript(
