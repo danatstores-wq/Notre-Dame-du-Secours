@@ -332,7 +332,7 @@ export default function App() {
                   }
                   const pending = await Notifications.getAllScheduledNotificationsAsync();
                   for (const notification of pending) {
-                    if (notification.content?.data?.reminderId === reminder.id) {
+                    if (notification.content?.data?.reminderEventId === reminder.eventId) {
                       await Notifications.cancelScheduledNotificationAsync(notification.identifier);
                     }
                   }
@@ -344,6 +344,7 @@ export default function App() {
                       data: {
                         type: 'personal_reminder',
                         reminderId: reminder.id,
+                        reminderEventId: reminder.eventId,
                         section: reminder.section || 'massSchedule',
                         massDate: reminder.date || null,
                       },
