@@ -79,7 +79,10 @@ final class ParishBackend: ObservableObject {
         let collection = Firestore.firestore().collection("users").document(user.uid).collection("notificationInbox")
         let batch = Firestore.firestore().batch()
         for id in safeIDs {
-            batch.updateData(["read": true], forDocument: collection.document(id))
+            batch.updateData([
+                "read": true,
+                "readAt": FieldValue.serverTimestamp()
+            ], forDocument: collection.document(id))
         }
         try await batch.commit()
 
