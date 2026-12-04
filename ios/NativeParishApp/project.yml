@@ -24,19 +24,27 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-    resources:
       - path: ../../src/data/prayers.json
+        buildPhase: resources
       - path: ../../src/data/mass-schedule.json
+        buildPhase: resources
       - path: ../../src/data/announcements.json
+        buildPhase: resources
       - path: ../../src/data/rosary.json
+        buildPhase: resources
       - path: ../../src/data/saints-calendar/2026.json
+        buildPhase: resources
       - path: ../../src/data/saints-calendar/2027.json
+        buildPhase: resources
       - path: ../../bibles/ar
         type: folder
+        buildPhase: resources
       - path: ../../assets/audio
         type: folder
+        buildPhase: resources
       - path: Config
         type: folder
+        buildPhase: resources
     dependencies:
       - package: Firebase
         product: FirebaseCore
