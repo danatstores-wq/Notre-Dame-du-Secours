@@ -254,8 +254,12 @@ private struct RosaryStep: Identifiable {
 @MainActor
 private final class RosaryAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published private(set) var isPlaying = false
+    @Published private(set) var isPaused = false
+    @Published private(set) var currentTime: Double = 0
+    @Published private(set) var duration: Double = 0
     private var player: AVAudioPlayer?
     private var continuation: CheckedContinuation<Void, Error>?
+    private var progressTimer: Timer?
 
     func play(url: URL) async throws {
         stop()
@@ -268,7 +272,11 @@ private final class RosaryAudioPlayer: NSObject, ObservableObject, AVAudioPlayer
                 let audio = try AVAudioPlayer(contentsOf: url)
                 player = audio
                 audio.delegate = self
+                duration = audio.duration
+                currentTime = 0
+                isPaused = false
                 isPlaying = audio.play()
+                if isPlaying { startProgressTimer() }
                 if !isPlaying { finish(error: RosaryPlaybackError.failed) }
             } catch {
                 finish(error: error)
@@ -276,10 +284,36 @@ private final class RosaryAudioPlayer: NSObject, ObservableObject, AVAudioPlayer
         }
     }
 
+    func pause() {
+        guard let player, isPlaying else { return }
+        player.pause()
+        isPlaying = false
+        isPaused = true
+        refreshProgress()
+    }
+
+    func resume() {
+        guard let player, isPaused else { return }
+        isPlaying = player.play()
+        isPaused = false
+        if isPlaying { startProgressTimer() }
+    }
+
+    func seek(to time: Double) {
+        guard let player else { return }
+        player.currentTime = min(max(0, time), player.duration)
+        refreshProgress()
+    }
+
     func stop() {
+        progressTimer?.invalidate()
+        progressTimer = nil
         player?.stop()
         player = nil
         isPlaying = false
+        isPaused = false
+        currentTime = 0
+        duration = 0
         let pending = continuation
         continuation = nil
         pending?.resume(throwing: CancellationError())
@@ -294,9 +328,31 @@ private final class RosaryAudioPlayer: NSObject, ObservableObject, AVAudioPlayer
         finish(error: error ?? RosaryPlaybackError.failed)
     }
 
+    private func startProgressTimer() {
+        progressTimer?.invalidate()
+        progressTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshProgress() }
+        }
+    }
+
+    private func refreshProgress() {
+        guard let player else { return }
+        currentTime = player.currentTime
+        duration = player.duration
+        if player.currentTime >= player.duration && !player.isPlaying && !isPaused {
+            progressTimer?.invalidate()
+            progressTimer = nil
+        }
+    }
+
     private func finish(error: Error?) {
+        progressTimer?.invalidate()
+        progressTimer = nil
         player = nil
         isPlaying = false
+        isPaused = false
+        currentTime = 0
+        duration = 0
         let pending = continuation
         continuation = nil
         if let error { pending?.resume(throwing: error) } else { pending?.resume() }
@@ -444,17 +500,38 @@ struct ParishRosaryView: View {
             .background(BiblePalette.background, in: RoundedRectangle(cornerRadius: 14))
 
             if step.audioFile != nil {
-                HStack(spacing: 10) {
-                    Button {
-                        playCurrentAudio()
-                    } label: {
-                        Label(audio.isPlaying ? word("جارٍ التشغيل", "Lecture", "Riproduzione", "Playing") : word("تشغيل الصلاة", "Écouter", "Ascolta", "Play prayer"), systemImage: audio.isPlaying ? "waveform" : "play.fill")
+                VStack(spacing: 8) {
+                    Slider(value: Binding(
+                        get: { audio.currentTime },
+                        set: { audio.seek(to: $0) }
+                    ), in: 0...max(audio.duration, 1))
+                    .tint(BiblePalette.gold)
+                    HStack {
+                        Text(audioTime(audio.currentTime))
+                        Spacer()
+                        Text(audioTime(audio.duration))
                     }
-                    .buttonStyle(.bordered).tint(BiblePalette.gold)
-                    Button { audio.stop() } label: {
-                        Label(word("إيقاف", "Arrêter", "Ferma", "Stop"), systemImage: "stop.fill")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(BiblePalette.muted)
+                    HStack(spacing: 10) {
+                        Button {
+                            if audio.isPaused { audio.resume() }
+                            else if audio.isPlaying { audio.pause() }
+                            else { playCurrentAudio() }
+                        } label: {
+                            Label(
+                                audio.isPlaying ? word("إيقاف مؤقت", "Pause", "Pausa", "Pause") :
+                                    audio.isPaused ? word("استئناف", "Reprendre", "Riprendi", "Resume") :
+                                    word("تشغيل الصلاة", "Écouter", "Ascolta", "Play prayer"),
+                                systemImage: audio.isPlaying ? "pause.fill" : "play.fill"
+                            )
+                        }
+                        .buttonStyle(.bordered).tint(BiblePalette.gold)
+                        Button { audio.stop() } label: {
+                            Label(word("إيقاف", "Arrêter", "Ferma", "Stop"), systemImage: "stop.fill")
+                        }
+                        .buttonStyle(.bordered).tint(BiblePalette.gold)
                     }
-                    .buttonStyle(.bordered).tint(BiblePalette.gold)
                 }
             }
 
@@ -679,6 +756,12 @@ struct ParishRosaryView: View {
             throw RosaryPlaybackError.missing
         }
         return url
+    }
+
+    private func audioTime(_ seconds: Double) -> String {
+        guard seconds.isFinite && seconds >= 0 else { return "0:00" }
+        let total = Int(seconds.rounded(.down))
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     private func playCurrentAudio() {
