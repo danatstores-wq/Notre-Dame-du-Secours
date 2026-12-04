@@ -222,10 +222,10 @@ struct ParishBibleView: View {
 
     private var localizedError: String {
         switch language {
-        case .arabic: return "تعذّر تحميل هذا الإصحاح. تحقّق من اتصال الإنترنت وحاول مجدداً."
-        case .french: return "Impossible de charger ce chapitre. Vérifiez votre connexion et réessayez."
-        case .italian: return "Impossibile caricare il capitolo. Controlla la connessione e riprova."
-        case .english: return "Could not load this chapter. Check your internet connection and try again."
+        case .arabic: return "تعذّر تحميل هذا الإصحاح. حاول مجدداً."
+        case .french: return "Impossible de charger ce chapitre. Veuillez réessayer."
+        case .italian: return "Impossibile caricare il capitolo. Riprova."
+        case .english: return "Could not load this chapter. Please try again."
         }
     }
 }
