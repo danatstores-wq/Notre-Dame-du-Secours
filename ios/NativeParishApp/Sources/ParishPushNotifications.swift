@@ -7,8 +7,10 @@ import FirebaseAuth
 @MainActor
 final class ParishPushManager: ObservableObject {
     @Published private(set) var statusMessage = ""
+    @Published private(set) var isRegistered = false
 
     func enable(language: ParishLanguage) async {
+        isRegistered = false
         UserDefaults.standard.set(language.rawValue, forKey: "parish.language")
         guard let user = Auth.auth().currentUser else {
             statusMessage = "Please sign in before enabling notifications."
@@ -34,6 +36,7 @@ final class ParishPushManager: ObservableObject {
     }
 
     func setRegistrationFailure(_ error: Error) {
+        isRegistered = false
         statusMessage = "Apple push registration failed: \(error.localizedDescription)"
     }
 
@@ -76,8 +79,10 @@ final class ParishPushManager: ObservableObject {
                 let message = String(data: data, encoding: .utf8) ?? "Notification registration failed."
                 throw ParishPushError.registrationFailed(message)
             }
+            isRegistered = true
             statusMessage = "This iPhone is registered for parish notifications."
         } catch {
+            isRegistered = false
             statusMessage = error.localizedDescription
         }
     }
