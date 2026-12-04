@@ -18,6 +18,7 @@ struct ParishHomeView: View {
     @State private var showFavorites = false
     @State private var showNotificationSettings = false
     @State private var showPriestBoard = false
+    @State private var showSettings = false
 
     private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)]
 
@@ -73,6 +74,7 @@ struct ParishHomeView: View {
             }
         }
         .environment(\.layoutDirection, appState.language.isRightToLeft ? .rightToLeft : .leftToRight)
+        .environment(\.dynamicTypeSize, appState.textSize.dynamicTypeSize)
         .sheet(isPresented: $showProfile) {
             ParishAuthView()
                 .environmentObject(appState)
@@ -94,6 +96,11 @@ struct ParishHomeView: View {
             ParishNotificationSettingsView(language: appState.language)
                 .environmentObject(backend)
                 .environmentObject(pushManager)
+                .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $showSettings) {
+            ParishSettingsView(language: appState.language)
+                .environmentObject(appState)
                 .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $showPriestBoard) {
@@ -178,6 +185,15 @@ struct ParishHomeView: View {
                 .accessibilityLabel(appState.language == .arabic ? "لوحة تحكم الكاهن" : appState.language == .french ? "Tableau du curé" : appState.language == .italian ? "Pannello del parroco" : "Priest Control Board")
             }
             Menu {
+                Button {
+                    showSettings = true
+                } label: {
+                    Label(
+                        appState.language == .arabic ? "إعدادات التطبيق" : appState.language == .french ? "Paramètres de l’application" : appState.language == .italian ? "Impostazioni app" : "App settings",
+                        systemImage: "textformat.size"
+                    )
+                }
+                Divider()
                 ForEach(ParishLanguage.allCases) { language in
                     Button {
                         appState.language = language
