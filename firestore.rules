@@ -93,9 +93,11 @@ service cloud.firestore {
           && resource.data.userId == request.auth.uid
         );
 
-      // Only the priest can modify or delete prayer requests.
-
-      allow update, delete: if isPriest();
+      // Only the priest can modify prayer requests. A signed-in owner may
+      // delete their own request as part of account deletion.
+      allow update: if isPriest();
+      allow delete: if isPriest()
+        || (request.auth != null && resource.data.userId == request.auth.uid);
     }
 
     // ==========================================
@@ -128,7 +130,9 @@ service cloud.firestore {
         && request.resource.data.read == true
         && request.resource.data.readAt is timestamp;
 
-      allow delete: if isPriest();
+      // The owner may delete their own inbox records during account deletion.
+      allow delete: if isPriest()
+        || (request.auth != null && request.auth.uid == userId);
     }
 
     // ==========================================
@@ -218,7 +222,9 @@ service cloud.firestore {
           && (!('language' in request.resource.data) || request.resource.data.language in ['ar', 'en', 'fr', 'it'])
         );
 
-      allow delete: if isPriest();
+      // Allow an account owner to remove their own profile during account deletion.
+      allow delete: if isPriest()
+        || (request.auth != null && request.auth.uid == userId);
     }
 
     // ==========================================
