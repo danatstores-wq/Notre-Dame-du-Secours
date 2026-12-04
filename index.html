@@ -2151,16 +2151,17 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
 
 
     const settingsLabels={
-      ar:{title:'الإعدادات',back:'رجوع',language:'لغة التطبيق',size:'حجم النص',small:'صغير',normal:'عادي',large:'كبير',privacy:'إشعار الخصوصية',privacyPending:'سيتم نشر إشعار الخصوصية بعد اعتماده من الرعية. التسجيل مطلوب فقط لإرسال طلب صلاة.'},
-      fr:{title:'Paramètres',back:'Retour',language:'Langue de l’application',size:'Taille du texte',small:'Petit',normal:'Normal',large:'Grand',privacy:'Avis de confidentialité',privacyPending:'La notice de confidentialité sera publiée après approbation de la paroisse. Un compte est requis uniquement pour envoyer une intention de prière.'},
-      it:{title:'Impostazioni',back:'Indietro',language:'Lingua dell’app',size:'Dimensione del testo',small:'Piccolo',normal:'Normale',large:'Grande',privacy:'Informativa sulla privacy',privacyPending:'L’informativa sarà pubblicata dopo l’approvazione della parrocchia. L’account è richiesto soltanto per inviare un’intenzione di preghiera.'}
+      ar:{title:'الإعدادات',back:'رجوع',language:'لغة التطبيق',size:'حجم النص',small:'صغير',normal:'عادي',large:'كبير',privacy:'الخصوصية والشروط',privacyPending:'سياسة الخصوصية وشروط الاستخدام وحذف الحساب متاحة هنا.'},
+      en:{title:'Settings',back:'Back',language:'App language',size:'Text size',small:'Small',normal:'Normal',large:'Large',privacy:'Privacy and terms',privacyPending:'Read the Privacy Policy, Terms of Use, or request account deletion.'},
+      fr:{title:'Paramètres',back:'Retour',language:'Langue de l’application',size:'Taille du texte',small:'Petit',normal:'Normal',large:'Grand',privacy:'Confidentialité et conditions',privacyPending:'Consultez la politique de confidentialité, les conditions ou demandez la suppression du compte.'},
+      it:{title:'Impostazioni',back:'Indietro',language:'Lingua dell’app',size:'Dimensione del testo',small:'Piccolo',normal:'Normale',large:'Grande',privacy:'Privacy e condizioni',privacyPending:'Consulta l’informativa privacy, i termini di utilizzo o richiedi la cancellazione dell’account.'}
     };
     function openSettings(){
       document.getElementById('home-view').classList.add('hidden');document.getElementById('settings-screen').classList.add('visible');document.getElementById('bottom-nav').style.display='none';renderSettings();
     }
     function renderSettings(){
       const l=settingsLabels[currentLang],size=localStorage.getItem('parish-text-size')||'normal';document.getElementById('settings-title').textContent=l.title;document.getElementById('settings-back').textContent=l.back;
-      document.getElementById('settings-content').innerHTML='<article class="schedule-entry"><strong>'+l.language+'</strong><p style="margin-top:8px">'+({ar:'العربية',fr:'Français',it:'Italiano',en:'English'}[currentLang])+'</p><select class="feature-tab" aria-label="'+l.language+'" onchange="selectLanguage(this.value)"><option value="ar" '+(currentLang==='ar'?'selected':'')+'>العربية</option><option value="fr" '+(currentLang==='fr'?'selected':'')+'>Français</option><option value="it" '+(currentLang==='it'?'selected':'')+'>Italiano</option><option value="en" '+(currentLang==='en'?'selected':'')+'>English</option></select></article><article class="schedule-entry"><strong>'+l.size+'</strong><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+[['small',l.small],['normal',l.normal],['large',l.large]].map(([v,t])=>'<button class="feature-tab '+(size===v?'active':'')+'" onclick="setTextSize(\''+v+'\')">'+t+'</button>').join('')+'</div></article><article class="schedule-entry"><strong>'+l.privacy+'</strong><p style="line-height:1.8;margin-top:8px">'+l.privacyPending+'</p></article>';
+      document.getElementById('settings-content').innerHTML='<article class="schedule-entry"><strong>'+l.language+'</strong><p style="margin-top:8px">'+({ar:'العربية',fr:'Français',it:'Italiano',en:'English'}[currentLang])+'</p><select class="feature-tab" aria-label="'+l.language+'" onchange="selectLanguage(this.value)"><option value="ar" '+(currentLang==='ar'?'selected':'')+'>العربية</option><option value="fr" '+(currentLang==='fr'?'selected':'')+'>Français</option><option value="it" '+(currentLang==='it'?'selected':'')+'>Italiano</option><option value="en" '+(currentLang==='en'?'selected':'')+'>English</option></select></article><article class="schedule-entry"><strong>'+l.size+'</strong><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">'+[['small',l.small],['normal',l.normal],['large',l.large]].map(([v,t])=>'<button class="feature-tab '+(size===v?'active':'')+'" onclick="setTextSize(\''+v+'\')">'+t+'</button>').join('')+'</div></article><article class="schedule-entry"><strong>'+l.privacy+'</strong><p style="line-height:1.8;margin-top:8px">'+l.privacyPending+'</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="feature-tab" href="privacy.html" target="_blank" rel="noopener">Privacy Policy / الخصوصية</a><a class="feature-tab" href="terms.html" target="_blank" rel="noopener">Terms / الشروط</a><a class="feature-tab" href="delete-account.html" target="_blank" rel="noopener">Delete Account / حذف الحساب</a></div></article>';
     }
     function setTextSize(size){localStorage.setItem('parish-text-size',size);document.documentElement.dataset.textSize=size;renderSettings();}
 
@@ -2205,7 +2206,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, setPersistence, browserLocalPersistence, browserSessionPersistence, EmailAuthProvider, reauthenticateWithCredential, deleteUser } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, addDoc, getDocs, query, orderBy, where, deleteDoc, onSnapshot, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 
@@ -2312,6 +2313,7 @@ function profileShell(){
     <input id="parish-profile-name" maxlength="80" value="${safe(currentUser.displayName||"")}" placeholder="${t.name}" style="padding:11px;border-radius:9px;border:1px solid var(--gold);font:inherit">
     <button class="feature-tab" type="submit">${t.saveProfile}</button>
    </form>
+   <section class="schedule-entry" style="margin-top:16px"><h3 style="color:var(--gold-light);margin-bottom:8px">${({ar:"حذف الحساب",en:"Delete account",fr:"Supprimer le compte",it:"Elimina account"}[currentLang]||"Delete account")}</h3><p style="color:#e8d5a9;font-size:.84rem;line-height:1.7">${({ar:"سيؤدي ذلك إلى حذف حسابك وملفك الشخصي وطلبات الصلاة وسجلات الإشعارات والأجهزة المرتبطة به.",en:"This permanently deletes your account, profile, prayer requests, notification records, and registered devices.",fr:"Cette action supprime définitivement votre compte, votre profil, vos intentions de prière, vos notifications et vos appareils enregistrés.",it:"Questa operazione elimina definitivamente account, profilo, intenzioni di preghiera, notifiche e dispositivi registrati."}[currentLang]||"This permanently deletes your account and associated data.")}</p><input id="parish-delete-password" type="password" autocomplete="current-password" placeholder="${({ar:"أدخل كلمة المرور لتأكيد الحذف",en:"Enter your password to confirm deletion",fr:"Saisissez votre mot de passe pour confirmer",it:"Inserisci la password per confermare"}[currentLang]||"Enter your password")}" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--gold);background:#07152c;color:#fff;font:inherit;margin-top:10px"><button class="feature-tab" id="parish-delete-account-button" type="button" style="width:100%;margin-top:8px;background:#6b2525;border-color:#d98b8b;color:#fff">${({ar:"حذف حسابي نهائياً",en:"Permanently delete my account",fr:"Supprimer définitivement mon compte",it:"Elimina definitivamente il mio account"}[currentLang]||"Permanently delete my account")}</button><p style="font-size:.78rem;color:#d8c99e;margin-top:7px"><a href="delete-account.html" target="_blank" rel="noopener">${({ar:"تعذّر الدخول؟ اطلب الحذف من هنا.",en:"Unable to sign in? Request deletion here.",fr:"Impossible de vous connecter ? Demandez la suppression ici.",it:"Non riesci ad accedere? Richiedi qui la cancellazione."}[currentLang]||"Request deletion without signing in")}</a></p></section>
    <button class="feature-tab" id="parish-logout-button" style="width:100%;margin-top:10px">${t.logout}</button>
    ${admin?`<section class="schedule-entry" style="margin-top:18px"><h3 style="color:var(--gold-light)">${t.admin}</h3><p style="color:#e8d5a9;font-size:.85rem;margin:6px 0 12px">${t.adminNote}</p>
     <label for="parish-cms-type" style="display:block;margin-bottom:6px">${t.content}</label>
@@ -2329,6 +2331,16 @@ function profileShell(){
    </section>`:""}
    <p id="profile-status" role="status" aria-live="polite" style="line-height:1.7;margin-top:14px;color:#fff0b3"></p>`;
   document.getElementById("parish-logout-button").addEventListener("click",()=>signOut(auth).catch(err=>status(authError(err),true)));
+  document.getElementById("parish-delete-account-button").addEventListener("click",async()=>{
+   const password=document.getElementById("parish-delete-password").value;
+   const messages={ar:{confirm:"هل أنت متأكد؟ سيتم حذف حسابك وبياناتك المرتبطة به نهائياً.",working:"جارٍ حذف الحساب والبيانات المرتبطة…",done:"تم حذف الحساب والبيانات المرتبطة.",password:"أدخل كلمة المرور الحالية لتأكيد الحذف.",error:"تعذر إكمال حذف الحساب."},en:{confirm:"Are you sure? Your account and associated data will be permanently deleted.",working:"Deleting your account and associated data…",done:"Your account and associated data have been deleted.",password:"Enter your current password to confirm deletion.",error:"Account deletion could not be completed."},fr:{confirm:"Confirmez-vous la suppression définitive du compte et des données associées ?",working:"Suppression du compte et des données associées…",done:"Votre compte et les données associées ont été supprimés.",password:"Saisissez votre mot de passe actuel pour confirmer.",error:"La suppression du compte n’a pas pu être terminée."},it:{confirm:"Confermi la cancellazione definitiva dell’account e dei dati associati?",working:"Eliminazione dell’account e dei dati associati…",done:"L’account e i dati associati sono stati eliminati.",password:"Inserisci la password attuale per confermare.",error:"Impossibile completare la cancellazione dell’account."}};
+   const m=messages[currentLang]||messages.en;
+   if(!password){status(m.password,true);return;}
+   if(!confirm(m.confirm))return;
+   const button=document.getElementById("parish-delete-account-button");button.disabled=true;
+   try{status(m.working);await deleteOwnParishAccount(password);status(m.done);profileShell();}
+   catch(err){status(err.message||m.error,true);button.disabled=false;}
+  });
   document.getElementById("parish-profile-form").addEventListener("submit",async e=>{
    e.preventDefault();const name=document.getElementById("parish-profile-name").value.trim();
    if(!name){status(t.enterName,true);return;}
@@ -2342,6 +2354,31 @@ function profileShell(){
    const note=document.createElement("p");note.className="empty-state";note.textContent=t.noAdmin;box.appendChild(note);
   }
  }
+}
+async function deleteOwnParishAccount(password){
+ const user=auth.currentUser;
+ if(!user)throw new Error("Please sign in again before deleting your account.");
+ const provider=user.providerData||[];
+ if(!provider.some(item=>item.providerId==="password"))throw new Error("This account uses a sign-in method that cannot be reauthenticated here. Please use the public account deletion page.");
+ const credential=EmailAuthProvider.credential(user.email,password);
+ await reauthenticateWithCredential(user,credential);
+ const uid=user.uid;
+ // Delete the user's own prayer requests first. The query is constrained to this UID.
+ const requests=await getDocs(query(collection(db,"prayerRequests"),where("userId","==",uid)));
+ const refs=[...requests.docs.map(item=>item.ref)];
+ // Firestore subcollections do not cascade when the parent user document is deleted.
+ for(const sub of ["notificationInbox","devices"]){
+  const snapshot=await getDocs(collection(db,"users",uid,sub));
+  refs.push(...snapshot.docs.map(item=>item.ref));
+ }
+ refs.push(doc(db,"users",uid));
+ for(let start=0;start<refs.length;start+=400){
+  const batch=writeBatch(db);
+  refs.slice(start,start+400).forEach(ref=>batch.delete(ref));
+  await batch.commit();
+ }
+ // Delete the Firebase Authentication identity last, after all Firestore records are removed.
+ await deleteUser(user);
 }
 function authError(err){
  const maps={
