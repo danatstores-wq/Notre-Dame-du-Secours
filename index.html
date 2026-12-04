@@ -907,6 +907,11 @@
       const fireAt=new Date(eventDate.getTime()-Number(leadMinutes)*60000);
       if(fireAt.getTime()<=Date.now()){alert(l.past);return;}
       const reminder={id:eventId+"-"+leadMinutes,eventId,date:item.date,time:item.time,title:item.title,body:item.location||item.date+" "+item.time,fireAt:fireAt.toISOString(),section:item.section,language:currentLang,leadMinutes:Number(leadMinutes)};
+      const previous=parishRemindersGet().filter(x=>x.eventId===eventId);
+      for(const oldReminder of previous){
+        if(window.ReactNativeWebView)await parishReminderRequest("CANCEL_PARISH_REMINDER",oldReminder);
+        else{clearTimeout(window.__parishReminderTimers[oldReminder.id]);delete window.__parishReminderTimers[oldReminder.id];}
+      }
       if(window.ReactNativeWebView){
         const result=await parishReminderRequest("SCHEDULE_PARISH_REMINDER",reminder);
         if(!result.success){alert(l.failed);return;}
@@ -914,7 +919,7 @@
         const scheduled=await parishBrowserReminder(reminder);
         if(!scheduled){alert(l.permission);return;}
       }
-      const items=parishRemindersGet().filter(x=>x.id!==reminder.id);
+      const items=parishRemindersGet().filter(x=>x.eventId!==eventId);
       items.push(reminder);items.sort((a,b)=>new Date(a.fireAt)-new Date(b.fireAt));parishRemindersSave(items);
       renderMassContent();
     }
