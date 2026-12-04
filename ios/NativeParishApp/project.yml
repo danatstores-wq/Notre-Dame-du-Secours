@@ -15,6 +15,7 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_CFBundleDisplayName: Notre-Dame-du-Secours
     INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Allow Notre-Dame-du-Secours to access selected parish photos when needed."
+    INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Allow Notre-Dame-du-Secours to save downloaded parish photos and videos to your Photos library."
     INFOPLIST_KEY_NSMicrophoneUsageDescription: "The parish priest can record voice notes for parish announcements and parish life."
     INFOPLIST_KEY_UIUserInterfaceStyle: Dark
     SWIFT_EMIT_LOC_STRINGS: YES
