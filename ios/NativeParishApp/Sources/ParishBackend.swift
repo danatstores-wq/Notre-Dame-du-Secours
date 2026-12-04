@@ -8,8 +8,11 @@ final class ParishBackend: ObservableObject {
     @Published private(set) var isConfigured = false
     @Published private(set) var email: String?
     @Published private(set) var isEmailVerified = false
+    @Published private(set) var notificationInbox: [ParishNotificationRecord] = []
 
     private var authListener: AuthStateDidChangeListenerHandle?
+    private var notificationListener: ListenerRegistration?
+    private var notificationListenerUID: String?
 
     init() {
         guard ParishFirebase.configure() else { return }
@@ -18,6 +21,11 @@ final class ParishBackend: ObservableObject {
             Task { @MainActor in
                 self?.email = user?.email
                 self?.isEmailVerified = user?.isEmailVerified ?? false
+                if let user, user.isEmailVerified {
+                    self?.startNotificationInboxListener(uid: user.uid)
+                } else {
+                    self?.stopNotificationInboxListener()
+                }
             }
         }
     }
@@ -26,6 +34,45 @@ final class ParishBackend: ObservableObject {
         if let authListener {
             Auth.auth().removeStateDidChangeListener(authListener)
         }
+        notificationListener?.remove()
+    }
+
+    private func startNotificationInboxListener(uid: String) {
+        guard isConfigured, !uid.isEmpty else { return }
+        if notificationListenerUID == uid, notificationListener != nil { return }
+        notificationListener?.remove()
+        notificationListenerUID = uid
+        notificationInbox = []
+        let query = Firestore.firestore()
+            .collection("users").document(uid)
+            .collection("notificationInbox")
+            .order(by: "createdAt", descending: true)
+            .limit(to: 50)
+        notificationListener = query.addSnapshotListener { [weak self] snapshot, error in
+            guard let snapshot, error == nil else { return }
+            Task { @MainActor in
+                self?.notificationInbox = snapshot.documents.map { document in
+                    let data = document.data()
+                    return ParishNotificationRecord(
+                        id: document.documentID,
+                        category: data["category"] as? String ?? "",
+                        section: data["section"] as? String ?? "",
+                        title: data["title"] as? String ?? "",
+                        body: data["body"] as? String ?? "",
+                        createdAt: (data["createdAt"] as? Timestamp)?.dateValue(),
+                        isRead: data["read"] as? Bool ?? false,
+                        data: data["data"] as? [String: String] ?? [:]
+                    )
+                }
+            }
+        }
+    }
+
+    private func stopNotificationInboxListener() {
+        notificationListener?.remove()
+        notificationListener = nil
+        notificationListenerUID = nil
+        notificationInbox = []
     }
 
     func signIn(email: String, password: String) async throws {
@@ -41,6 +88,7 @@ final class ParishBackend: ObservableObject {
         try Auth.auth().signOut()
         email = nil
         isEmailVerified = false
+        stopNotificationInboxListener()
     }
 
     func loadNotificationInbox(limit: Int = 50) async throws -> [ParishNotificationRecord] {
@@ -50,23 +98,36 @@ final class ParishBackend: ObservableObject {
         guard Auth.auth().currentUser?.isEmailVerified == true else {
             throw ParishBackendError.emailVerificationRequired
         }
-        let snapshot = try await Firestore.firestore()
-            .collection("users").document(user.uid)
-            .collection("notificationInbox")
-            .order(by: "createdAt", descending: true)
-            .limit(to: max(1, min(limit, 100)))
-            .getDocuments()
-        return snapshot.documents.map { document in
-            let data = document.data()
+        startNotificationInboxListener(uid: user.uid)
+        return Array(notificationInbox.prefix(max(1, min(limit, 100))))
+    }
+
+    func markSectionNotificationsRead(for section: ParishSection) async throws {
+        let acceptedSections: [String]
+        switch section {
+        case .massSchedule: acceptedSections = ["massSchedule"]
+        case .announcements: acceptedSections = ["announcements"]
+        case .parishLife: acceptedSections = ["parishLife"]
+        case .prayerRequests: acceptedSections = ["prayerRequests", "prayerReplies", "prayer_reply"]
+        default: return
+        }
+        let ids = notificationInbox
+            .filter { !$0.isRead && acceptedSections.contains($0.section) }
+            .map(\\.id)
+        guard !ids.isEmpty else { return }
+        try await markNotificationsRead(ids: ids)
+        let readIDs = Set(ids)
+        notificationInbox = notificationInbox.map { item in
+            guard readIDs.contains(item.id) else { return item }
             return ParishNotificationRecord(
-                id: document.documentID,
-                category: data["category"] as? String ?? "",
-                section: data["section"] as? String ?? "",
-                title: data["title"] as? String ?? "",
-                body: data["body"] as? String ?? "",
-                createdAt: (data["createdAt"] as? Timestamp)?.dateValue(),
-                isRead: data["read"] as? Bool ?? false,
-                data: data["data"] as? [String: String] ?? [:]
+                id: item.id,
+                category: item.category,
+                section: item.section,
+                title: item.title,
+                body: item.body,
+                createdAt: item.createdAt,
+                isRead: true,
+                data: item.data
             )
         }
     }
