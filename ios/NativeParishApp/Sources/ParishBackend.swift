@@ -17,6 +17,11 @@ final class ParishBackend: ObservableObject {
     init() {
         guard ParishFirebase.configure() else { return }
         isConfigured = true
+        // Firebase iOS Auth persists credentials in the Keychain. Match the Android
+        // session-only option by clearing a non-remembered session on the next launch.
+        if UserDefaults.standard.object(forKey: "parish.auth.rememberMe") as? Bool == false {
+            try? Auth.auth().signOut()
+        }
         authListener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             Task { @MainActor in
                 self?.email = user?.email
@@ -75,9 +80,10 @@ final class ParishBackend: ObservableObject {
         notificationInbox = []
     }
 
-    func signIn(email: String, password: String) async throws {
+    func signIn(email: String, password: String, rememberMe: Bool = true) async throws {
         guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
         _ = try await Auth.auth().signIn(withEmail: email, password: password)
+        UserDefaults.standard.set(rememberMe, forKey: "parish.auth.rememberMe")
         try await Auth.auth().currentUser?.reload()
         self.email = Auth.auth().currentUser?.email
         isEmailVerified = Auth.auth().currentUser?.isEmailVerified ?? false
