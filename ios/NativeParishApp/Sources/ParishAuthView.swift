@@ -4,6 +4,7 @@ import SwiftUI
 struct ParishAuthView: View {
     @EnvironmentObject private var appState: ParishAppState
     @EnvironmentObject private var pushManager: ParishPushManager
+    @EnvironmentObject private var backend: ParishBackend
     @Environment(\.dismiss) private var dismiss
 
     @State private var email = ""
@@ -76,7 +77,7 @@ struct ParishAuthView: View {
                         }
                         Button(message("signOut"), role: .destructive) {
                             do {
-                                try ParishFirebase.auth.signOut()
+                                try backend.signOut()
                                 statusMessage = message("signedOut")
                             } catch {
                                 statusMessage = error.localizedDescription
@@ -112,13 +113,12 @@ struct ParishAuthView: View {
             return
         }
         do {
-            let result = try await ParishFirebase.auth.signIn(
-                withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines),
+            try await backend.signIn(
+                email: email.trimmingCharacters(in: .whitespacesAndNewlines),
                 password: password
             )
-            try await result.user.reload()
-            guard ParishFirebase.auth.currentUser?.isEmailVerified == true else {
-                try? ParishFirebase.auth.signOut()
+            guard backend.isEmailVerified else {
+                try? backend.signOut()
                 statusMessage = message("verifyFirst")
                 return
             }
