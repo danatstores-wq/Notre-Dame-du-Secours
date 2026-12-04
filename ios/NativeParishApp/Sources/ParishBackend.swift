@@ -81,6 +81,11 @@ final class ParishBackend: ObservableObject {
         try await Auth.auth().currentUser?.reload()
         self.email = Auth.auth().currentUser?.email
         isEmailVerified = Auth.auth().currentUser?.isEmailVerified ?? false
+        if isEmailVerified, let user = Auth.auth().currentUser {
+            startNotificationInboxListener(uid: user.uid)
+        } else {
+            stopNotificationInboxListener()
+        }
     }
 
     func signOut() throws {
