@@ -113,7 +113,7 @@ final class ParishBackend: ObservableObject {
         }
         let ids = notificationInbox
             .filter { !$0.isRead && acceptedSections.contains($0.section) }
-            .map(\\.id)
+            .map(\.id)
         guard !ids.isEmpty else { return }
         try await markNotificationsRead(ids: ids)
         let readIDs = Set(ids)
