@@ -105,6 +105,11 @@ final class ParishLocalReminderStore: ObservableObject {
         persist()
     }
 
+    func clear() {
+        reminders = []
+        persist()
+    }
+
     static func cancelAll() async {
         let center = UNUserNotificationCenter.current()
         let pending = await center.pendingNotificationRequests()
@@ -113,6 +118,7 @@ final class ParishLocalReminderStore: ObservableObject {
             withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
         )
         UserDefaults.standard.removeObject(forKey: "parish.personalReminders.v1")
+        NotificationCenter.default.post(name: .parishPersonalRemindersCleared, object: nil)
     }
 
     private func load() {
@@ -181,4 +187,8 @@ enum ParishReminderError: LocalizedError {
         case .invalidDate: return "The event date or time is invalid."
         }
     }
+}
+
+extension Notification.Name {
+    static let parishPersonalRemindersCleared = Notification.Name("parishPersonalRemindersCleared")
 }
