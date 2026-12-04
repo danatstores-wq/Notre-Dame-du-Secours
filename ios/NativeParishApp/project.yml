@@ -1,0 +1,73 @@
+name: NotreDameParish
+options:
+  bundleIdPrefix: com.notredamedusecours
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    from: 11.0.0
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    PRODUCT_BUNDLE_IDENTIFIER: com.notredamedusecours.parish
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Notre-Dame-du-Secours
+    INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Allow Notre-Dame-du-Secours to access selected parish photos when needed."
+    INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Allow Notre-Dame-du-Secours to save downloaded parish photos and videos to your Photos library."
+    INFOPLIST_KEY_NSMicrophoneUsageDescription: "The parish priest can record voice notes for parish announcements and parish life."
+    INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+    SWIFT_EMIT_LOC_STRINGS: YES
+targets:
+  NotreDameParish:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: ../../src/data/prayers.json
+        buildPhase: resources
+      - path: ../../src/data/mass-schedule.json
+        buildPhase: resources
+      - path: ../../src/data/announcements.json
+        buildPhase: resources
+      - path: ../../src/data/rosary.json
+        buildPhase: resources
+      - path: ../../src/data/saints-calendar/2026.json
+        buildPhase: resources
+      - path: ../../src/data/saints-calendar/2027.json
+        buildPhase: resources
+      - path: ../../bibles
+        type: folder
+        buildPhase: resources
+      - path: ../../assets/audio
+        type: folder
+        buildPhase: resources
+      - path: Config
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: Firebase
+        product: FirebaseCore
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+    settings:
+      base:
+        PRODUCT_NAME: Notre-Dame-du-Secours
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
+        CODE_SIGN_ENTITLEMENTS: NotreDameParish.entitlements
+        ENABLE_PREVIEWS: YES
+      configs:
+        Debug:
+          APS_ENVIRONMENT: development
+        Release:
+          APS_ENVIRONMENT: production
+schemes:
+  NotreDameParish:
+    build:
+      targets:
+        NotreDameParish: all
+    run:
+      config: Debug
