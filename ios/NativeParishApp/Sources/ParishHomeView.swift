@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 enum ParishPalette {
     static let background = Color(red: 16/255, green: 26/255, blue: 49/255)
@@ -102,6 +103,7 @@ struct ParishHomeView: View {
                 .environmentObject(appState)
                 .preferredColorScheme(.dark)
         }
+        .onAppear { clearAppBadge() }
         .onReceive(NotificationCenter.default.publisher(for: .parishOpenSection)) { notification in
             guard let rawValue = notification.userInfo?["section"] as? String,
                   let section = ParishSection(rawValue: rawValue) else { return }
@@ -109,8 +111,13 @@ struct ParishHomeView: View {
         }
         .onChange(of: appState.selectedSection) { section in
             guard let section else { return }
+            clearAppBadge()
             Task { try? await backend.markSectionNotificationsRead(for: section) }
         }
+    }
+
+    private func clearAppBadge() {
+        Task { try? await UNUserNotificationCenter.current().setBadgeCount(0) }
     }
 
     private var header: some View {
