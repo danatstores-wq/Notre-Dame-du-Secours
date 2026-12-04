@@ -111,14 +111,14 @@ final class ParishBackend: ObservableObject {
         // Delete only records owned by this UID. Process in safe batches.
         let prayerRequests = try await db.collection("prayerRequests")
             .whereField("userId", isEqualTo: uid).getDocuments()
-        try await deleteDocuments(prayerRequests.documents.map(\\.reference), database: db)
+        try await deleteDocuments(prayerRequests.documents.map { $0.reference }, database: db)
 
         let userRef = db.collection("users").document(uid)
         let inbox = try await userRef.collection("notificationInbox").getDocuments()
-        try await deleteDocuments(inbox.documents.map(\\.reference), database: db)
+        try await deleteDocuments(inbox.documents.map { $0.reference }, database: db)
 
         let devices = try await userRef.collection("devices").getDocuments()
-        try await deleteDocuments(devices.documents.map(\\.reference), database: db)
+        try await deleteDocuments(devices.documents.map { $0.reference }, database: db)
 
         // Delete the profile after its subcollections; Firestore does not cascade-delete.
         try await userRef.delete()
