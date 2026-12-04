@@ -3,6 +3,7 @@ import SwiftUI
 struct ParishSettingsView: View {
     let language: ParishLanguage
     @EnvironmentObject private var appState: ParishAppState
+    @EnvironmentObject private var backend: ParishBackend
     @Environment(\.dismiss) private var dismiss
 
     private func word(_ en: String, _ ar: String, _ fr: String, _ it: String) -> String {
@@ -77,8 +78,6 @@ struct ParishSettingsView: View {
             }
             .sheet(isPresented: $showingDeleteAccount) {
                 ParishDeleteAccountView(language: language)
-                    .environmentObject(appState)
-                    .environmentObject(ParishBackend.shared)
             }
             .scrollContentBackground(.hidden)
             .background(ParishPalette.background)
