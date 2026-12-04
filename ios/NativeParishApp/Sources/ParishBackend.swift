@@ -94,6 +94,50 @@ final class ParishBackend: ObservableObject {
         }
     }
 
+    /// Permanently deletes the signed-in parishioner's account and private records.
+    /// Shared parish content (Mass schedules, announcements, prayer library and media) is untouched.
+    func deleteMyAccount(password: String) async throws {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        guard let user = Auth.auth().currentUser,
+              let email = user.email,
+              !password.isEmpty else { throw ParishBackendError.signInRequired }
+
+        // Firebase requires recent authentication before deleting an account.
+        let credential = EmailAuthProvider.credential(withEmail: email, password: password)
+        _ = try await user.reauthenticate(with: credential)
+        let uid = user.uid
+        let db = Firestore.firestore()
+
+        // Delete only records owned by this UID. Process in safe batches.
+        let prayerRequests = try await db.collection("prayerRequests")
+            .whereField("userId", isEqualTo: uid).getDocuments()
+        try await deleteDocuments(prayerRequests.documents.map(\\.reference), database: db)
+
+        let userRef = db.collection("users").document(uid)
+        let inbox = try await userRef.collection("notificationInbox").getDocuments()
+        try await deleteDocuments(inbox.documents.map(\\.reference), database: db)
+
+        let devices = try await userRef.collection("devices").getDocuments()
+        try await deleteDocuments(devices.documents.map(\\.reference), database: db)
+
+        // Delete the profile after its subcollections; Firestore does not cascade-delete.
+        try await userRef.delete()
+        stopNotificationInboxListener()
+        try await user.delete()
+        email = nil
+        isEmailVerified = false
+        UserDefaults.standard.removeObject(forKey: "parish.auth.rememberMe")
+    }
+
+    private func deleteDocuments(_ references: [DocumentReference], database: Firestore) async throws {
+        for start in stride(from: 0, to: references.count, by: 450) {
+            let end = min(start + 450, references.count)
+            let batch = database.batch()
+            for reference in references[start..<end] { batch.deleteDocument(reference) }
+            try await batch.commit()
+        }
+    }
+
     func signOut() throws {
         guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
         try Auth.auth().signOut()
