@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -16,15 +17,19 @@ struct ParishLifeAdminView: View {
     @State private var mediaImportTarget: ParishLifeImportTarget = .images
     @State private var pendingItemID: String?
     @State private var uploadingMedia = false
+    @State private var recorder: AVAudioRecorder?
+    @State private var recordingURL: URL?
+    @State private var recordingItemID: String?
+    @State private var uploadingVoice = false
 
     private let keys = ["groups", "activities", "galleries", "videos"]
     private var key: String { keys[tab] }
     private var words: [String: String] {
         switch language {
-        case .arabic: return ["title":"إدارة حياة الرعية","groups":"المجموعات","activities":"النشاطات","galleries":"معرض الصور","videos":"الفيديوهات","add":"إضافة عنصر","name":"العنوان","description":"الوصف","date":"التاريخ","image":"رابط الصورة","video":"رابط الفيديو","voice":"رابط الملاحظة الصوتية","save":"حفظ التغييرات","delete":"حذف","loading":"جارٍ التحميل…","saved":"تم حفظ المحتوى.","empty":"لا توجد عناصر في هذا القسم.","hint":"اختر الصور والفيديوهات والتسجيلات لرفعها عبر خدمة الوسائط الحالية.","uploadImages":"رفع الصور","uploadVideo":"رفع فيديو","uploadVoice":"رفع ملاحظة صوتية","uploading":"جارٍ رفع الوسائط…","uploaded":"تم رفع الوسائط بنجاح."]
-        case .french: return ["title":"Gérer la vie paroissiale","groups":"Groupes","activities":"Activités","galleries":"Galeries photos","videos":"Vidéos","add":"Ajouter un élément","name":"Titre","description":"Description","date":"Date","image":"URL de l’image","video":"URL de la vidéo","voice":"URL du message vocal","save":"Enregistrer","delete":"Supprimer","loading":"Chargement…","saved":"Contenu enregistré.","empty":"Aucun élément dans cette rubrique.","hint":"Sélectionnez des photos, vidéos ou notes vocales à téléverser.","uploadImages":"Téléverser des photos","uploadVideo":"Téléverser une vidéo","uploadVoice":"Téléverser une note vocale","uploading":"Téléversement des médias…","uploaded":"Médias téléversés."]
-        case .italian: return ["title":"Gestisci la vita parrocchiale","groups":"Gruppi","activities":"Attività","galleries":"Gallerie fotografiche","videos":"Video","add":"Aggiungi elemento","name":"Titolo","description":"Descrizione","date":"Data","image":"URL immagine","video":"URL video","voice":"URL messaggio vocale","save":"Salva modifiche","delete":"Elimina","loading":"Caricamento…","saved":"Contenuto salvato.","empty":"Nessun elemento in questa sezione.","hint":"Seleziona foto, video o note vocali da caricare.","uploadImages":"Carica foto","uploadVideo":"Carica video","uploadVoice":"Carica nota vocale","uploading":"Caricamento media…","uploaded":"Media caricati."]
-        case .english: return ["title":"Manage Parish Life","groups":"Groups","activities":"Activities","galleries":"Photo Galleries","videos":"Videos","add":"Add item","name":"Title","description":"Description","date":"Date","image":"Image URL","video":"Video URL","voice":"Voice note URL","save":"Save changes","delete":"Delete","loading":"Loading…","saved":"Parish Life content saved.","empty":"No items in this section.","hint":"Choose photos, videos, or voice notes to upload through the existing media service.","uploadImages":"Upload photos","uploadVideo":"Upload video","uploadVoice":"Upload voice note","uploading":"Uploading media…","uploaded":"Media uploaded successfully."]
+        case .arabic: return ["title":"إدارة حياة الرعية","groups":"المجموعات","activities":"النشاطات","galleries":"معرض الصور","videos":"الفيديوهات","add":"إضافة عنصر","name":"العنوان","description":"الوصف","date":"التاريخ","image":"رابط الصورة","video":"رابط الفيديو","voice":"رابط الملاحظة الصوتية","save":"حفظ التغييرات","delete":"حذف","loading":"جارٍ التحميل…","saved":"تم حفظ المحتوى.","empty":"لا توجد عناصر في هذا القسم.","hint":"اختر الصور والفيديوهات والتسجيلات لرفعها عبر خدمة الوسائط الحالية.","uploadImages":"رفع الصور","uploadVideo":"رفع فيديو","uploadVoice":"رفع ملاحظة صوتية","recordVoice":"تسجيل ملاحظة صوتية","stopUploadVoice":"إيقاف التسجيل ورفعه","microphonePermission":"يجب السماح باستخدام الميكروفون لتسجيل الملاحظة الصوتية.""uploading":"جارٍ رفع الوسائط…","uploaded":"تم رفع الوسائط بنجاح."]
+        case .french: return ["title":"Gérer la vie paroissiale","groups":"Groupes","activities":"Activités","galleries":"Galeries photos","videos":"Vidéos","add":"Ajouter un élément","name":"Titre","description":"Description","date":"Date","image":"URL de l’image","video":"URL de la vidéo","voice":"URL du message vocal","save":"Enregistrer","delete":"Supprimer","loading":"Chargement…","saved":"Contenu enregistré.","empty":"Aucun élément dans cette rubrique.","hint":"Sélectionnez des photos, vidéos ou notes vocales à téléverser.","uploadImages":"Téléverser des photos","uploadVideo":"Téléverser une vidéo","uploadVoice":"Téléverser une note vocale","recordVoice":"Enregistrer une note vocale","stopUploadVoice":"Arrêter et téléverser","microphonePermission":"L’accès au microphone est nécessaire pour enregistrer une note vocale.""uploading":"Téléversement des médias…","uploaded":"Médias téléversés."]
+        case .italian: return ["title":"Gestisci la vita parrocchiale","groups":"Gruppi","activities":"Attività","galleries":"Gallerie fotografiche","videos":"Video","add":"Aggiungi elemento","name":"Titolo","description":"Descrizione","date":"Data","image":"URL immagine","video":"URL video","voice":"URL messaggio vocale","save":"Salva modifiche","delete":"Elimina","loading":"Caricamento…","saved":"Contenuto salvato.","empty":"Nessun elemento in questa sezione.","hint":"Seleziona foto, video o note vocali da caricare.","uploadImages":"Carica foto","uploadVideo":"Carica video","uploadVoice":"Carica nota vocale","recordVoice":"Registra una nota vocale","stopUploadVoice":"Ferma e carica","microphonePermission":"È necessario consentire l’accesso al microfono per registrare una nota vocale.""uploading":"Caricamento media…","uploaded":"Media caricati."]
+        case .english: return ["title":"Manage Parish Life","groups":"Groups","activities":"Activities","galleries":"Photo Galleries","videos":"Videos","add":"Add item","name":"Title","description":"Description","date":"Date","image":"Image URL","video":"Video URL","voice":"Voice note URL","save":"Save changes","delete":"Delete","loading":"Loading…","saved":"Parish Life content saved.","empty":"No items in this section.","hint":"Choose photos, videos, or voice notes to upload through the existing media service.","uploadImages":"Upload photos","uploadVideo":"Upload video","uploadVoice":"Upload voice note","recordVoice":"Record voice note","stopUploadVoice":"Stop and upload","microphonePermission":"Microphone permission is required to record a voice note.""uploading":"Uploading media…","uploaded":"Media uploaded successfully."]
         }
     }
 
@@ -62,6 +67,17 @@ struct ParishLifeAdminView: View {
                             Button { beginMediaImport(.audio, item: items[index]) } label: {
                                 Label(words["uploadVoice"] ?? "Upload voice note", systemImage: "waveform")
                             }.disabled(uploadingMedia)
+                            Button {
+                                if recordingItemID == items[index]["id"] as? String {
+                                    stopAndUploadVoiceRecording()
+                                } else {
+                                    Task { await startVoiceRecording(for: items[index]) }
+                                }
+                            } label: {
+                                Label(recordingItemID == items[index]["id"] as? String ? (words["stopUploadVoice"] ?? "Stop and upload") : (words["recordVoice"] ?? "Record voice note"),
+                                      systemImage: recordingItemID == items[index]["id"] as? String ? "stop.circle.fill" : "mic.circle.fill")
+                            }
+                            .disabled(uploadingVoice || uploadingMedia || (recordingItemID != nil && recordingItemID != items[index]["id"] as? String))
                             TextField(words["voice"] ?? "Voice URL", text: field(index, "voiceURL"))
                         }
                         if tab == 3 {
@@ -95,6 +111,7 @@ struct ParishLifeAdminView: View {
         .navigationTitle(words["title"] ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .onDisappear { cancelVoiceRecording() }
         .fileImporter(isPresented: $showMediaImporter,
                       allowedContentTypes: mediaImportTarget.allowedTypes,
                       allowsMultipleSelection: mediaImportTarget == .images) { result in
@@ -159,6 +176,86 @@ struct ParishLifeAdminView: View {
             status = successful == urls.count ? (words["uploaded"] ?? "Media uploaded.") : "Uploaded \(successful) of \(urls.count) files."
         } catch {
             status = successful > 0 ? "Uploaded \(successful) file(s). \(error.localizedDescription)" : error.localizedDescription
+        }
+    }
+
+    private func startVoiceRecording(for item: [String: Any]) async {
+        guard backend.isPriest, recordingItemID == nil, !uploadingVoice, !uploadingMedia,
+              let itemID = item["id"] as? String else { return }
+        let session = AVAudioSession.sharedInstance()
+        let granted = await withCheckedContinuation { continuation in
+            session.requestRecordPermission { allowed in continuation.resume(returning: allowed) }
+        }
+        guard granted else {
+            status = words["microphonePermission"] ?? "Microphone permission is required."
+            return
+        }
+        do {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+            try session.setActive(true)
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("parish-life-voice-\\(UUID().uuidString).m4a")
+            let settings: [String: Any] = [
+                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+                AVSampleRateKey: 44_100,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
+            ]
+            let newRecorder = try AVAudioRecorder(url: url, settings: settings)
+            guard newRecorder.record() else {
+                throw NSError(domain: "ParishAudioRecorder", code: 1,
+                              userInfo: [NSLocalizedDescriptionKey: "Could not start audio recording."])
+            }
+            recorder = newRecorder
+            recordingURL = url
+            recordingItemID = itemID
+            status = ""
+        } catch {
+            status = error.localizedDescription
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    private func stopAndUploadVoiceRecording() {
+        guard let activeRecorder = recorder, let url = recordingURL, let itemID = recordingItemID else { return }
+        activeRecorder.stop()
+        recorder = nil
+        recordingURL = nil
+        recordingItemID = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Task { await uploadVoiceRecording(fileURL: url, itemID: itemID) }
+    }
+
+    private func cancelVoiceRecording() {
+        recorder?.stop()
+        recorder = nil
+        recordingItemID = nil
+        if let recordingURL { try? FileManager.default.removeItem(at: recordingURL) }
+        recordingURL = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    @MainActor private func uploadVoiceRecording(fileURL: URL, itemID: String) async {
+        guard backend.isPriest, let index = items.firstIndex(where: { ($0["id"] as? String) == itemID }) else {
+            try? FileManager.default.removeItem(at: fileURL)
+            return
+        }
+        uploadingVoice = true
+        status = words["uploading"] ?? "Uploading media…"
+        defer {
+            uploadingVoice = false
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+        do {
+            let metadata = try await ParishImageKitUploader.uploadParishMedia(fileURL: fileURL, kind: .audio)
+            guard let currentIndex = items.firstIndex(where: { ($0["id"] as? String) == itemID }) else {
+                throw ParishBackendError.invalidSiteContent
+            }
+            items[currentIndex]["voiceNote"] = metadata
+            items[currentIndex]["voiceURL"] = metadata["url"] as? String ?? ""
+            status = words["uploaded"] ?? "Media uploaded successfully."
+        } catch {
+            status = error.localizedDescription
         }
     }
 
