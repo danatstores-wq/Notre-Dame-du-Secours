@@ -34,6 +34,17 @@ The current SwiftUI source includes:
 - ImageKit media upload integration, media display/playback, download/share/save flows, and native voice-note support in the source.
 - Arabic RTL and English/French/Italian LTR language support.
 
+## Final source audit completed on 2026-12-04
+
+- Fixed the notification badge-sync authorization header in `ParishBackend.swift`: the request now interpolates and sends the current Firebase ID token correctly.
+- Updated the native Saints Calendar so an HTTP 404 for a year without a published JSON file is shown as calendar data not yet available, rather than a misleading internet-connection failure.
+- Copied the latest `firestore.rules` from `main` into this preparation branch only. This includes the missing-`prayerBlocked` field fix for prayer-request submission. No production rules were deployed or changed by this branch synchronization.
+- Audited the 23 commits that were on `main` but not on this branch. They do not change native iOS source. All 308 Bible files have identical Git blob SHAs across branches; each of the four language indexes contains 73 books.
+- The repository currently publishes Saints Calendar data only for 2026 and 2027. There is no verified 2028 file, so future-year observances must wait for approved data rather than being generated or guessed.
+- The website/Android reminder changes were not copied into Swift: the iOS app already has native local reminders with one-day, one-hour, and event-time choices, replacement/cancellation, and local preference handling.
+
+The changes above are committed on `ios-preparation` and require the latest simulator workflow to finish before they can be marked build-verified.
+
 ## Remaining source/product work before a release candidate
 
 1. **Favorites scope:** the current saved-favorites store covers prayers. Favorites for Rosary guides, announcements, Masses, and activities are not yet implemented.
@@ -57,8 +68,8 @@ These cannot be proven by the simulator workflow and require the owner's Apple a
 
 ## Branch and production safety
 
-- The iOS branch remains isolated. The latest comparison reports `ios-preparation` is 215 commits ahead and 23 commits behind `main`; the branches have diverged from their merge base.
-- Do not merge the branch blindly. Review and reconcile the 23 newer `main` commits, then re-run the simulator build and device tests.
+- The iOS branch remains isolated. The 23 main-only commits were reviewed; none changes native iOS source. The shared Firestore rules file has been synchronized, and Bible files already match exactly. No wholesale merge is needed.
+- Do not merge the branch into `main` without explicit approval. The 23 main-only commits have been reviewed and the shared rules fix is synchronized; the latest simulator build must still pass.
 - Do not merge into `main`, deploy Pages, alter Android, change Firestore production rules/settings, or modify either Cloudflare Worker without explicit approval.
 - The ImageKit Worker and notification Worker remain separate and untouched.
 - Oracle VPS media migration is a separate planned task. Keep ImageKit in place until the replacement API, access control, TLS, backups, retention, and cross-platform compatibility are tested.
