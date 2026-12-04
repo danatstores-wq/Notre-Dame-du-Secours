@@ -19,8 +19,6 @@ jobs:
     steps:
       - name: Checkout main branch
         uses: actions/checkout@v4
-        with:
-
       - name: Prepare Firebase configuration securely
         working-directory: ios/NativeParishApp
         env:
