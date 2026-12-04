@@ -51,10 +51,11 @@ struct ParishPriestControlBoardView: View {
                     } label: {
                         Label(language == .arabic ? "حياة الرعية" : language == .french ? "Vie paroissiale" : language == .italian ? "Vita parrocchiale" : "Parish Life", systemImage: "person.3.fill")
                     }
-                    HStack {
-                        Text(language == .arabic ? "اكتشف إيماننا" : language == .french ? "Découvrir notre foi" : language == .italian ? "Scopri la nostra fede" : "Discover Our Faith")
-                        Spacer()
-                        Text(labels.3).font(.caption).foregroundStyle(.secondary)
+                    NavigationLink {
+                        ParishFaithContentAdminView(language: language)
+                            .environmentObject(backend)
+                    } label: {
+                        Label(language == .arabic ? "اكتشف إيماننا" : language == .french ? "Découvrir notre foi" : language == .italian ? "Scopri la nostra fede" : "Discover Our Faith", systemImage: "book.closed.fill")
                     }
                 }
             }
