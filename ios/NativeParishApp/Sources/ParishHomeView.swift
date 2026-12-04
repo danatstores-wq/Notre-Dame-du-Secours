@@ -226,6 +226,8 @@ private struct ParishSectionView: View {
                     }
                 } else if section == .saintsCalendar {
                     ParishSaintsCalendarView(language: language)
+                } else if section == .candle {
+                    ParishCandleView(language: language)
                 } else if isLoading {
                     ProgressView().tint(ParishPalette.gold).frame(maxWidth: .infinity)
                 } else if let error {
