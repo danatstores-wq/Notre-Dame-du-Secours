@@ -127,7 +127,6 @@ struct ParishCandleView: View {
                 Image(systemName: isLit ? "flame.fill" : "flame")
                     .font(.system(size: 66, weight: .light))
                     .foregroundStyle(isLit ? Color.orange : ParishPalette.gold)
-                    .symbolEffect(.pulse, isActive: isLit)
                 Text(isLit ? (intentions[safe: currentIntention] ?? "") : (words["ready"] ?? ""))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(isLit ? ParishPalette.gold : ParishPalette.muted)
@@ -241,8 +240,3 @@ struct ParishCandleView: View {
     }
 }
 
-private extension Collection {
-    subscript(safe index: Index) -> Element? {
-        indices.contains(index) ? self[index] : nil
-    }
-}
