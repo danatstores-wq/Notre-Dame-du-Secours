@@ -35,7 +35,7 @@ This is a source-level comparison. “Implemented” means the relevant code and
 | Priest media tools | Photo/video/audio upload through the existing ImageKit Worker | Photo/video/audio upload through the same existing ImageKit Worker | Implemented in source; iOS upload needs physical-device testing |
 | Photo/video download and sharing | Native download progress, save to gallery and share | Native download progress, save to Photos and share | Implemented in source; iOS permission and file-format testing pending |
 | Voice-note recording | Web MediaRecorder in the Android WebView plus native permission bridge | Native AVAudioRecorder in the SwiftUI priest screens | Implemented in source; test recording/upload/playback on iPhone |
-| Saints Calendar | Catholic and Maronite calendar with bundled data and online/current-year loading paths | Catholic and Maronite calendar with bundled 2026 and 2027 data | **Difference:** iOS needs approved future-year data or a verified update path beyond 2027 |
+| Saints Calendar | Catholic and Maronite calendar with bundled data and online/current-year loading paths | Catholic and Maronite calendar with bundled 2026 and 2027 data and repository online fallback for other years | **Difference:** iOS needs approved future-year data or a verified update path beyond 2027 |
 | Light a Candle | Virtual candle, intentions and prayer audio | Native virtual candle, ten intentions and bundled prayer audio | Implemented on both |
 | Discover Our Faith | Multilingual content, priest-editable | Native content view and priest editing | Implemented on both |
 | Our Church | Church information/history and map/contact navigation | Native church history, contact and map sections | Implemented on both |
@@ -60,20 +60,20 @@ This is a source-level comparison. “Implemented” means the relevant code and
 1. **Apple account and distribution:** the owner does not yet have Apple Developer Program membership. A signed iPhone archive, TestFlight, App Store upload, and production APNs validation cannot be completed until enrollment.
 2. **APNs:** the Swift app contains device registration and notification routing. The existing notification Worker has an APNs path, but its live APNs credentials have not been verified or configured. Do not alter the Worker as part of this comparison.
 3. **Account registration:** Android currently exposes account creation. iOS intentionally blocks new registration until the parish supplies approved privacy policy and terms. This is a policy decision, not a code defect to bypass.
-4. **Saints Calendar:** iOS bundles 2026 and 2027 only. Add later years only from approved, verified calendar data.
+4. **Saints Calendar:** iOS bundles 2026 and 2027 and attempts a repository online fallback for other years. Future years still require approved, verified calendar data to be published.
 5. **App Store assets and metadata:** iOS app icon configuration/assets, launch presentation, screenshots, description, keywords, age rating, privacy disclosures, support URL, privacy URL and review notes still need preparation. Do not invent parish contact details or legal text.
 6. **Physical-device testing:** iPhone tests are still required for authentication, four languages/RTL, offline Bible, Rosary audio, local reminders, APNs, prayer requests, priest access, media upload/download/share, microphone recording, and background/foreground behavior.
 
 ## Test status
 
 - Android reference is the current `main` source and the latest Android APK workflow. This document does not claim a new Android APK was built during this audit.
-- iOS simulator build #193 succeeded on commit `838c7cd21bb6bb8311c9b3fe1074d9ef6690a362`.
-- The settings changes are newer than build #193. A fresh simulator build has been queued for the latest iOS source; do not treat the settings changes as build-verified until that run succeeds.
+- iOS simulator build #200 succeeded on commit `5838108274af65eb19c99bfad405ca38dff33087`, including the new native settings screen.
+- Build #200 compiled the settings changes and uploaded the simulator artifact successfully. This remains simulator-only verification, not a physical iPhone test or signed release.
 - Simulator compilation is not physical-device validation, signing, TestFlight, or App Store approval.
 
 ## Branch and production safety
 
-- `ios-preparation` is currently 214 commits ahead and 23 commits behind `main`; the branches have diverged. Do not merge blindly.
+- `ios-preparation` is currently 215 commits ahead and 23 commits behind `main`; the branches have diverged. Do not merge blindly.
 - Keep iOS work on `ios-preparation` until the 23 commits from `main` are reviewed and safely reconciled.
 - Do not change Android, `main`, GitHub Pages deployment, Firebase production settings/rules, or either Cloudflare Worker without explicit approval.
 - Keep the ImageKit upload Worker and notification Worker separate.
