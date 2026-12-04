@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import SwiftUI
 
@@ -135,13 +136,10 @@ struct ParishStructuredContentView: View {
                                 .foregroundStyle(.secondary)
                         }
                         if let voice = item["voiceNote"] as? [String: Any],
-                           let url = voice["url"] as? String,
-                           let link = URL(string: url) {
-                            Link(destination: link) {
-                                Label(localized("Open voice message", ar: "فتح الرسالة الصوتية", fr: "Écouter le message vocal", it: "Apri il messaggio vocale"), systemImage: "waveform")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(gold)
-                            }
+                           let source = voice["url"] as? String,
+                           let url = URL(string: source),
+                           url.scheme?.lowercased() == "https" {
+                            ParishAnnouncementAudioPlayer(url: url, language: language)
                         }
                     }
                     .padding(15)
@@ -360,6 +358,77 @@ struct ParishStructuredContentView: View {
             .frame(maxWidth: .infinity)
             .padding(20)
             .background(card, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func localized(_ en: String, ar: String, fr: String, it: String) -> String {
+        switch language {
+        case .arabic: return ar
+        case .french: return fr
+        case .italian: return it
+        case .english: return en
+        }
+    }
+}
+
+
+private struct ParishAnnouncementAudioPlayer: View {
+    let url: URL
+    let language: ParishLanguage
+
+    @State private var player: AVPlayer?
+    @State private var isPlaying = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: togglePlayback) {
+                Label(
+                    isPlaying
+                        ? localized("Pause voice message", ar: "إيقاف الرسالة مؤقتاً", fr: "Mettre en pause", it: "Metti in pausa")
+                        : localized("Play voice message", ar: "تشغيل الرسالة الصوتية", fr: "Lire le message vocal", it: "Riproduci il messaggio vocale"),
+                    systemImage: isPlaying ? "pause.fill" : "play.fill"
+                )
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(red: 0.90, green: 0.80, blue: 0.60))
+            }
+            .buttonStyle(.plain)
+
+            Spacer(minLength: 4)
+
+            Image(systemName: "waveform")
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
+            guard let finishedItem = notification.object as? AVPlayerItem,
+                  finishedItem === player?.currentItem else { return }
+            isPlaying = false
+            player?.seek(to: .zero)
+        }
+        .onDisappear {
+            player?.pause()
+            isPlaying = false
+        }
+    }
+
+    private func togglePlayback() {
+        if player == nil {
+            player = AVPlayer(url: url)
+        }
+
+        guard let player else { return }
+
+        if isPlaying {
+            player.pause()
+            isPlaying = false
+        } else {
+            let duration = player.currentItem?.duration.seconds ?? 0
+            if duration.isFinite, duration > 0,
+               player.currentTime().seconds >= duration {
+                player.seek(to: .zero)
+            }
+            player.play()
+            isPlaying = true
+        }
     }
 
     private func localized(_ en: String, ar: String, fr: String, it: String) -> String {
