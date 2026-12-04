@@ -425,6 +425,7 @@ struct ParishRosaryView: View {
 
             if let decade = step.decade {
                 decadeProgress(decade: decade, bead: step.bead)
+                rosaryDiagram(decade: decade, bead: step.bead)
             }
 
             VStack(spacing: 10) {
@@ -513,6 +514,58 @@ struct ParishRosaryView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func rosaryDiagram(decade: Int, bead: Int?) -> some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let height = geometry.size.height
+            let center = CGPoint(x: width * 0.5, y: height * 0.47)
+            let radiusX = width * 0.39
+            let radiusY = height * 0.34
+            ZStack {
+                Ellipse()
+                    .stroke(BiblePalette.muted.opacity(0.35), lineWidth: 2)
+                    .frame(width: radiusX * 2, height: radiusY * 2)
+                    .position(center)
+                ForEach(0..<50, id: \.self) { index in
+                    let angle = Double(index) * 2 * Double.pi / 50 - Double.pi / 2
+                    let x = center.x + radiusX * cos(angle)
+                    let y = center.y + radiusY * sin(angle)
+                    let beadDecade = index / 10 + 1
+                    let beadNumber = index % 10 + 1
+                    let completed = beadDecade < decade || (beadDecade == decade && beadNumber <= (bead ?? 0))
+                    Circle()
+                        .fill(completed ? BiblePalette.gold : BiblePalette.muted.opacity(0.45))
+                        .frame(width: beadDecade == decade ? 9 : 7, height: beadDecade == decade ? 9 : 7)
+                        .overlay(Circle().stroke(BiblePalette.background, lineWidth: 1))
+                        .position(x: x, y: y)
+                }
+                VStack(spacing: 3) {
+                    Image(systemName: "cross.fill")
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(BiblePalette.gold)
+                    Text(word("الصليب", "Croix", "Croce", "Cross"))
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(BiblePalette.muted)
+                }
+                .position(x: center.x, y: height * 0.91)
+                Path { path in
+                    path.move(to: CGPoint(x: center.x, y: center.y + radiusY))
+                    path.addLine(to: CGPoint(x: center.x, y: height * 0.79))
+                }
+                .stroke(BiblePalette.muted.opacity(0.45), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                Circle()
+                    .fill(BiblePalette.gold.opacity(0.85))
+                    .frame(width: 9, height: 9)
+                    .position(x: center.x, y: height * 0.79)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(height: 190)
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(word("رسم توضيحي للمسبحة الوردية مع تمييز التقدم الحالي", "Schéma du chapelet indiquant la progression", "Schema del rosario con avanzamento evidenziato", "Rosary diagram showing current prayer progress"))
     }
 
     private var completionView: some View {
