@@ -8,6 +8,9 @@ on:
     paths:
       - "mobile-app/App.js"
       - "index.html"
+      - "privacy.html"
+      - "terms.html"
+      - "delete-account.html"
       - "bibles/ar/**"
 
 permissions:
