@@ -76,6 +76,9 @@ service cloud.firestore {
           !exists(
             /databases/$(database)/documents/users/$(request.auth.uid)
           )
+          || !('prayerBlocked' in get(
+            /databases/$(database)/documents/users/$(request.auth.uid)
+          ).data)
           || get(
             /databases/$(database)/documents/users/$(request.auth.uid)
           ).data.prayerBlocked != true
