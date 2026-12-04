@@ -55,6 +55,18 @@ This is a source-level comparison. “Implemented” means the relevant code and
 - Used an iOS 16-compatible navigation toolbar placement.
 - Changes are isolated to `ios-preparation`; Android, `main`, Firebase production configuration, and both Cloudflare Workers were not changed.
 
+- Corrected the Firebase bearer-token interpolation in the iOS notification badge-sync request so it sends the actual ID token rather than a literal interpolation string.
+- Synchronized the latest `firestore.rules` from `main` into `ios-preparation` only, including the fix allowing prayer requests when a user's moderation document has no `prayerBlocked` field. Production `main` and Firebase were not changed by this synchronization.
+- Corrected Saints Calendar handling for HTTP 404: an unpublished year is now reported as unavailable, not as a network/connection failure.
+
+## Main-branch reconciliation review
+
+- Reviewed the 23 commits that exist on `main` but not on `ios-preparation`. Their changed paths are limited to Arabic Bible files, website/Android reminder implementation and documentation, the Android build workflow, and Firestore rules; none modifies native iOS source.
+- Verified all 308 Bible files are byte-identical by Git blob SHA across both branches. The Arabic, English, French, and Italian indexes each contain 73 books.
+- The current 2026 and 2027 Saints Calendar JSON files are identical across both branches. The repository does not currently publish a 2028 JSON file. iOS therefore cannot show verified 2028+ observances until approved data is published; the app now handles the missing-file response honestly.
+- The current Firestore rules file has been copied to `ios-preparation`. The web/Android reminder code was not copied because iOS already has its own native local-notification implementation with the same one-day, one-hour, and event-time choices.
+- Result: there is no reason to merge the 23 commits wholesale into the iOS branch. Keep the branch isolated; the shared rules fix is synchronized and the Bible content already matches.
+
 ## Remaining differences and release blockers
 
 1. **Apple account and distribution:** the owner does not yet have Apple Developer Program membership. A signed iPhone archive, TestFlight, App Store upload, and production APNs validation cannot be completed until enrollment.
@@ -73,8 +85,8 @@ This is a source-level comparison. “Implemented” means the relevant code and
 
 ## Branch and production safety
 
-- `ios-preparation` is currently 215 commits ahead and 23 commits behind `main`; the branches have diverged. Do not merge blindly.
-- Keep iOS work on `ios-preparation` until the 23 commits from `main` are reviewed and safely reconciled.
+- `ios-preparation` remains intentionally isolated from `main`; the branches have diverged. The 23 main-only commits were reviewed and do not contain native iOS source changes. Do not merge blindly.
+- Keep iOS work on `ios-preparation`. The 23 main-only commits were reviewed; only the shared Firestore rules needed synchronization, and that file is now current on this branch.
 - Do not change Android, `main`, GitHub Pages deployment, Firebase production settings/rules, or either Cloudflare Worker without explicit approval.
 - Keep the ImageKit upload Worker and notification Worker separate.
 - Oracle VPS media migration remains a separate task; keep ImageKit operational until the replacement is tested end-to-end on both platforms.
