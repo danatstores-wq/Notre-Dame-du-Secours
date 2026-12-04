@@ -853,10 +853,10 @@
     };
     function dateKey(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}
     const massReminderLabels={
-      ar:{my:"تذكيراتي",empty:"لا توجد تذكيرات محفوظة.",remind:"ذكّرني",saved:"تم ضبط التذكير",cancel:"إلغاء التذكير",day:"قبل يوم",hour:"قبل ساعة",now:"عند الموعد",permission:"يرجى السماح بالإشعارات لضبط التذكير.",past:"لقد مضى موعد هذا الحدث.",savedMessage:"تم حفظ التذكير على هذا الجهاز.",failed:"تعذّر ضبط التذكير على هذا الجهاز."},
-      en:{my:"My reminders",empty:"No reminders saved yet.",remind:"Remind me",saved:"Reminder set",cancel:"Cancel reminder",day:"1 day before",hour:"1 hour before",now:"At event time",permission:"Please allow notifications to set a reminder.",past:"This event time has already passed.",savedMessage:"Reminder saved on this device.",failed:"Could not schedule this reminder on this device."},
-      fr:{my:"Mes rappels",empty:"Aucun rappel enregistré.",remind:"Me rappeler",saved:"Rappel activé",cancel:"Annuler le rappel",day:"1 jour avant",hour:"1 heure avant",now:"À l’heure de l’événement",permission:"Veuillez autoriser les notifications pour créer un rappel.",past:"L’heure de cet événement est déjà passée.",savedMessage:"Rappel enregistré sur cet appareil.",failed:"Impossible de programmer ce rappel sur cet appareil."},
-      it:{my:"I miei promemoria",empty:"Nessun promemoria salvato.",remind:"Ricordamelo",saved:"Promemoria impostato",cancel:"Annulla promemoria",day:"1 giorno prima",hour:"1 ora prima",now:"All’ora dell’evento",permission:"Consenti le notifiche per impostare un promemoria.",past:"L’orario di questo evento è già passato.",savedMessage:"Promemoria salvato su questo dispositivo.",failed:"Impossibile programmare questo promemoria sul dispositivo."}
+      ar:{my:"تذكيراتي",empty:"لا توجد تذكيرات محفوظة.",webNote:"على الموقع، أبقِ الصفحة مفتوحة لاستلام التذكير. تطبيق الهاتف يضبط التذكيرات حتى عند إغلاقه.",remind:"ذكّرني",saved:"تم ضبط التذكير",cancel:"إلغاء التذكير",day:"قبل يوم",hour:"قبل ساعة",now:"عند الموعد",permission:"يرجى السماح بالإشعارات لضبط التذكير.",past:"لقد مضى موعد هذا الحدث.",savedMessage:"تم حفظ التذكير على هذا الجهاز.",failed:"تعذّر ضبط التذكير على هذا الجهاز."},
+      en:{my:"My reminders",empty:"No reminders saved yet.",webNote:"On the website, keep this page open to receive reminders. The mobile apps can notify you when closed.",remind:"Remind me",saved:"Reminder set",cancel:"Cancel reminder",day:"1 day before",hour:"1 hour before",now:"At event time",permission:"Please allow notifications to set a reminder.",past:"This event time has already passed.",savedMessage:"Reminder saved on this device.",failed:"Could not schedule this reminder on this device."},
+      fr:{my:"Mes rappels",empty:"Aucun rappel enregistré.",webNote:"Sur le site, gardez cette page ouverte pour recevoir les rappels. Les applications mobiles peuvent vous avertir lorsqu’elles sont fermées.",remind:"Me rappeler",saved:"Rappel activé",cancel:"Annuler le rappel",day:"1 jour avant",hour:"1 heure avant",now:"À l’heure de l’événement",permission:"Veuillez autoriser les notifications pour créer un rappel.",past:"L’heure de cet événement est déjà passée.",savedMessage:"Rappel enregistré sur cet appareil.",failed:"Impossible de programmer ce rappel sur cet appareil."},
+      it:{my:"I miei promemoria",empty:"Nessun promemoria salvato.",webNote:"Sul sito, tieni aperta questa pagina per ricevere i promemoria. Le app mobili possono avvisarti anche quando sono chiuse.",remind:"Ricordamelo",saved:"Promemoria impostato",cancel:"Annulla promemoria",day:"1 giorno prima",hour:"1 ora prima",now:"All’ora dell’evento",permission:"Consenti le notifiche per impostare un promemoria.",past:"L’orario di questo evento è già passato.",savedMessage:"Promemoria salvato su questo dispositivo.",failed:"Impossibile programmare questo promemoria sul dispositivo."}
     };
     window.__parishReminderEvents=window.__parishReminderEvents||{};
     window.__parishReminderCallbacks=window.__parishReminderCallbacks||{};
@@ -885,6 +885,7 @@
       if(delay<=0)return false;
       clearTimeout(window.__parishReminderTimers[reminder.id]);
       window.__parishReminderTimers[reminder.id]=setTimeout(()=>{
+        if(Date.now()<fireAt){parishBrowserReminder(reminder);return;}
         try{new Notification(reminder.title,{body:reminder.body,tag:reminder.id,icon:"assets/Icon.png"});}catch(_){}
         parishRemindersSave(parishRemindersGet().filter(x=>x.id!==reminder.id));
         delete window.__parishReminderTimers[reminder.id];
@@ -932,7 +933,7 @@
       const l=massReminderLabels[currentLang]||massReminderLabels.en,items=parishRemindersGet().filter(x=>new Date(x.fireAt).getTime()>Date.now());
       const locale=currentLang==="ar"?"ar":currentLang==="fr"?"fr-FR":currentLang==="it"?"it-IT":"en-US";
       const content=items.length?items.map(x=>'<div class="schedule-entry" style="margin:8px 0"><strong>'+escapeHtml(x.title)+'</strong><p>'+escapeHtml(new Date(x.date+"T"+x.time+":00").toLocaleString(locale))+'</p><button class="feature-tab" type="button" data-reminder-cancel="'+escapeHtml(x.id)+'">'+l.cancel+'</button></div>').join(''):'<p class="empty-state">'+l.empty+'</p>';
-      return '<details class="schedule-entry" style="margin-bottom:14px"><summary style="cursor:pointer;color:var(--gold-light);font-weight:700">'+l.my+' ('+items.length+')</summary><div style="margin-top:10px">'+content+'</div></details>';
+      return '<details class="schedule-entry" style="margin-bottom:14px"><summary style="cursor:pointer;color:var(--gold-light);font-weight:700">'+l.my+' ('+items.length+')</summary><div style="margin-top:10px">'+content+'<p class="prayer-audio-note">'+l.webNote+'</p></div></details>';
     }
     function attachParishReminderActions(){
       const host=document.getElementById("mass-content");if(!host)return;
