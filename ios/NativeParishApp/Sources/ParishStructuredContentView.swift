@@ -5,11 +5,14 @@ struct ParishStructuredContentView: View {
     let json: String
     let section: ParishSection
     let language: ParishLanguage
+    var initialMassDate: String? = nil
+    var initialMassID: String? = nil
 
     @State private var payload: [String: Any] = [:]
     @State private var selectedDate = Calendar.current.startOfDay(for: Date())
     @State private var displayedMonth = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
     @State private var selectedTab = 0
+    @State private var selectedMassID: String?
 
     private let gold = Color(red: 0.90, green: 0.80, blue: 0.60)
     private let card = Color(red: 0.10, green: 0.15, blue: 0.24)
@@ -33,6 +36,8 @@ struct ParishStructuredContentView: View {
             }
         }
         .task(id: json) { decodePayload() }
+        .onAppear { applyNotificationRoute() }
+        .onChange(of: initialMassDate) { _ in applyNotificationRoute() }
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
     }
 
@@ -55,6 +60,7 @@ struct ParishStructuredContentView: View {
             Button {
                 selectedDate = Calendar.current.startOfDay(for: Date())
                 displayedMonth = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
+                selectedMassID = nil
             } label: {
                 Text(localized("Today", ar: "اليوم", fr: "Aujourd’hui", it: "Oggi"))
                     .font(.subheadline.weight(.semibold))
@@ -93,7 +99,7 @@ struct ParishStructuredContentView: View {
                     let date = calendar.date(byAdding: .day, value: day - 1, to: first) ?? first
                     let isSelected = calendar.isDate(date, inSameDayAs: selectedDate)
                     let hasItems = entries(on: date).isEmpty == false
-                    Button { selectedDate = date } label: {
+                    Button { selectedDate = date; selectedMassID = nil } label: {
                         VStack(spacing: 3) {
                             Text("\(day)").font(.subheadline.weight(isSelected ? .bold : .regular))
                             Circle().fill(hasItems ? gold : .clear).frame(width: 4, height: 4)
@@ -284,6 +290,27 @@ struct ParishStructuredContentView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(card, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(matchesSelectedMass(item) ? gold : .clear, lineWidth: 2))
+    }
+
+    private func matchesSelectedMass(_ item: [String: Any]) -> Bool {
+        guard let selectedMassID else { return false }
+        let itemID = (item["massId"] as? String) ?? (item["id"] as? String)
+        return itemID == selectedMassID
+    }
+
+    private func applyNotificationRoute() {
+        guard section == .massSchedule, let rawDate = initialMassDate else { return }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM-dd"
+        let dateText = String(rawDate.prefix(10))
+        guard let date = formatter.date(from: dateText) else { return }
+        selectedDate = Calendar.current.startOfDay(for: date)
+        displayedMonth = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: date)) ?? date
+        selectedMassID = initialMassID
+        selectedTab = 0
     }
 
     private func tabPicker(labels: [String]) -> some View {
