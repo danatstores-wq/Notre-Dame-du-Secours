@@ -273,7 +273,7 @@ final class ParishBackend: ObservableObject {
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode),
                   let result = try JSONSerialization.jsonObject(with: responseData) as? [String: Any] else {
-                return .serviceUnavailable
+                return .unavailable
             }
             return ParishContentNotificationResult(
                 sent: result["sent"] as? Int ?? 0,
@@ -502,27 +502,27 @@ struct ParishContentNotificationResult {
     let sent: Int
     let failed: Int
     let pendingApple: Int
-    let serviceUnavailable: Bool
+    let isServiceUnavailable: Bool
 
     init(sent: Int, failed: Int, pendingApple: Int) {
         self.sent = sent
         self.failed = failed
         self.pendingApple = pendingApple
-        self.serviceUnavailable = false
+        self.isServiceUnavailable = false
     }
 
-    private init(serviceUnavailable: Bool) {
+    private init(isServiceUnavailable: Bool) {
         self.sent = 0
         self.failed = 0
         self.pendingApple = 0
-        self.serviceUnavailable = serviceUnavailable
+        self.isServiceUnavailable = isServiceUnavailable
     }
 
-    static let notRequired = ParishContentNotificationResult(serviceUnavailable: false)
-    static let serviceUnavailable = ParishContentNotificationResult(serviceUnavailable: true)
+    static let notRequired = ParishContentNotificationResult(isServiceUnavailable: false)
+    static let unavailable = ParishContentNotificationResult(isServiceUnavailable: true)
 
     func message(savedMessage: String, language: ParishLanguage) -> String {
-        if serviceUnavailable {
+        if isServiceUnavailable {
             let note: String
             switch language {
             case .arabic: note = "تم حفظ المحتوى، لكن تعذّر الاتصال بخدمة الإشعارات. لم تتم إعادة المحاولة لتجنّب الإشعارات المكررة."
