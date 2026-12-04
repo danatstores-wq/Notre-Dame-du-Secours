@@ -2,15 +2,15 @@
 
 Last verified: 2026-12-04
 Working branch: `ios-preparation`
-Verified branch commit: `5838108274af65eb19c99bfad405ca38dff33087`
+Latest source commit before remember-me parity update: `cceddcc7e8f46c220e4e595806e92344e59d8afc`
 
 ## Build verification
 
-- **GitHub Actions iOS Simulator build #200 succeeded** on 2026-12-04, including the new Settings screen and text-size preference.
-- Run: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/47297920702
+- **GitHub Actions iOS Simulator build #207 succeeded** on 2026-12-04 for commit `19d2ecbf39e7074aae3c9ba14e1e1fff5a53df19`. It verified the settings, notification-token, calendar-404 and synchronized-rules changes. A new build is required for the remember-me parity update committed afterward.
+- Run: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/47300798530
 - The workflow completed Firebase configuration, Xcode selection, XcodeGen project generation, simulator compilation, artifact upload, and removal of the temporary Firebase configuration.
 - Artifact: `notre-dame-du-secours-ios-simulator` (56.7 MB; available until 2026-12-18).
-- Artifact SHA-256: `c98b7924d486241eefee645e6e8f85b641081cc8a7184ac3f306287e5b5f5425`.
+- Artifact SHA-256: `b4bf11e973205db0a317cbdfe0ec56d002d2c470d2a11beefd406477cb6653b9`.
 - This verifies compilation for the iOS Simulator only. It is not a signed iPhone build, does not verify APNs delivery, and does not constitute TestFlight or App Store readiness.
 
 ## Implemented native app functionality
@@ -19,7 +19,7 @@ The current SwiftUI source includes:
 
 - Native SwiftUI app, iOS 16 deployment target, bundle ID `com.notredamedusecours.parish`, XcodeGen project, and isolated macOS simulator workflow.
 - Firebase Core/Auth/Firestore integration using the existing parish Firebase project and a private, locally generated `GoogleService-Info.plist`.
-- Existing email/password account sign-in, verified-email checks, sign-out, and priest identity checks. New account registration remains disabled until parish-approved privacy policy and terms are provided.
+- Existing email/password account sign-in, verified-email checks, sign-out, and priest identity checks. The localized Remember me option now matches Android: enabled by default; when disabled, the iOS session is cleared on the next app launch. New account registration remains disabled until parish-approved privacy policy and terms are provided.
 - Four bundled Catholic Bible datasets (Arabic, English, French, Italian), book/chapter navigation, and offline chapter reading.
 - Guided Rosary with mystery selection, localized sequence, bead progression, bundled audio, play/pause/resume/stop, seek/progress, and guided auto-play.
 - Prayer Library with bundled fallback, Firestore content merge, search/display, and prayer favorites.
@@ -43,7 +43,7 @@ The current SwiftUI source includes:
 - The repository currently publishes Saints Calendar data only for 2026 and 2027. There is no verified 2028 file, so future-year observances must wait for approved data rather than being generated or guessed.
 - The website/Android reminder changes were not copied into Swift: the iOS app already has native local reminders with one-day, one-hour, and event-time choices, replacement/cancellation, and local preference handling.
 
-The changes above are committed on `ios-preparation` and require the latest simulator workflow to finish before they can be marked build-verified.
+The source-level Remember me parity update is committed on `ios-preparation` and requires a fresh simulator workflow to finish before it can be marked build-verified.
 
 ## Remaining source/product work before a release candidate
 
@@ -69,11 +69,11 @@ These cannot be proven by the simulator workflow and require the owner's Apple a
 ## Branch and production safety
 
 - The iOS branch remains isolated. The 23 main-only commits were reviewed; none changes native iOS source. The shared Firestore rules file has been synchronized, and Bible files already match exactly. No wholesale merge is needed.
-- Do not merge the branch into `main` without explicit approval. The 23 main-only commits have been reviewed and the shared rules fix is synchronized; the latest simulator build must still pass.
+- Do not merge the branch into `main` without explicit approval. The 23 main-only commits have been reviewed and the shared rules fix is synchronized; the latest simulator build must pass for the Remember me parity update.
 - Do not merge into `main`, deploy Pages, alter Android, change Firestore production rules/settings, or modify either Cloudflare Worker without explicit approval.
 - The ImageKit Worker and notification Worker remain separate and untouched.
 - Oracle VPS media migration is a separate planned task. Keep ImageKit in place until the replacement API, access control, TLS, backups, retention, and cross-platform compatibility are tested.
 
 ## Current release assessment
 
-The native iOS project now compiles successfully for the simulator, including the latest settings changes, and contains the major parish feature screens. It is **not yet a signed, device-tested release candidate**. The remaining work is a combination of the source/product items above and Apple-account/device-dependent validation.
+The native iOS project compiled successfully in build #207 before the Remember me parity update. A fresh simulator build is required to verify that latest change. It is **not yet a signed, device-tested release candidate**. The remaining work is a combination of the source/product items above and Apple-account/device-dependent validation.
