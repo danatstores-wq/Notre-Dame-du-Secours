@@ -9,6 +9,7 @@ struct ParishAuthView: View {
 
     @State private var email = ""
     @State private var password = ""
+    @State private var rememberMe = UserDefaults.standard.object(forKey: "parish.auth.rememberMe") as? Bool ?? true
     @State private var isCreatingAccount = false
     @State private var isBusy = false
     @State private var statusMessage = ""
@@ -40,6 +41,8 @@ struct ParishAuthView: View {
                     }
 
                     Section {
+                        Toggle(message("rememberMe"), isOn: $rememberMe)
+                            .tint(ParishPalette.gold)
                         Button(message("login")) {
                             Task { await submit() }
                         }
@@ -115,7 +118,8 @@ struct ParishAuthView: View {
         do {
             try await backend.signIn(
                 email: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                password: password
+                password: password,
+                rememberMe: rememberMe
             )
             guard backend.isEmailVerified else {
                 try? backend.signOut()
@@ -152,6 +156,7 @@ struct ParishAuthView: View {
             "account": [.arabic: "الحساب", .english: "Account", .french: "Compte", .italian: "Account"],
             "email": [.arabic: "البريد الإلكتروني", .english: "Email address", .french: "Adresse e-mail", .italian: "Indirizzo email"],
             "password": [.arabic: "كلمة المرور", .english: "Password", .french: "Mot de passe", .italian: "Password"],
+            "rememberMe": [.arabic: "تذكّرني", .english: "Remember me", .french: "Se souvenir de moi", .italian: "Ricordami"],
             "login": [.arabic: "تسجيل الدخول", .english: "Sign in", .french: "Se connecter", .italian: "Accedi"],
             "forgotPassword": [.arabic: "نسيت كلمة المرور؟", .english: "Forgot password?", .french: "Mot de passe oublié ?", .italian: "Password dimenticata?"],
             "enterEmail": [.arabic: "أدخل بريدك الإلكتروني أولاً.", .english: "Enter your email address first.", .french: "Saisissez d’abord votre adresse e-mail.", .italian: "Inserisci prima il tuo indirizzo email."],
