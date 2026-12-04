@@ -26,7 +26,6 @@ struct ParishHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     header
-                    languagePicker
                     Text(appState.language == .arabic ? "اكتشف خدمات الرعية" :
                          appState.language == .french ? "Découvrez la vie de la paroisse" :
                          appState.language == .italian ? "Scopri la vita della parrocchia" :
@@ -167,6 +166,24 @@ struct ParishHomeView: View {
                 }
                 .accessibilityLabel(appState.language == .arabic ? "لوحة تحكم الكاهن" : appState.language == .french ? "Tableau du curé" : appState.language == .italian ? "Pannello del parroco" : "Priest Control Board")
             }
+            Menu {
+                ForEach(ParishLanguage.allCases) { language in
+                    Button {
+                        appState.language = language
+                    } label: {
+                        if appState.language == language {
+                            Label(language.displayName, systemImage: "checkmark")
+                        } else {
+                            Text(language.displayName)
+                        }
+                    }
+                }
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 23))
+                    .foregroundStyle(ParishPalette.gold)
+            }
+            .accessibilityLabel(appState.language == .arabic ? "الإعدادات واللغة" : appState.language == .french ? "Paramètres et langue" : appState.language == .italian ? "Impostazioni e lingua" : "Settings and language")
             Button { showProfile = true } label: {
                 Image(systemName: "person.crop.circle")
                     .font(.system(size: 27))
@@ -177,21 +194,7 @@ struct ParishHomeView: View {
         .padding(.vertical, 8)
     }
 
-    private var languagePicker: some View {
-        HStack(spacing: 8) {
-            ForEach(ParishLanguage.allCases) { language in
-                Button(language.displayName) {
-                    appState.language = language
-                }
-                .font(.caption.weight(appState.language == language ? .bold : .medium))
-                .foregroundStyle(appState.language == language ? ParishPalette.background : .white)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 9)
-                .background(appState.language == language ? ParishPalette.gold : ParishPalette.card, in: Capsule())
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
+
 }
 
 private struct ParishSectionView: View {
