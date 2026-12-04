@@ -174,7 +174,7 @@ struct ParishStructuredContentView: View {
                         if !description.isEmpty {
                             Text(description).foregroundStyle(.white).lineSpacing(4)
                         }
-                        if selectedTab == 2 {
+                        if selectedTab != 3 {
                             let images = (item["images"] as? [Any] ?? []).compactMap { imageValue -> String? in
                                 if let value = imageValue as? String { return value }
                                 if let object = imageValue as? [String: Any] { return object["url"] as? String }
@@ -198,6 +198,12 @@ struct ParishStructuredContentView: View {
                         }
                         let date = (item["date"] as? String) ?? (item["startDate"] as? String) ?? ""
                         if !date.isEmpty { Text(date).font(.caption).foregroundStyle(.secondary) }
+                        let voiceSource = (item["voiceNote"] as? [String: Any])?["url"] as? String
+                            ?? item["voiceURL"] as? String ?? ""
+                        if selectedTab != 3, let voiceURL = URL(string: voiceSource),
+                           voiceURL.scheme?.lowercased() == "https" {
+                            ParishAnnouncementAudioPlayer(url: voiceURL, language: language)
+                        }
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
