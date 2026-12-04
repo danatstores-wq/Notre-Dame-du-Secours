@@ -341,6 +341,7 @@ export default function App() {
                       title: reminder.title,
                       body: reminder.body || 'Your parish event is coming up.',
                       sound: 'default',
+                      channelId: Platform.OS === 'android' ? 'personal-reminders-v1' : undefined,
                       data: {
                         type: 'personal_reminder',
                         reminderId: reminder.id,
