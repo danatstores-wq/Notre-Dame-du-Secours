@@ -282,7 +282,7 @@ final class ParishBackend: ObservableObject {
             )
         } catch {
             // Content is already saved. Do not retry automatically: that could duplicate pushes.
-            return .serviceUnavailable
+            return .unavailable
         }
     }
 
