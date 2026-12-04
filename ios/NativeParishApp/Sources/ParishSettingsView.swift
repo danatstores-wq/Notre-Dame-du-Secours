@@ -81,7 +81,7 @@ struct ParishSettingsView: View {
             .navigationTitle(word("App settings", "إعدادات التطبيق", "Paramètres de l’application", "Impostazioni app"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button(word("Done", "تم", "Terminé", "Fine")) { dismiss() }
                         .tint(ParishPalette.gold)
                 }
