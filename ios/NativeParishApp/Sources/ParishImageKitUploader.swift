@@ -1,6 +1,28 @@
 import Foundation
 import FirebaseAuth
 
+enum ParishMediaKind {
+    case image
+    case video
+    case audio
+
+    var maximumBytes: Int {
+        switch self {
+        case .image: return 8 * 1024 * 1024
+        case .video: return 100 * 1024 * 1024
+        case .audio: return 20 * 1024 * 1024
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .image: return "image"
+        case .video: return "video"
+        case .audio: return "audio"
+        }
+    }
+}
+
 enum ParishImageKitUploader {
     private struct UploadAuthorization: Decodable {
         let token: String
@@ -10,6 +32,14 @@ enum ParishImageKitUploader {
     }
 
     static func uploadAnnouncementAudio(fileURL: URL, expiryDate: String) async throws -> [String: Any] {
+        try await upload(fileURL: fileURL, kind: .audio, expiryDate: expiryDate)
+    }
+
+    static func uploadParishMedia(fileURL: URL, kind: ParishMediaKind) async throws -> [String: Any] {
+        try await upload(fileURL: fileURL, kind: kind, expiryDate: nil)
+    }
+
+    private static func upload(fileURL: URL, kind: ParishMediaKind, expiryDate: String?) async throws -> [String: Any] {
         guard let user = Auth.auth().currentUser else {
             throw ParishBackendError.signInRequired
         }
@@ -21,11 +51,15 @@ enum ParishImageKitUploader {
 
         let attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
         let fileSize = (attributes[.size] as? NSNumber)?.intValue ?? 0
-        guard fileSize > 0, fileSize <= 20 * 1024 * 1024 else {
-            throw ParishImageKitError.invalidAudioSize
+        guard fileSize > 0, fileSize <= kind.maximumBytes else {
+            throw ParishImageKitError.invalidFileSize(kind.label, kind.maximumBytes)
+        }
+        let mimeType = mimeTypeFor(fileURL, kind: kind)
+        guard mimeType != "application/octet-stream" else {
+            throw ParishImageKitError.unsupportedFileType(kind.label)
         }
 
-        let audioData = try Data(contentsOf: fileURL)
+        let fileData = try Data(contentsOf: fileURL)
         let idToken = try await user.getIDToken(forcingRefresh: true)
         let authURL = URL(string: "https://falling-mountain-620d.notredamedusecours5.workers.dev/upload-auth")!
         var authRequest = URLRequest(url: authURL)
@@ -44,17 +78,17 @@ enum ParishImageKitUploader {
 
         let boundary = "ParishBoundary-\(UUID().uuidString)"
         var body = Data()
-        let originalName = fileURL.lastPathComponent
-        let safeName = originalName.unicodeScalars.map { scalar -> Character in
+        let safeName = fileURL.lastPathComponent.unicodeScalars.map { scalar -> Character in
             CharacterSet.alphanumerics.contains(scalar) || "._-".unicodeScalars.contains(scalar) ? Character(scalar) : "_"
         }
         let uploadName = "\(Int(Date().timeIntervalSince1970 * 1000))-\(String(safeName))"
-        let mimeType = mimeTypeForAudio(fileURL)
 
         appendField("fileName", uploadName, boundary: boundary, to: &body)
         appendField("folder", "/parish-media", boundary: boundary, to: &body)
         appendField("useUniqueFileName", "true", boundary: boundary, to: &body)
-        appendField("tags", expiryTags(for: expiryDate), boundary: boundary, to: &body)
+        if let expiryDate, !expiryDate.isEmpty {
+            appendField("tags", expiryTags(for: expiryDate), boundary: boundary, to: &body)
+        }
         appendField("token", authorization.token, boundary: boundary, to: &body)
         appendField("expire", String(authorization.expire), boundary: boundary, to: &body)
         appendField("signature", authorization.signature, boundary: boundary, to: &body)
@@ -63,7 +97,7 @@ enum ParishImageKitUploader {
         body.append("--\(boundary)\r\n".data(using: .utf8)!)
         body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(uploadName)\"\r\n".data(using: .utf8)!)
         body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
-        body.append(audioData)
+        body.append(fileData)
         body.append("\r\n".data(using: .utf8)!)
         body.append("--\(boundary)--\r\n".data(using: .utf8)!)
 
@@ -85,7 +119,7 @@ enum ParishImageKitUploader {
               result["fileId"] as? String != nil else {
             throw ParishImageKitError.invalidUploadResponse
         }
-        result["type"] = result["fileType"] as? String ?? "audio"
+        result["type"] = result["fileType"] as? String ?? kind.label
         result["mimeType"] = mimeType
         return result
     }
@@ -97,14 +131,21 @@ enum ParishImageKitUploader {
         data.append("\r\n".data(using: .utf8)!)
     }
 
-    private static func mimeTypeForAudio(_ url: URL) -> String {
+    private static func mimeTypeFor(_ url: URL, kind: ParishMediaKind) -> String {
         switch url.pathExtension.lowercased() {
-        case "m4a", "mp4": return "audio/mp4"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "png": return "image/png"
+        case "gif": return "image/gif"
+        case "webp": return "image/webp"
+        case "heic": return "image/heic"
+        case "mp4", "m4v": return kind == .audio ? "audio/mp4" : "video/mp4"
+        case "mov": return "video/quicktime"
+        case "webm": return kind == .audio ? "audio/webm" : "video/webm"
         case "mp3": return "audio/mpeg"
+        case "m4a": return "audio/mp4"
         case "wav": return "audio/wav"
         case "aac": return "audio/aac"
         case "ogg", "oga": return "audio/ogg"
-        case "webm": return "audio/webm"
         default: return "application/octet-stream"
         }
     }
@@ -125,19 +166,22 @@ enum ParishImageKitUploader {
 }
 
 private enum ParishImageKitError: LocalizedError {
-    case invalidAudioSize
+    case invalidFileSize(String, Int)
+    case unsupportedFileType(String)
     case invalidAuthorizationResponse
     case invalidUploadResponse
     case server(String)
 
     var errorDescription: String? {
         switch self {
-        case .invalidAudioSize:
-            return "The audio file must be between 1 byte and 20 MB."
+        case .invalidFileSize(let kind, let maximum):
+            return "The \(kind) file must be between 1 byte and \(maximum / 1024 / 1024) MB."
+        case .unsupportedFileType(let kind):
+            return "This \(kind) file format is not supported."
         case .invalidAuthorizationResponse:
             return "The ImageKit authorization service returned an invalid response."
         case .invalidUploadResponse:
-            return "ImageKit did not return a valid audio URL and file ID."
+            return "ImageKit did not return a valid media URL and file ID."
         case .server(let message):
             return message
         }
