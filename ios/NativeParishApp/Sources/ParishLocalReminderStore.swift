@@ -56,7 +56,11 @@ final class ParishLocalReminderStore: ObservableObject {
 
         let reminderID = id + "-\(leadMinutes)"
         let requestID = identifierPrefix + reminderID
-        center.removePendingNotificationRequests(withIdentifiers: [requestID])
+        let pending = await center.pendingNotificationRequests()
+        center.removePendingNotificationRequests(
+            withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(identifierPrefix + id + "-") }
+        )
+        reminders.removeAll { $0.id.hasPrefix(id + "-") }
 
         let content = UNMutableNotificationContent()
         content.title = title
