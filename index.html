@@ -969,7 +969,7 @@
       for(let i=0;i<firstOffset;i++)cells+='<span class="mass-calendar-empty"></span>';
       for(let day=1;day<=days;day++){
         const date=new Date(year,m,day),key=dateKey(date),has=entriesForDate(date).length>0;
-        cells+='<button class="mass-calendar-day '+(key===selectedMassDate?'selected ':'')+(has?'has-entry':'')+'" onclick="chooseMassDate(\\''+key+'\\')" aria-label="'+key+'">'+day+'</button>';
+        cells+='<button class="mass-calendar-day '+(key===selectedMassDate?'selected ':'')+(has?'has-entry':'')+'" onclick="chooseMassDate(\''+key+'\')" aria-label="'+key+'">'+day+'</button>';
       }
       const selected=new Date(selectedMassDate+'T12:00:00'),dayEntries=entriesForDate(selected);
       const locale=currentLang==='ar'?'ar':currentLang==='fr'?'fr-FR':currentLang==='en'?'en-US':'it-IT';
