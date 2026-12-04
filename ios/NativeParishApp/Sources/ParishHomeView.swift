@@ -277,14 +277,16 @@ private struct ParishSectionView: View {
         .toolbarBackground(ParishPalette.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .task(id: section) { await loadContent() }
-        .onAppear {
-            if section == .massSchedule {
-                notificationMassDate = appState.pendingMassDate
-                notificationMassID = appState.pendingMassID
-                appState.pendingMassDate = nil
-                appState.pendingMassID = nil
-            }
-        }
+        .onAppear { consumePendingMassRoute() }
+        .onChange(of: appState.pendingMassDate) { _ in consumePendingMassRoute() }
+    }
+
+    private func consumePendingMassRoute() {
+        guard section == .massSchedule, let date = appState.pendingMassDate else { return }
+        notificationMassDate = date
+        notificationMassID = appState.pendingMassID
+        appState.pendingMassDate = nil
+        appState.pendingMassID = nil
     }
 
     @MainActor
@@ -677,10 +679,17 @@ private struct ParishNotificationInboxView: View {
         }
         dismiss()
         guard !item.section.isEmpty else { return }
+        var route: [String: Any] = ["section": item.section]
+        if let massDate = item.data["massDate"] ?? item.data["date"] {
+            route["massDate"] = massDate
+        }
+        if let massID = item.data["massId"] {
+            route["massId"] = massID
+        }
         NotificationCenter.default.post(
             name: .parishOpenSection,
             object: nil,
-            userInfo: ["section": item.section]
+            userInfo: route
         )
     }
 }
