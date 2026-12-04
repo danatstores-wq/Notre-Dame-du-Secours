@@ -136,10 +136,17 @@ final class ParishAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
             ? "prayerRequests"
             : (rawSection.isEmpty && (data["type"] as? String) == "prayer_reply" ? "prayerRequests" : rawSection)
         if !section.isEmpty {
+            var route: [String: Any] = ["section": section]
+            if let massDate = (data["massDate"] as? String) ?? (data["date"] as? String) {
+                route["massDate"] = massDate
+            }
+            if let massID = data["massId"] as? String {
+                route["massId"] = massID
+            }
             NotificationCenter.default.post(
                 name: .parishOpenSection,
                 object: nil,
-                userInfo: ["section": section]
+                userInfo: route
             )
         }
         completionHandler()
