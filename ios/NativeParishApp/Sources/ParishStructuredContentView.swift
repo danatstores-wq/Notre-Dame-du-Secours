@@ -183,28 +183,20 @@ struct ParishStructuredContentView: View {
                                 return nil
                             }
                             ForEach(Array(images.enumerated()), id: \.offset) { _, source in
-                                if let url = URL(string: source) {
-                                    AsyncImage(url: url) { image in
-                                        image.resizable().scaledToFit()
-                                    } placeholder: {
-                                        ProgressView().tint(gold)
-                                    }
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                if let url = URL(string: source), url.scheme?.lowercased() == "https" {
+                                    ParishMediaAssetView(url: url, isVideo: false, language: language)
                                 }
                             }
-                            if let image = item["image"] as? String, let url = URL(string: image) {
-                                AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView().tint(gold) }
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            if let image = item["image"] as? String,
+                               let url = URL(string: image), url.scheme?.lowercased() == "https" {
+                                ParishMediaAssetView(url: url, isVideo: false, language: language)
                             }
                         }
                         if selectedTab == 3,
                            let video = item["video"] as? [String: Any],
                            let source = video["url"] as? String,
-                           let url = URL(string: source) {
-                            Link(destination: url) {
-                                Label(localized("Open video", ar: "فتح الفيديو", fr: "Ouvrir la vidéo", it: "Apri il video"), systemImage: "play.rectangle")
-                                    .foregroundStyle(gold)
-                            }
+                           let url = URL(string: source), url.scheme?.lowercased() == "https" {
+                            ParishMediaAssetView(url: url, isVideo: true, language: language)
                         }
                         let date = (item["date"] as? String) ?? (item["startDate"] as? String) ?? ""
                         if !date.isEmpty { Text(date).font(.caption).foregroundStyle(.secondary) }
