@@ -144,14 +144,8 @@ struct ParishBibleView: View {
         defer { isLoading = false }
         do {
             let data: Data
-            if language == .arabic {
-                data = try bundledBibleData(path: "ar/index.json")
-            } else {
-                let lang = language.rawValue
-                let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/\(lang)/index.json")!
-                let (remoteData, _) = try await URLSession.shared.data(from: url)
-                data = remoteData
-            }
+            // All four Catholic Bible indexes are bundled so browsing works offline.
+            data = try bundledBibleData(path: "\(language.rawValue)/index.json")
             guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw BibleLoadError.invalidIndex }
             let parsed = rows.compactMap { row -> BibleBook? in
                 let slug = row["slug"] as? String ?? row["s"] as? String
@@ -192,8 +186,9 @@ struct ParishBibleView: View {
                         data = try bundledBibleData(path: "ar/books/\(code).json")
                     } else { throw BibleLoadError.bookUnavailable }
                 } else {
-                    let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/bibles/\(language.rawValue)/books/\(book.slug).json")!
-                    (data, _) = try await URLSession.shared.data(from: url)
+                    // French, Italian, and English books are bundled under their
+                    // language folders; no network request is needed to read them.
+                    data = try bundledBibleData(path: "\(language.rawValue)/books/\(book.slug).json")
                 }
                 guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                       let rawChapters = root["chapters"] as? [Any],
