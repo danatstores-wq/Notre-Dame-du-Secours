@@ -1,58 +1,41 @@
-# Notification recipient registry migration
+# Notification publication deduplication
 
-## Goal
+## Decision
 
-Remove the full Firestore `users` scan and collection-group `devices` scan from every parish-wide content publication while preserving:
+Do not add a recipient registry for the current notification problem. The existing Firestore user/device scan is an accepted cost. The priority is to prevent the same saved content version from creating duplicate inbox entries and duplicate pushes.
 
-- per-user notification inbox entries, including for users without push-enabled devices;
-- account-level preferences overriding device-level preferences;
-- device-specific language and platform;
-- Android FCM and iOS APNs delivery;
-- badge counts and existing notification routing.
+## Confirmed current behavior
 
-## Current behavior (main)
+For one call to `POST /notify-content`, the Worker:
+1. Reads the saved `siteContent/{key}` document.
+2. Loads eligible users and registered devices.
+3. Creates one inbox entry per eligible user (not one per Mass entry).
+4. Sends one push per eligible registered device.
 
-`POST /notify-content` currently:
-1. Reads `siteContent/{key}` to verify the published payload.
-2. Queries up to 1,000 documents from the `devices` collection group.
-3. Lists every root `users` document (pages of 1,000, up to 100 pages).
-4. Applies account/device preference precedence in memory.
-5. Writes one `notificationInbox` document per eligible user and sends push to eligible devices.
+The Mass Schedule entries are read from one saved content document. The Worker does not loop over Mass entries to create separate notifications.
 
-The full user/device enumeration is repeated for each content publication. The device query also has a hard 1,000-document limit and is not paginated.
+Before this change, every repeated `/notify-content` request created fresh inbox IDs and sent another push, even when the saved Firestore document had not changed.
 
-## Proposed design
+## Implemented on this development branch
 
-Use a durable recipient registry in Cloudflare Durable Object storage as a materialized index. Firestore remains the source of truth for account preferences and registered device documents.
+- Uses the Firestore document `updateTime` as the identity of a saved publication.
+- Claims the identity atomically through the already-configured `NotificationBadgeCounter` Durable Object.
+- Stores the most recent 50 publication versions per notification category.
+- If the same category/version is requested again, returns a duplicate response before creating inbox entries or sending push notifications.
+- A later save updates Firestore `updateTime`, so a genuinely new publication can notify users once.
+- No new Durable Object class, binding, migration, recipient registry, or Firestore schema is introduced.
 
-Each registry record is keyed by Firebase UID and contains only:
-- UID;
-- preferred language;
-- normalized account notification preferences;
-- registered device token, platform, language and normalized device preferences.
+## Scope and safeguards
 
-The Worker reads the registry when sending a parish-wide notification. It does not enumerate Firestore users/devices for each publication.
+- Applies to announcements, parish life and Mass Schedule.
+- Does not change the existing recipient selection, language, preferences, inbox format, badge counter or FCM/APNs delivery.
+- Does not change the ImageKit Worker.
+- This is a development-branch change only. Do not deploy it or merge it into `main` until tested and explicitly approved.
 
-### Required synchronization
+## Remaining validation
 
-1. **Backfill:** a priest-only, idempotent migration endpoint reads the existing users and device records once and populates the registry. It reports counts and refuses to mark the registry ready if any page/query fails.
-2. **Web/Android:** after verified sign-in, sync the signed-in user's account record; after saving notification preferences, sync the saved preferences; device registration updates the same registry record.
-3. **iOS:** after verified sign-in and after saving preferences, sync the account record; APNs device registration updates the registry record.
-4. **Future updates:** all preference/device writes must update Firestore first and then the registry. If registry sync fails, report/retry the sync and keep the legacy notification path available until the registry is healthy.
-5. **Removal:** device unregister/removal must remove that device from the registry. Account deletion/moderation workflows must also update it.
-
-### Safe rollout
-
-- Phase A: implement registry class, authenticated sync/backfill endpoints and tests on a non-production branch.
-- Phase B: update web/Android and iOS clients on their respective development branches.
-- Phase C: run the one-time backfill and compare registry counts against Firestore counts.
-- Phase D: enable registry-based notification delivery behind a readiness flag; keep the existing Firestore scan as rollback fallback.
-- Phase E: test all four languages, each preference combination, users with no devices, multiple devices per user, Android delivery, iOS pending/real APNs delivery, inbox creation and badge updates.
-- Only after validation should the Worker deployment workflow be run. The workflow deploys automatically on changes to `cloudflare-worker.js` on `main`, so no Worker change may be pushed to `main` during development.
-
-## Non-goals
-
-- Do not change the ImageKit Worker.
-- Do not change the Firestore source-of-truth schema or notification inbox format.
-- Do not remove per-user inbox entries.
-- Do not deploy or alter production while developing/testing.
+1. Confirm one Mass Schedule save with many entries results in one inbox entry per eligible user and one push per registered device.
+2. Repeat the same notification request without changing the Firestore document; expect `duplicate: true`, zero inbox writes and zero pushes.
+3. Save a changed Mass Schedule; expect one new notification per eligible user.
+4. Test Android badge clearing and iOS delivery separately.
+5. Check the behavior when an inbox write or push delivery partially fails; the current deduplication claim is retained to avoid duplicate retries.
