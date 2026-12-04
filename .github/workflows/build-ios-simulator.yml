@@ -3,7 +3,7 @@ name: Build Notre-Dame-du-Secours iOS Simulator
 on:
   push:
     branches:
-      - ios-preparation
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -17,10 +17,10 @@ jobs:
   build-ios:
     runs-on: macos-15
     steps:
-      - name: Checkout iOS preparation branch
+      - name: Checkout main branch
         uses: actions/checkout@v4
         with:
-          ref: ios-preparation
+          ref: main
 
       - name: Prepare Firebase configuration securely
         working-directory: ios/NativeParishApp
