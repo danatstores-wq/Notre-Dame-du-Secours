@@ -131,7 +131,10 @@ final class ParishAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let data = response.notification.request.content.userInfo
-        let section = (data["section"] as? String) ?? ((data["type"] as? String) == "prayer_reply" ? "prayerRequests" : "")
+        let rawSection = data["section"] as? String ?? ""
+        let section = rawSection == "prayerReplies"
+            ? "prayerRequests"
+            : (rawSection.isEmpty && (data["type"] as? String) == "prayer_reply" ? "prayerRequests" : rawSection)
         if !section.isEmpty {
             NotificationCenter.default.post(
                 name: .parishOpenSection,
