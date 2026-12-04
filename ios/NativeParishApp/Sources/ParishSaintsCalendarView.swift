@@ -50,7 +50,8 @@ struct ParishSaintsCalendarView: View {
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.locale = Locale(identifier: language.rawValue)
-        value.firstWeekday = (language == .french || language == .italian) ? 2 : 1
+        // Keep the parish calendar Monday-first in every app language.
+        value.firstWeekday = 2
         return value
     }
 
@@ -163,7 +164,7 @@ struct ParishSaintsCalendarView: View {
                     .frame(width: 40, height: 40)
                     .background(SaintsCalendarPalette.card, in: Circle())
             }
-            .accessibilityLabel("Previous month")
+            .accessibilityLabel(language == .arabic ? "الشهر السابق" : language == .french ? "Mois précédent" : language == .italian ? "Mese precedente" : "Previous month")
 
             Spacer()
             Text(monthTitle)
@@ -179,7 +180,7 @@ struct ParishSaintsCalendarView: View {
                     .frame(width: 40, height: 40)
                     .background(SaintsCalendarPalette.card, in: Circle())
             }
-            .accessibilityLabel("Next month")
+            .accessibilityLabel(language == .arabic ? "الشهر التالي" : language == .french ? "Mois suivant" : language == .italian ? "Mese successivo" : "Next month")
         }
     }
 
