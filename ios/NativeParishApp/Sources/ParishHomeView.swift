@@ -102,12 +102,13 @@ struct ParishHomeView: View {
                 .environmentObject(appState)
                 .preferredColorScheme(.dark)
         }
-        .onAppear { clearAppBadge() }
+        .onAppear { clearAppBadge(); openPendingNotificationRoute() }
         .onReceive(NotificationCenter.default.publisher(for: .parishOpenSection)) { notification in
             guard let rawValue = notification.userInfo?["section"] as? String,
                   let section = ParishSection(rawValue: rawValue) else { return }
             appState.pendingMassDate = notification.userInfo?["massDate"] as? String
             appState.pendingMassID = notification.userInfo?["massId"] as? String
+            UserDefaults.standard.removeObject(forKey: "parish.pendingNotificationRoute")
             appState.select(section)
         }
         .onChange(of: appState.selectedSection) { section in
@@ -115,6 +116,16 @@ struct ParishHomeView: View {
             clearAppBadge()
             Task { try? await backend.markSectionNotificationsRead(for: section) }
         }
+    }
+
+    private func openPendingNotificationRoute() {
+        guard let route = UserDefaults.standard.dictionary(forKey: "parish.pendingNotificationRoute"),
+              let rawValue = route["section"] as? String,
+              let section = ParishSection(rawValue: rawValue) else { return }
+        appState.pendingMassDate = route["massDate"] as? String
+        appState.pendingMassID = route["massId"] as? String
+        UserDefaults.standard.removeObject(forKey: "parish.pendingNotificationRoute")
+        appState.select(section)
     }
 
     private func clearAppBadge() {
