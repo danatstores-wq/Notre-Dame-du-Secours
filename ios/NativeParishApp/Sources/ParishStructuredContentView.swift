@@ -43,6 +43,11 @@ struct ParishStructuredContentView: View {
         .onAppear { applyNotificationRoute() }
         .onChange(of: initialMassDate) { _ in applyNotificationRoute() }
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+        .alert(localized("Personal reminder", ar: "تذكير شخصي", fr: "Rappel personnel", it: "Promemoria personale"), isPresented: $showReminderAlert) {
+            Button(localized("OK", ar: "حسناً", fr: "OK", it: "OK"), role: .cancel) { }
+        } message: {
+            Text(reminderAlert)
+        }
     }
 
     private var massSchedule: some View {
