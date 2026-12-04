@@ -2,15 +2,15 @@
 
 Last verified: 2026-12-04
 Working branch: `ios-preparation`
-Verified branch commit: `838c7cd21bb6bb8311c9b3fe1074d9ef6690a362`
+Verified branch commit: `5838108274af65eb19c99bfad405ca38dff33087`
 
 ## Build verification
 
-- **GitHub Actions iOS Simulator build #193 succeeded** on 2026-12-04.
-- Run: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/47292534094
-- The workflow completed Firebase plist validation, Xcode selection, XcodeGen project generation, Swift compilation, simulator app validation, and artifact upload.
+- **GitHub Actions iOS Simulator build #200 succeeded** on 2026-12-04, including the new Settings screen and text-size preference.
+- Run: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/47297920702
+- The workflow completed Firebase configuration, Xcode selection, XcodeGen project generation, simulator compilation, artifact upload, and removal of the temporary Firebase configuration.
 - Artifact: `notre-dame-du-secours-ios-simulator` (56.7 MB; available until 2026-12-18).
-- Artifact SHA-256: `a0872842812a846feea3833d84bc9c1077e324b4c93a5d8d681191e9de92f7be`.
+- Artifact SHA-256: `c98b7924d486241eefee645e6e8f85b641081cc8a7184ac3f306287e5b5f5425`.
 - This verifies compilation for the iOS Simulator only. It is not a signed iPhone build, does not verify APNs delivery, and does not constitute TestFlight or App Store readiness.
 
 ## Implemented native app functionality
@@ -26,7 +26,8 @@ The current SwiftUI source includes:
 - Mass Schedule and Activities calendar with local reminders (one day before, one hour before, or at event time), reminder cancellation, and a personal reminder list.
 - Priest Announcements and voice-message playback.
 - Parish Life groups, activities, galleries/photos, and video display.
-- Discover Our Faith, Our Church, Saints Calendar (bundled 2026/2027 data), and Light a Candle.
+- Discover Our Faith, Our Church, Saints Calendar (bundled 2026/2027 data with an online repository-data fallback for other years), and Light a Candle.
+- Native App Settings screen with persisted Small / Normal / Large Dynamic Type choices, app version/build display, and translated privacy-status information in Arabic, English, French, and Italian.
 - Prayer request submission and personal request/reply list; priest-only request moderation.
 - Priest control screens for announcements, parish life, prayer library/faith content, Mass schedule, and prayer requests.
 - Notification inbox, read-state handling, category preferences, device registration flow, notification routing, and badge clearing.
@@ -36,7 +37,7 @@ The current SwiftUI source includes:
 ## Remaining source/product work before a release candidate
 
 1. **Favorites scope:** the current saved-favorites store covers prayers. Favorites for Rosary guides, announcements, Masses, and activities are not yet implemented.
-2. **Settings/accessibility:** the home gear currently selects language. A complete settings area with adjustable in-app text sizing and a user-facing privacy/app-version page is still outstanding.
+2. **Accessibility refinement:** the settings screen now exposes the system Dynamic Type sizes. Some custom fixed-layout components may need individual accessibility-size adjustments after physical-device review.
 3. **Policy/support:** obtain parish-approved privacy policy, terms, and support URL. Do not invent legal/policy wording or enable new-account registration before approval.
 4. **Calendar maintenance:** the native calendar currently bundles 2026 and 2027. Future-year content needs approved source data; do not fabricate saints or observances.
 5. **App Store assets:** final app icon, launch screen, screenshots, description, keywords, age-rating answers, privacy nutrition labels, support/privacy URLs, review notes, and reviewer access instructions remain to be prepared.
@@ -56,7 +57,7 @@ These cannot be proven by the simulator workflow and require the owner's Apple a
 
 ## Branch and production safety
 
-- The iOS branch remains isolated. The latest comparison reports `ios-preparation` is 208 commits ahead and 23 commits behind `main`; the branches have diverged from their merge base.
+- The iOS branch remains isolated. The latest comparison reports `ios-preparation` is 215 commits ahead and 23 commits behind `main`; the branches have diverged from their merge base.
 - Do not merge the branch blindly. Review and reconcile the 23 newer `main` commits, then re-run the simulator build and device tests.
 - Do not merge into `main`, deploy Pages, alter Android, change Firestore production rules/settings, or modify either Cloudflare Worker without explicit approval.
 - The ImageKit Worker and notification Worker remain separate and untouched.
@@ -64,4 +65,4 @@ These cannot be proven by the simulator workflow and require the owner's Apple a
 
 ## Current release assessment
 
-The native iOS project now compiles successfully for the simulator and contains the major parish feature screens. It is **not yet a signed, device-tested release candidate**. The remaining work is a combination of the source/product items above and Apple-account/device-dependent validation.
+The native iOS project now compiles successfully for the simulator, including the latest settings changes, and contains the major parish feature screens. It is **not yet a signed, device-tested release candidate**. The remaining work is a combination of the source/product items above and Apple-account/device-dependent validation.
