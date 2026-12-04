@@ -2,6 +2,13 @@ name: Build Notre-Dame-du-Secours Android APK
  
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-mobile-apk.yml"
+      - "mobile-app/**"
+      - "index.html"
   push:
     branches:
       - main
@@ -54,6 +61,87 @@ jobs:
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
 
+      - name: Configure permanent Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/notre-dame-release.keystore
+        run: |
+          python - <<'PY'
+          import base64
+          import hmac
+          import json
+          import os
+          from pathlib import Path
+
+          required = [
+              "ANDROID_KEYSTORE_BASE64",
+              "ANDROID_KEYSTORE_PASSWORD",
+              "ANDROID_KEY_ALIAS",
+          ]
+          missing = [name for name in required if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("Missing GitHub Actions signing secrets: " + ", ".join(missing))
+
+          keystore_path = Path(os.environ["ANDROID_KEYSTORE_PATH"])
+          encoded = "".join(os.environ["ANDROID_KEYSTORE_BASE64"].split())
+          keystore_bytes = base64.b64decode(encoded, validate=True)
+          if not keystore_bytes:
+              raise SystemExit("Decoded Android keystore is empty.")
+          keystore_path.write_bytes(keystore_bytes)
+          import hashlib
+          print("Decoded keystore SHA-256: " + hashlib.sha256(keystore_bytes).hexdigest())
+          print("Decoded keystore size: " + str(len(keystore_bytes)) + " bytes")
+
+          # Compare the Android and web Firebase client keys without printing either value.
+          firebase_web_key = os.environ.get("FIREBASE_API_KEY", "")
+          google_services = json.loads(Path("google-services.json").read_text(encoding="utf-8"))
+          android_keys = google_services.get("client", [{}])[0].get("api_key", [])
+          android_key = next((item.get("current_key", "") for item in android_keys if item.get("current_key")), "")
+          if firebase_web_key and android_key:
+              same_key = hmac.compare_digest(firebase_web_key, android_key)
+              print("Firebase API key comparison: " + ("same key is used by Android and web." if same_key else "Android and web use different keys."))
+          else:
+              print("Firebase API key comparison skipped because one configuration key is unavailable.")
+
+          # Let Gradle perform the definitive signing check. Avoid rejecting a valid
+          # keystore in a separate keytool preflight with different provider defaults.
+          print("Keystore decoded; release signing credentials will be validated by Gradle.")
+
+          gradle_file = Path("android/app/build.gradle")
+          if not gradle_file.is_file():
+              raise SystemExit("Generated android/app/build.gradle was not found.")
+          gradle_text = gradle_file.read_text(encoding="utf-8")
+          if "signingConfigs.release" in gradle_text and "ANDROID_KEYSTORE_PATH" in gradle_text:
+              raise SystemExit("Release signing configuration already appears to be injected; refusing duplicate patch.")
+
+          gradle_text += """
+
+          // Use the repository's protected GitHub Actions release keystore.
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      // The owner confirmed the key and store use the same password.
+                      // Reuse the validated store password to avoid a stale/mismatched duplicate secret.
+                      keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          """
+          gradle_file.write_text(gradle_text, encoding="utf-8")
+          print("Permanent Android release signing configured; keystore stored outside the workspace.")
+          PY
+
       - name: Copy the complete parish website and offline assets into the APK
         run: |
           mkdir -p android/app/src/main/assets/site
@@ -100,9 +188,17 @@ jobs:
           echo "Verified: 73-book Arabic index, 66 local SVD books, and all 7 Catholic deuterocanonical books."
           du -sh android/app/src/main/assets/site/bibles/ar
 
-      - name: Build standalone testing APK
+      - name: Build standalone signed Android APK
         working-directory: mobile-app/android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/notre-dame-release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK signing certificate SHA-1
+        working-directory: mobile-app/android
+        run: "$ANDROID_HOME/build-tools/37.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
