@@ -938,7 +938,7 @@
     function renderMyParishReminders(){
       const l=massReminderLabels[currentLang]||massReminderLabels.en,items=parishRemindersGet().filter(x=>new Date(x.fireAt).getTime()>Date.now());
       const locale=currentLang==="ar"?"ar":currentLang==="fr"?"fr-FR":currentLang==="it"?"it-IT":"en-US";
-      const content=items.length?items.map(x=>'<div class="schedule-entry" style="margin:8px 0"><strong>'+escapeHtml(x.title)+'</strong><p>'+escapeHtml(new Date(x.date+"T"+x.time+":00").toLocaleString(locale))+'</p><button class="feature-tab" type="button" data-reminder-cancel="'+escapeHtml(x.id)+'">'+l.cancel+'</button></div>').join(''):'<p class="empty-state">'+l.empty+'</p>';
+      const content=items.length?items.map(x=>'<div class="schedule-entry" style="margin:8px 0"><strong>'+escapeHtml(x.title)+'</strong><p>'+escapeHtml(new Date(x.date+"T"+x.time+":00").toLocaleString(locale))+' · '+escapeHtml(x.leadMinutes===1440?l.day:x.leadMinutes===60?l.hour:l.now)+'</p><button class="feature-tab" type="button" data-reminder-cancel="'+escapeHtml(x.id)+'">'+l.cancel+'</button></div>').join(''):'<p class="empty-state">'+l.empty+'</p>';
       return '<details class="schedule-entry" style="margin-bottom:14px"><summary style="cursor:pointer;color:var(--gold-light);font-weight:700">'+l.my+' ('+items.length+')</summary><div style="margin-top:10px">'+content+'<p class="prayer-audio-note">'+l.webNote+'</p></div></details>';
     }
     function attachParishReminderActions(){
