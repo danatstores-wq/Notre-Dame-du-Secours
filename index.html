@@ -886,7 +886,7 @@
       clearTimeout(window.__parishReminderTimers[reminder.id]);
       window.__parishReminderTimers[reminder.id]=setTimeout(()=>{
         if(Date.now()<fireAt){parishBrowserReminder(reminder);return;}
-        try{new Notification(reminder.title,{body:reminder.body,tag:reminder.id,icon:"assets/Icon.png"});}catch(_){}
+        try{const notification=new Notification(reminder.title,{body:reminder.body,tag:reminder.id,icon:"assets/Icon.png"});notification.onclick=()=>{window.focus();openFeature(0);chooseMassDate(reminder.date);notification.close();};}catch(_){}
         parishRemindersSave(parishRemindersGet().filter(x=>x.id!==reminder.id));
         delete window.__parishReminderTimers[reminder.id];
         renderMassContent();
