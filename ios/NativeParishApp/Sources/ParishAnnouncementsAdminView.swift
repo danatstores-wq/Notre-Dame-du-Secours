@@ -364,8 +364,8 @@ struct ParishAnnouncementsAdminView: View {
             guard let json = String(data: data, encoding: .utf8) else {
                 throw ParishBackendError.invalidSiteContent
             }
-            try await backend.saveSiteContent(key: "announcements", json: json)
-            status = words["saved"] ?? "Saved."
+            let notificationResult = try await backend.saveSiteContent(key: "announcements", json: json)
+            status = notificationResult.message(savedMessage: words["saved"] ?? "Saved.", language: language)
         } catch {
             status = error.localizedDescription
         }
