@@ -41,6 +41,7 @@ struct ParishStructuredContentView: View {
         }
         .task(id: json) { decodePayload() }
         .onAppear { applyNotificationRoute() }
+        .onReceive(NotificationCenter.default.publisher(for: .parishPersonalRemindersCleared)) { _ in reminderStore.clear() }
         .onChange(of: initialMassDate) { _ in applyNotificationRoute() }
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
         .alert(localized("Personal reminder", ar: "تذكير شخصي", fr: "Rappel personnel", it: "Promemoria personale"), isPresented: $showReminderAlert) {
