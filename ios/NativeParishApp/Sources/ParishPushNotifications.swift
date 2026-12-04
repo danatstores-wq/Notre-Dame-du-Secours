@@ -148,6 +148,7 @@ final class ParishAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
             if let massID = data["massId"] as? String {
                 route["massId"] = massID
             }
+            UserDefaults.standard.set(route, forKey: "parish.pendingNotificationRoute")
             NotificationCenter.default.post(
                 name: .parishOpenSection,
                 object: nil,
