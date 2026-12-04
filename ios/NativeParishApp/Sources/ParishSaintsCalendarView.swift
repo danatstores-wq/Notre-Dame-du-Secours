@@ -46,6 +46,10 @@ struct ParishSaintsCalendarView: View {
 
     @State private var selectedDate = Date()
     @State private var visibleMonth = Calendar(identifier: .gregorian).dateInterval(of: .month, for: Date())?.start ?? Date()
+    @State private var loadedPayload: SaintsCalendarPayload?
+    @State private var loadedYear: Int?
+    @State private var isLoadingYear = false
+    @State private var loadFailed = false
 
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
@@ -57,13 +61,7 @@ struct ParishSaintsCalendarView: View {
 
     private var locale: Locale { Locale(identifier: language.rawValue) }
 
-    private var payload: SaintsCalendarPayload? {
-        let year = calendar.component(.year, from: visibleMonth)
-        guard year == 2026 || year == 2027,
-              let url = Bundle.main.url(forResource: String(year), withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(SaintsCalendarPayload.self, from: data)
-    }
+    private var payload: SaintsCalendarPayload? { loadedYear == calendar.component(.year, from: visibleMonth) ? loadedPayload : nil }
 
     private var daysInMonth: Int {
         calendar.range(of: .day, in: .month, for: visibleMonth)?.count ?? 30
@@ -140,10 +138,7 @@ struct ParishSaintsCalendarView: View {
                         "No Maronite feast is listed for this date."
                 )
             } else {
-                Text(language == .arabic ? "التقويم متوفر حاليًا لعامي ٢٠٢٦ و٢٠٢٧." :
-                     language == .french ? "Le calendrier est actuellement disponible pour 2026 et 2027." :
-                     language == .italian ? "Il calendario è attualmente disponibile per il 2026 e il 2027." :
-                     "Calendar data is currently available for 2026 and 2027.")
+                Text(calendarStatusMessage)
                     .font(.footnote)
                     .foregroundStyle(SaintsCalendarPalette.muted)
                     .padding(14)
@@ -152,6 +147,64 @@ struct ParishSaintsCalendarView: View {
             }
         }
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    private var calendarStatusMessage: String {
+        if isLoadingYear {
+            return language == .arabic ? "جارٍ تحميل بيانات التقويم…" :
+                language == .french ? "Chargement des données du calendrier…" :
+                language == .italian ? "Caricamento dei dati del calendario…" : "Loading calendar data…"
+        }
+        if loadFailed {
+            return language == .arabic ? "تعذّر تحميل بيانات هذه السنة. تحقق من الاتصال وحاول مجددًا." :
+                language == .french ? "Impossible de charger cette année. Vérifiez votre connexion et réessayez." :
+                language == .italian ? "Impossibile caricare quest’anno. Controlla la connessione e riprova." :
+                "Calendar data for this year could not be loaded. Check your connection and try again."
+        }
+        return language == .arabic ? "لا تتوفر بيانات لهذه السنة حاليًا." :
+            language == .french ? "Aucune donnée n’est encore disponible pour cette année." :
+            language == .italian ? "I dati per quest’anno non sono ancora disponibili." :
+            "Calendar data for this year is not available yet."
+    }
+
+    @MainActor
+    private func loadCalendarYear(_ year: Int) async {
+        if loadedYear == year, loadedPayload != nil { return }
+        isLoadingYear = true
+        loadFailed = false
+        defer { isLoadingYear = false }
+
+        if let bundledURL = Bundle.main.url(forResource: String(year), withExtension: "json"),
+           let data = try? Data(contentsOf: bundledURL),
+           let bundled = try? JSONDecoder().decode(SaintsCalendarPayload.self, from: data),
+           bundled.year == year {
+            loadedPayload = bundled
+            loadedYear = year
+            return
+        }
+
+        guard let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/src/data/saints-calendar/\\(year).json") else {
+            loadFailed = true
+            return
+        }
+        do {
+            var request = URLRequest(url: url)
+            request.cachePolicy = .returnCacheDataElseLoad
+            request.timeoutInterval = 20
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode) else {
+                throw URLError(.badServerResponse)
+            }
+            let decoded = try JSONDecoder().decode(SaintsCalendarPayload.self, from: data)
+            guard decoded.year == year else { throw URLError(.cannotDecodeContentData) }
+            loadedPayload = decoded
+            loadedYear = year
+        } catch {
+            loadedPayload = nil
+            loadedYear = year
+            loadFailed = true
+        }
     }
 
     private var monthNavigation: some View {
