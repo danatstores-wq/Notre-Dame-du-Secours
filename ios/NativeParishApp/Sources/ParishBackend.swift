@@ -236,8 +236,10 @@ final class ParishBackend: ObservableObject {
 
     /// Publishes a visual-editor payload to the existing siteContent/{key}.payload contract.
     /// This client-side gate complements (and does not replace) the Firestore security rules.
-    func saveSiteContent(key: String, json: String) async throws {
+    @discardableResult
+    func saveSiteContent(key: String, json: String) async throws -> ParishContentNotificationResult {
         try await requireVerifiedPriest()
+        guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
         let allowedKeys: Set<String> = ["massSchedule", "announcements", "prayers", "parishLife", "faithContent"]
         guard allowedKeys.contains(key),
               let data = json.data(using: .utf8),
@@ -251,8 +253,37 @@ final class ParishBackend: ObservableObject {
             .setData([
                 "payload": payload,
                 "updatedAt": FieldValue.serverTimestamp(),
-                "updatedBy": Auth.auth().currentUser?.uid ?? ""
+                "updatedBy": user.uid
             ], merge: true)
+
+        // Match the website: save first, then make one notification-service call
+        // for the entire content update (not one call per Mass entry/date).
+        guard ["announcements", "parishLife", "massSchedule"].contains(key) else {
+            return .notRequired
+        }
+        do {
+            let idToken = try await user.getIDToken()
+            let url = URL(string: "https://notre-dame-du-secours-api.notredamedusecours5.workers.dev/notify-content")!
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["key": key])
+            let (responseData, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode),
+                  let result = try JSONSerialization.jsonObject(with: responseData) as? [String: Any] else {
+                return .serviceUnavailable
+            }
+            return ParishContentNotificationResult(
+                sent: result["sent"] as? Int ?? 0,
+                failed: result["failed"] as? Int ?? 0,
+                pendingApple: result["pendingApple"] as? Int ?? 0
+            )
+        } catch {
+            // Content is already saved. Do not retry automatically: that could duplicate pushes.
+            return .serviceUnavailable
+        }
     }
 
     func loadMyPrayerRequests() async throws -> String {
@@ -464,6 +495,70 @@ final class ParishBackend: ObservableObject {
         result.merge(saved) { _, new in new }
         result["categories"] = mergedCategories
         return result
+    }
+}
+
+struct ParishContentNotificationResult {
+    let sent: Int
+    let failed: Int
+    let pendingApple: Int
+    let serviceUnavailable: Bool
+
+    init(sent: Int, failed: Int, pendingApple: Int) {
+        self.sent = sent
+        self.failed = failed
+        self.pendingApple = pendingApple
+        self.serviceUnavailable = false
+    }
+
+    private init(serviceUnavailable: Bool) {
+        self.sent = 0
+        self.failed = 0
+        self.pendingApple = 0
+        self.serviceUnavailable = serviceUnavailable
+    }
+
+    static let notRequired = ParishContentNotificationResult(serviceUnavailable: false)
+    static let serviceUnavailable = ParishContentNotificationResult(serviceUnavailable: true)
+
+    func message(savedMessage: String, language: ParishLanguage) -> String {
+        if serviceUnavailable {
+            let note: String
+            switch language {
+            case .arabic: note = "تم حفظ المحتوى، لكن تعذّر الاتصال بخدمة الإشعارات. لم تتم إعادة المحاولة لتجنّب الإشعارات المكررة."
+            case .french: note = "Le contenu est enregistré, mais le service de notification est inaccessible. Aucun nouvel essai n’a été effectué afin d’éviter les doublons."
+            case .italian: note = "Il contenuto è stato salvato, ma il servizio di notifica non è raggiungibile. Nessun nuovo tentativo per evitare duplicati."
+            case .english: note = "Content was saved, but the notification service could not be reached. No retry was made to avoid duplicate notifications."
+            }
+            return savedMessage + " " + note
+        }
+
+        var details: [String] = []
+        if sent > 0 {
+            switch language {
+            case .arabic: details.append("تم إرسال إشعارات الهاتف: \(sent)")
+            case .french: details.append("Notifications envoyées : \(sent)")
+            case .italian: details.append("Notifiche inviate: \(sent)")
+            case .english: details.append("Phone notifications sent: \(sent)")
+            }
+        }
+        if failed > 0 {
+            switch language {
+            case .arabic: details.append("فشل الإرسال إلى \(failed) جهاز")
+            case .french: details.append("Échec de l’envoi à \(failed) appareil(s)")
+            case .italian: details.append("Invio non riuscito a \(failed) dispositivo/i")
+            case .english: details.append("Delivery failed for \(failed) device(s)")
+            }
+        }
+        if pendingApple > 0 {
+            switch language {
+            case .arabic: details.append("إعداد إشعارات iPhone قيد الانتظار: \(pendingApple)")
+            case .french: details.append("Configuration des notifications iPhone en attente : \(pendingApple)")
+            case .italian: details.append("Configurazione notifiche iPhone in attesa: \(pendingApple)")
+            case .english: details.append("iPhone notification setup pending: \(pendingApple)")
+            }
+        }
+        return details.isEmpty ? savedMessage : savedMessage + " " + details.joined(separator: " · ")
     }
 }
 
