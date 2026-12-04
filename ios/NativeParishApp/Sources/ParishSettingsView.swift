@@ -58,23 +58,27 @@ struct ParishSettingsView: View {
                         word("App version", "إصدار التطبيق", "Version de l’application", "Versione app"),
                         value: appVersion
                     )
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(word("Privacy information", "معلومات الخصوصية", "Informations sur la confidentialité", "Informazioni sulla privacy"))
-                            .font(.subheadline.weight(.semibold))
-                        Text(word(
-                            "The parish privacy policy and terms have not yet been approved and published. New account registration remains disabled until the parish provides the approved documents. Existing sign-in remains available.",
-                            "لم تعتمد الرعية بعد سياسة الخصوصية وشروط الاستخدام ولم تنشرهما. سيبقى إنشاء الحسابات الجديدة معطلاً إلى حين توفير المستندات المعتمدة من الرعية. يظل تسجيل الدخول إلى الحسابات الحالية متاحاً.",
-                            "La politique de confidentialité et les conditions de la paroisse n’ont pas encore été approuvées ni publiées. La création de nouveaux comptes reste désactivée jusqu’à leur approbation. La connexion aux comptes existants reste disponible.",
-                            "L’informativa sulla privacy e i termini della parrocchia non sono ancora stati approvati e pubblicati. La registrazione di nuovi account resta disattivata fino all’approvazione dei documenti. L’accesso agli account esistenti rimane disponibile."
-                        ))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Link(word("Privacy Policy", "سياسة الخصوصية", "Politique de confidentialité", "Informativa sulla privacy"),
+                         destination: URL(string: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/privacy.html")!)
+                    Link(word("Terms of Use", "شروط الاستخدام", "Conditions d’utilisation", "Termini di utilizzo"),
+                         destination: URL(string: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/terms.html")!)
+                    Link(word("Request account deletion", "طلب حذف الحساب", "Demander la suppression du compte", "Richiedi l’eliminazione dell’account"),
+                         destination: URL(string: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/delete-account.html")!)
+                    if ParishFirebase.auth.currentUser != nil {
+                        Button(role: .destructive) {
+                            showingDeleteAccount = true
+                        } label: {
+                            Text(word("Delete my account", "حذف حسابي", "Supprimer mon compte", "Elimina il mio account"))
+                        }
                     }
-                    .padding(.vertical, 4)
                 } header: {
                     Text(word("About and privacy", "حول التطبيق والخصوصية", "À propos et confidentialité", "Informazioni e privacy"))
                 }
+            }
+            .sheet(isPresented: $showingDeleteAccount) {
+                ParishDeleteAccountView(language: language)
+                    .environmentObject(appState)
+                    .environmentObject(ParishBackend.shared)
             }
             .scrollContentBackground(.hidden)
             .background(ParishPalette.background)
