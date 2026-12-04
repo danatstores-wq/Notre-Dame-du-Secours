@@ -142,6 +142,9 @@ struct ParishNotificationSettingsView: View {
         isSaving = true
         defer { isSaving = false }
         UserDefaults.standard.set(preferences, forKey: "parish.notificationPreferences")
+        if preferences["reminders"] == false {
+            await ParishLocalReminderStore.cancelAll()
+        }
         guard backend.email != nil else {
             status = word("Saved on this device. Sign in to sync these choices.", "حُفظت على هذا الجهاز. سجّل الدخول لمزامنة التفضيلات.", "Enregistré sur cet appareil. Connectez-vous pour synchroniser.", "Salvato su questo dispositivo. Accedi per sincronizzare.")
             return
