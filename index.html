@@ -3279,6 +3279,7 @@ onAuthStateChanged(auth,user=>{currentUser=user;profileShell();window.parishNoti
 window.parishAuth={renderProfile:profileShell};
 if(window.__parishAuthWaitTimer){clearTimeout(window.__parishAuthWaitTimer);window.__parishAuthWaitTimer=null;}
 window.dispatchEvent(new Event("parish-auth-ready"));
+window.addEventListener("load",()=>{parishReminderRestoreBrowser();});
 window.parishCms={
  async load(key){try{const snap=await getDoc(doc(db,"siteContent",key));return snap.exists()?snap.data().payload:null;}catch(e){console.warn("Cloud content unavailable",e);return null;}}
 };
