@@ -1,64 +1,67 @@
 # Native iOS Current Status
 
-Last checked: 2026-12-04
-Branch: `ios-preparation`
-Latest simulator-verified commit before the APNs entitlement update: `9ed4c3b4d14ab0ddf125e67bf8956f699bfe4f8a`
+Last verified: 2026-12-04
+Working branch: `ios-preparation`
+Verified branch commit: `838c7cd21bb6bb8311c9b3fe1074d9ef6690a362`
 
 ## Build verification
 
-- GitHub Actions build #165 passed: Parish Life photo/voice-note UI and rendering changes compiled.
-  - Run: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/47280887535
-  - Commit: `9b9769cd35e753181c94d8a70d12f1c9bf47575e`
-- GitHub Actions build #187 passed (run ID `47288641226`): the latest reminder cancellation and reminder-list updates compiled.
-  - Run: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/47288641226
-  - Commit: `9ed4c3b4d14ab0ddf125e67bf8956f699bfe4f8a`
-- After that successful build, the iOS target was updated with an APNs entitlement file and separate Debug (development) / Release (production) entitlement values. A fresh simulator build is required to verify this project configuration.
-- These are simulator compile checks, not physical iPhone tests. Simulator builds do not prove real APNs delivery.
+- **GitHub Actions iOS Simulator build #193 succeeded** on 2026-12-04.
+- Run: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/47292534094
+- The workflow completed Firebase plist validation, Xcode selection, XcodeGen project generation, Swift compilation, simulator app validation, and artifact upload.
+- Artifact: `notre-dame-du-secours-ios-simulator` (56.7 MB; available until 2026-12-18).
+- Artifact SHA-256: `a0872842812a846feea3833d84bc9c1077e324b4c93a5d8d681191e9de92f7be`.
+- This verifies compilation for the iOS Simulator only. It is not a signed iPhone build, does not verify APNs delivery, and does not constitute TestFlight or App Store readiness.
 
-## Implemented native areas
+## Implemented native app functionality
 
-- SwiftUI app foundation, iOS 16 target, bundle ID `com.notredamedusecours.parish`.
-- Firebase Core, Authentication and Firestore integration using a locally supplied, uncommitted `GoogleService-Info.plist`.
-- Existing-account sign-in, email verification checks and password reset. New account creation remains paused until parish-approved privacy policy and terms are supplied.
-- Four bundled Bible language datasets (Arabic, English, French and Italian) and offline Bible reading.
-- Guided Rosary with localized prayer text, visual bead progression and available bundled audio.
-- Prayer Library with bundled fallback/merge, search and prayer favorites.
-- Mass Schedule and Activities calendar, Announcements, Parish Life, Discover Our Faith.
-- Prayer request submission/list and priest prayer-request administration.
-- Saints Calendar, Light a Candle, Our Church.
-- Priest administration screens for announcements, parish life and faith/prayer content.
-- Notification inbox, preferences, device registration flow, notification tap routing and badge clearing.
-- Parish Life photos and voice notes for Groups, Activities and Galleries; video remains its own section.
-- Media display, video playback, download progress, sharing and Photos save flows.
+The current SwiftUI source includes:
 
-## Confirmed gaps from source audit
+- Native SwiftUI app, iOS 16 deployment target, bundle ID `com.notredamedusecours.parish`, XcodeGen project, and isolated macOS simulator workflow.
+- Firebase Core/Auth/Firestore integration using the existing parish Firebase project and a private, locally generated `GoogleService-Info.plist`.
+- Existing email/password account sign-in, verified-email checks, sign-out, and priest identity checks. New account registration remains disabled until parish-approved privacy policy and terms are provided.
+- Four bundled Catholic Bible datasets (Arabic, English, French, Italian), book/chapter navigation, and offline chapter reading.
+- Guided Rosary with mystery selection, localized sequence, bead progression, bundled audio, play/pause/resume/stop, seek/progress, and guided auto-play.
+- Prayer Library with bundled fallback, Firestore content merge, search/display, and prayer favorites.
+- Mass Schedule and Activities calendar with local reminders (one day before, one hour before, or at event time), reminder cancellation, and a personal reminder list.
+- Priest Announcements and voice-message playback.
+- Parish Life groups, activities, galleries/photos, and video display.
+- Discover Our Faith, Our Church, Saints Calendar (bundled 2026/2027 data), and Light a Candle.
+- Prayer request submission and personal request/reply list; priest-only request moderation.
+- Priest control screens for announcements, parish life, prayer library/faith content, Mass schedule, and prayer requests.
+- Notification inbox, read-state handling, category preferences, device registration flow, notification routing, and badge clearing.
+- ImageKit media upload integration, media display/playback, download/share/save flows, and native voice-note support in the source.
+- Arabic RTL and English/French/Italian LTR language support.
 
-1. Favorites are currently prayer-only. The app plan also calls for favorites for Rosary guides, announcements, Masses and activities.
-2. Notification settings currently provide category toggles only. Personal reminder timing and quiet-hour controls are not present in the settings UI.
-3. The settings/accessibility scope still needs a complete audit, including adjustable text size and a user-facing privacy notice/app-version area.
-4. Rosary audio controls need a parity check against the planned play/pause/resume/stop/restart behavior and progress display.
-5. The 2026/2027 Saints Calendar data range needs a plan for future-year updates; do not invent calendar entries.
-6. The feature plan's support/privacy links and App Store metadata still need parish-approved content and review.
+## Remaining source/product work before a release candidate
 
-## Device and release validation still required
+1. **Favorites scope:** the current saved-favorites store covers prayers. Favorites for Rosary guides, announcements, Masses, and activities are not yet implemented.
+2. **Settings/accessibility:** the home gear currently selects language. A complete settings area with adjustable in-app text sizing and a user-facing privacy/app-version page is still outstanding.
+3. **Policy/support:** obtain parish-approved privacy policy, terms, and support URL. Do not invent legal/policy wording or enable new-account registration before approval.
+4. **Calendar maintenance:** the native calendar currently bundles 2026 and 2027. Future-year content needs approved source data; do not fabricate saints or observances.
+5. **App Store assets:** final app icon, launch screen, screenshots, description, keywords, age-rating answers, privacy nutrition labels, support/privacy URLs, review notes, and reviewer access instructions remain to be prepared.
+6. **Device archive pipeline:** the current GitHub workflow builds an unsigned simulator app only. A signed iPhone archive/TestFlight workflow still needs Apple signing credentials and provisioning.
 
-- Physical iPhone testing of authentication, all four languages/RTL, Bible offline reading, Rosary audio, prayer library, content refresh, prayer requests, priest controls, media upload/playback/download/share, microphone capture and push notifications.
-- Confirm APNs delivery after Apple Developer enrollment, App ID push capability, provisioning profile, and APNs credentials are configured. The native target now declares the APNs entitlement; the notification Worker has not been changed.
-- Apple signing, provisioning, archive build and TestFlight.
-- App Store privacy disclosures, support URL, screenshots, age rating, review notes and reviewer account.
-- Parish-approved privacy policy and terms before enabling new account registration.
+## External requirements and physical-device validation
 
-## APNs preparation
+These cannot be proven by the simulator workflow and require the owner's Apple account/device:
 
-- Added `ios/NativeParishApp/NotreDameParish.entitlements` with the `aps-environment` entitlement.
-- XcodeGen target settings use `development` for Debug and `production` for Release.
-- This is project-side preparation only. It does not enable APNs in the Apple Developer account, create provisioning profiles, configure Worker secrets, or prove delivery.
-- The simulator workflow is expected to compile with code signing disabled; a signed device archive still requires the owner's Apple Developer setup.
+- Active Apple Developer Program membership and access to App Store Connect.
+- Register App ID `com.notredamedusecours.parish` and enable Push Notifications.
+- Create an APNs authentication key and configure the existing notification Worker with the required APNs values (`APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY`, `APNS_BUNDLE_ID`). The Worker has not been changed.
+- Create the distribution certificate and provisioning profile, then configure protected GitHub signing secrets.
+- Install and test on a physical iPhone: sign-in/verification, all four languages and RTL, Bible offline, Rosary audio, prayer library, live content, prayer request submission/replies, priest controls, media upload/playback/download/share, microphone recording, notification permission/taps, and local reminders.
+- Verify push delivery end-to-end on a physical device, including notification tap routing and badge clearing.
+- Archive, validate, upload to TestFlight, and complete the review test cycle before App Store submission.
 
-## Media storage migration
+## Branch and production safety
 
-Oracle VPS migration is pending the owner's VPS details. Keep ImageKit operational until the replacement API, access controls, TLS, backups, retention and Android/iOS compatibility are tested. Do not modify either Cloudflare Worker as part of this migration without explicit approval.
+- The iOS branch remains isolated. The latest comparison reports `ios-preparation` is 208 commits ahead and 23 commits behind `main`; the branches have diverged from their merge base.
+- Do not merge the branch blindly. Review and reconcile the 23 newer `main` commits, then re-run the simulator build and device tests.
+- Do not merge into `main`, deploy Pages, alter Android, change Firestore production rules/settings, or modify either Cloudflare Worker without explicit approval.
+- The ImageKit Worker and notification Worker remain separate and untouched.
+- Oracle VPS media migration is a separate planned task. Keep ImageKit in place until the replacement API, access control, TLS, backups, retention, and cross-platform compatibility are tested.
 
-## Isolation and safety
+## Current release assessment
 
-All native iOS work remains on `ios-preparation`. Do not merge to `main`, deploy Pages, modify Android production code, change Firebase production settings, or modify either Cloudflare Worker without explicit approval.
+The native iOS project now compiles successfully for the simulator and contains the major parish feature screens. It is **not yet a signed, device-tested release candidate**. The remaining work is a combination of the source/product items above and Apple-account/device-dependent validation.
