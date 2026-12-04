@@ -249,7 +249,7 @@ private extension Collection {
 }
 
 
-private enum ParishLifeImportTarget {
+private enum ParishLifeImportTarget: Equatable {
     case images
     case video
     case audio
