@@ -124,7 +124,7 @@ final class ParishBackend: ObservableObject {
         try await userRef.delete()
         stopNotificationInboxListener()
         try await user.delete()
-        email = nil
+        self.email = nil
         isEmailVerified = false
         UserDefaults.standard.removeObject(forKey: "parish.auth.rememberMe")
     }
