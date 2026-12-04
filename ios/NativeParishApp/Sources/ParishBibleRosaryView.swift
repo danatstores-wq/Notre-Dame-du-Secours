@@ -243,117 +243,300 @@ private struct RosaryMystery: Identifiable {
     let episodes: [[String: String]]
 }
 
-private struct RosaryPayload {
-    let mysteries: [RosaryMystery]
-    let sequence: [[String: Any]]
+private struct RosaryStep: Identifiable {
+    enum Kind { case prayer, mystery, optional, closing }
+    let id: Int
+    let kind: Kind
+    let section: String
+    let title: String
+    let detail: String?
+    let audioFile: String?
+    let decade: Int?
+    let bead: Int?
+}
+
+@MainActor
+private final class RosaryAudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
+    @Published private(set) var isPlaying = false
+    private var player: AVAudioPlayer?
+    private var continuation: CheckedContinuation<Void, Error>?
+
+    func play(url: URL) async throws {
+        stop()
+        try await withCheckedThrowingContinuation { pending in
+            continuation = pending
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playback, mode: .spokenAudio)
+                try session.setActive(true)
+                let audio = try AVAudioPlayer(contentsOf: url)
+                player = audio
+                audio.delegate = self
+                isPlaying = audio.play()
+                if !isPlaying { finish(error: RosaryPlaybackError.failed) }
+            } catch {
+                finish(error: error)
+            }
+        }
+    }
+
+    func stop() {
+        player?.stop()
+        player = nil
+        isPlaying = false
+        let pending = continuation
+        continuation = nil
+        pending?.resume(throwing: CancellationError())
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        finish(error: flag ? nil : RosaryPlaybackError.failed)
+    }
+
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        finish(error: error ?? RosaryPlaybackError.failed)
+    }
+
+    private func finish(error: Error?) {
+        player = nil
+        isPlaying = false
+        let pending = continuation
+        continuation = nil
+        if let error { pending?.resume(throwing: error) } else { pending?.resume() }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
+
+private enum RosaryPlaybackError: LocalizedError {
+    case failed
+    case missing
+    var errorDescription: String? {
+        switch self {
+        case .failed: return "Audio playback failed."
+        case .missing: return "The selected prayer recording is not included in this build."
+        }
+    }
 }
 
 struct ParishRosaryView: View {
     let language: ParishLanguage
+    @StateObject private var audio = RosaryAudioPlayer()
     @State private var mysteries: [RosaryMystery] = []
-    @State private var sequence: [[String: Any]] = []
     @State private var selectedMystery = 0
-    @State private var completedDecades = 0
+    @State private var steps: [RosaryStep] = []
+    @State private var stepIndex = 0
+    @State private var isAutoPlaying = false
+    @State private var autoTask: Task<Void, Never>?
+    @State private var playbackTask: Task<Void, Never>?
+    @State private var status = ""
 
     private var lang: String { language.rawValue }
+    private var isRTL: Bool { language == .arabic }
     private var todayMystery: Int {
         let weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
         let today = weekdays[Calendar.current.component(.weekday, from: Date()) - 1]
         return mysteries.firstIndex(where: { $0.days.contains(today) }) ?? 0
     }
-    private func localized(_ values: [String: String]) -> String { values[lang] ?? values["en"] ?? "" }
+    private func localized(_ values: [String: String]) -> String {
+        values[lang] ?? values["en"] ?? values["ar"] ?? ""
+    }
+    private var currentStep: RosaryStep? {
+        steps.indices.contains(stepIndex) ? steps[stepIndex] : nil
+    }
+
+    private func word(_ ar: String, _ fr: String, _ it: String, _ en: String) -> String {
+        switch language {
+        case .arabic: return ar
+        case .french: return fr
+        case .italian: return it
+        case .english: return en
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(language == .arabic ? "أسرار المسبحة الوردية" : language == .french ? "Les mystères du chapelet" : language == .italian ? "I misteri del Rosario" : "Rosary Mysteries")
+            Text(word("المسبحة الوردية", "Le Saint Rosaire", "Il Santo Rosario", "The Holy Rosary"))
                 .font(.headline).foregroundStyle(BiblePalette.gold)
+
             if mysteries.isEmpty {
                 ProgressView().tint(BiblePalette.gold)
+            } else if steps.isEmpty {
+                mysterySelection
+            } else if let step = currentStep {
+                guidedPrayer(step)
             } else {
-                Picker(language == .arabic ? "الأسرار" : language == .french ? "Mystères" : language == .italian ? "Misteri" : "Mysteries", selection: $selectedMystery) {
-                    ForEach(Array(mysteries.enumerated()), id: \.offset) { index, mystery in
-                        Text(localized(mystery.name)).tag(index)
-                    }
-                }.tint(BiblePalette.gold)
-                if let mystery = mysteries[safe: selectedMystery] {
-                    Text(localized(mystery.name)).font(.title3.bold()).foregroundStyle(.white)
-                    Text(language == .arabic ? "أسرار اليوم" : language == .french ? "Mystères du jour" : language == .italian ? "Misteri del giorno" : "Today's mysteries")
-                        .font(.caption.bold()).foregroundStyle(BiblePalette.gold)
-                    if selectedMystery == todayMystery {
-                        Text(language == .arabic ? "هذه هي أسرار اليوم." : language == .french ? "Ce sont les mystères du jour." : language == .italian ? "Questi sono i misteri del giorno." : "These are today's mysteries.")
-                            .font(.caption).foregroundStyle(BiblePalette.muted)
-                    }
-                    ForEach(Array(mystery.episodes.enumerated()), id: \.offset) { index, episode in
-                        HStack(alignment: .top, spacing: 10) {
-                            Text("\(index + 1)").font(.caption.bold()).foregroundStyle(BiblePalette.background)
-                                .frame(width: 25, height: 25).background(BiblePalette.gold, in: Circle())
-                            Text(localized(episode)).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
-                            Spacer()
-                        }
-                        .padding(11).background(BiblePalette.background, in: RoundedRectangle(cornerRadius: 10))
-                    }
-                    Divider().overlay(BiblePalette.gold.opacity(0.3))
-                    Text(language == .arabic ? "تتابع الصلاة" : language == .french ? "Déroulement de la prière" : language == .italian ? "Sequenza della preghiera" : "Prayer sequence")
-                        .font(.headline).foregroundStyle(BiblePalette.gold)
-                    ForEach(Array(sequence.enumerated()), id: \.offset) { _, step in
-                        if let label = step["label"] as? [String: String] {
-                            Text(localized(label)).font(.subheadline).foregroundStyle(.white)
-                                .padding(.vertical, 5)
-                        }
-                    }
-                    if let decade = sequence.first(where: { ($0["id"] as? String) == "decade" }),
-                       let steps = decade["steps"] as? [[String: Any]] {
-                        ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
-                            if (step["type"] as? String) == "mystery" {
-                                Label(language == .arabic ? "تأمل في السر المختار" : language == .french ? "Méditer le mystère choisi" : language == .italian ? "Medita sul mistero scelto" : "Meditate on the selected mystery", systemImage: "cross")
-                                    .font(.subheadline).foregroundStyle(BiblePalette.gold).padding(.vertical, 4)
-                            } else if let label = step["label"] as? [String: String] {
-                                let count = step["count"] as? Int
-                                HStack {
-                                    Text(localized(label)).font(.subheadline).foregroundStyle(.white)
-                                    if let count { Text("×\\(count)").font(.caption.bold()).foregroundStyle(BiblePalette.gold) }
-                                }
-                                .padding(.vertical, 4)
-                                if let prayerValues = step["text"] as? [String: String] {
-                                    let prayerText = localized(prayerValues)
-                                    if !prayerText.isEmpty {
-                                        Text(prayerText).font(.footnote).foregroundStyle(BiblePalette.muted)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Text(language == .arabic ? "تظهر أسماء الصلوات والتأملات المتاحة. النصوص الكاملة والتسجيلات الصوتية تضاف بعد مراجعتها واعتمادها من الرعية." : language == .french ? "Les noms des prières et méditations disponibles sont affichés. Les textes complets et les enregistrements seront ajoutés après vérification et approbation de la paroisse." : language == .italian ? "Sono mostrati i nomi delle preghiere e meditazioni disponibili. I testi completi e le registrazioni saranno aggiunti dopo la revisione e l’approvazione della parrocchia." : "Available prayer and meditation names are shown. Full prayer texts and audio recordings will be added after parish review and approval.")
-                        .font(.caption).foregroundStyle(BiblePalette.muted)
-                    HStack {
-                        Text(language == .arabic ? "العشرات المكتملة" : language == .french ? "Dizaines terminées" : language == .italian ? "Decine completate" : "Completed decades")
-                            .font(.caption).foregroundStyle(BiblePalette.muted)
-                        Spacer()
-                        Text("\(completedDecades)/5").font(.caption.bold()).foregroundStyle(BiblePalette.gold)
-                    }
-                    ProgressView(value: Double(completedDecades), total: 5).tint(BiblePalette.gold)
-                    HStack {
-                        Button(language == .arabic ? "إعادة" : language == .french ? "Réinitialiser" : language == .italian ? "Azzera" : "Reset") { completedDecades = 0 }
-                            .buttonStyle(.bordered).tint(BiblePalette.gold)
-                        Spacer()
-                        Button(language == .arabic ? "إتمام عشرة" : language == .french ? "Terminer une dizaine" : language == .italian ? "Completa una decina" : "Complete decade") { completedDecades = min(5, completedDecades + 1) }
-                            .buttonStyle(.borderedProminent).tint(BiblePalette.gold).disabled(completedDecades >= 5)
-                    }
-                }
+                completionView
             }
         }
         .padding(15)
         .background(BiblePalette.card, in: RoundedRectangle(cornerRadius: 16))
-        .environment(\.layoutDirection, language == .arabic ? .rightToLeft : .leftToRight)
+        .environment(\.layoutDirection, isRTL ? .rightToLeft : .leftToRight)
         .task { loadRosary() }
+        .onDisappear { stopPlayback() }
+    }
+
+    private var mysterySelection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(word("اختر أسرار اليوم أو أي مجموعة", "Choisissez les mystères du jour ou un autre groupe", "Scegli i misteri del giorno o un altro gruppo", "Choose today's mysteries or another set"))
+                .font(.subheadline).foregroundStyle(BiblePalette.muted)
+            ForEach(Array(mysteries.enumerated()), id: \.offset) { index, mystery in
+                Button {
+                    selectedMystery = index
+                } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(localized(mystery.name)).font(.headline)
+                            Spacer()
+                            if index == todayMystery {
+                                Text(word("أسرار اليوم", "Aujourd’hui", "Oggi", "Today"))
+                                    .font(.caption.bold()).foregroundStyle(BiblePalette.gold)
+                            }
+                            if index == selectedMystery {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(BiblePalette.gold)
+                            }
+                        }
+                        ForEach(Array(mystery.episodes.enumerated()), id: \.offset) { episodeIndex, episode in
+                            Text("\(episodeIndex + 1). \(localized(episode))")
+                                .font(.caption).foregroundStyle(BiblePalette.muted)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(BiblePalette.background, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(index == selectedMystery ? BiblePalette.gold : .clear, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+            }
+            Button {
+                buildGuide()
+            } label: {
+                Label(word("ابدأ الصلاة", "Commencer la prière", "Inizia la preghiera", "Begin the Rosary"), systemImage: "play.fill")
+                    .font(.subheadline.bold()).frame(maxWidth: .infinity).padding(13)
+            }
+            .buttonStyle(.borderedProminent).tint(BiblePalette.gold)
+        }
+    }
+
+    private func guidedPrayer(_ step: RosaryStep) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(step.section).font(.caption.bold()).foregroundStyle(BiblePalette.gold)
+                Spacer()
+                Text("\(stepIndex + 1)/\(steps.count)").font(.caption.monospacedDigit()).foregroundStyle(BiblePalette.muted)
+            }
+            ProgressView(value: Double(stepIndex + 1), total: Double(max(steps.count, 1))).tint(BiblePalette.gold)
+
+            if let decade = step.decade {
+                decadeProgress(decade: decade, bead: step.bead)
+            }
+
+            VStack(spacing: 10) {
+                Image(systemName: step.kind == .mystery ? "cross.circle" : "hands.sparkles")
+                    .font(.system(size: 34)).foregroundStyle(BiblePalette.gold)
+                Text(step.title).font(.title3.bold()).foregroundStyle(.white).multilineTextAlignment(.center)
+                if let detail = step.detail, !detail.isEmpty {
+                    Text(detail).font(.body).foregroundStyle(BiblePalette.muted).multilineTextAlignment(.center)
+                }
+                if step.kind == .optional {
+                    Text(word("صلاة اختيارية", "Prière facultative", "Preghiera facoltativa", "Optional prayer"))
+                        .font(.caption.bold()).foregroundStyle(BiblePalette.gold)
+                }
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 20)
+            .background(BiblePalette.background, in: RoundedRectangle(cornerRadius: 14))
+
+            if step.audioFile != nil {
+                HStack(spacing: 10) {
+                    Button {
+                        playCurrentAudio()
+                    } label: {
+                        Label(audio.isPlaying ? word("جارٍ التشغيل", "Lecture", "Riproduzione", "Playing") : word("تشغيل الصلاة", "Écouter", "Ascolta", "Play prayer"), systemImage: audio.isPlaying ? "waveform" : "play.fill")
+                    }
+                    .buttonStyle(.bordered).tint(BiblePalette.gold)
+                    Button { audio.stop() } label: {
+                        Label(word("إيقاف", "Arrêter", "Ferma", "Stop"), systemImage: "stop.fill")
+                    }
+                    .buttonStyle(.bordered).tint(BiblePalette.gold)
+                }
+            }
+
+            if !status.isEmpty {
+                Text(status).font(.caption).foregroundStyle(BiblePalette.muted)
+            }
+
+            Toggle(word("تشغيل تلقائي متتابع", "Lecture automatique", "Riproduzione automatica", "Automatic guided playback"), isOn: Binding(
+                get: { isAutoPlaying },
+                set: { enabled in enabled ? startAutoPlayback() : stopAutoPlayback() }
+            ))
+            .font(.subheadline).tint(BiblePalette.gold)
+
+            HStack {
+                Button {
+                    move(to: max(0, stepIndex - 1))
+                } label: {
+                    Label(word("السابق", "Précédent", "Precedente", "Previous"), systemImage: "chevron.left")
+                }
+                .disabled(stepIndex == 0)
+                .buttonStyle(.bordered).tint(BiblePalette.gold)
+                Spacer()
+                Button {
+                    move(to: stepIndex + 1)
+                } label: {
+                    Label(stepIndex == steps.count - 1 ? word("إنهاء", "Terminer", "Fine", "Finish") : word("التالي", "Suivant", "Successivo", "Next"), systemImage: "chevron.right")
+                }
+                .buttonStyle(.borderedProminent).tint(BiblePalette.gold)
+            }
+            Button(word("العودة إلى اختيار الأسرار", "Choisir d’autres mystères", "Scegli altri misteri", "Choose another mystery set")) {
+                stopPlayback()
+                steps = []
+                stepIndex = 0
+            }
+            .font(.caption).foregroundStyle(BiblePalette.muted)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func decadeProgress(decade: Int, bead: Int?) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(word("العشرة", "Dizaine", "Decina", "Decade") + " \(decade)/5")
+                .font(.caption.bold()).foregroundStyle(BiblePalette.gold)
+            HStack(spacing: 5) {
+                ForEach(0..<10, id: \.self) { index in
+                    Circle()
+                        .fill(index < (bead ?? 0) ? BiblePalette.gold : BiblePalette.muted.opacity(0.25))
+                        .frame(width: 12, height: 12)
+                }
+            }
+            HStack(spacing: 5) {
+                ForEach(1...5, id: \.self) { number in
+                    Capsule()
+                        .fill(number < decade ? BiblePalette.gold : (number == decade ? BiblePalette.gold.opacity(0.7) : BiblePalette.muted.opacity(0.2)))
+                        .frame(height: 5)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var completionView: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "checkmark.seal.fill").font(.system(size: 48)).foregroundStyle(BiblePalette.gold)
+            Text(word("اكتملت المسبحة الوردية", "Le Rosaire est terminé", "Il Rosario è completo", "The Rosary is complete"))
+                .font(.title3.bold()).foregroundStyle(.white)
+            Button(word("إعادة الصلاة", "Recommencer", "Ricomincia", "Pray again")) { buildGuide() }
+                .buttonStyle(.borderedProminent).tint(BiblePalette.gold)
+            Button(word("اختيار أسرار أخرى", "Choisir d’autres mystères", "Scegli altri misteri", "Choose another set")) { steps = [] }
+                .buttonStyle(.bordered).tint(BiblePalette.gold)
+        }.frame(maxWidth: .infinity).padding(.vertical, 20)
     }
 
     private func loadRosary() {
-        guard let url = Bundle.main.url(forResource: "rosary", withExtension: "json"),
+        guard mysteries.isEmpty,
+              let url = Bundle.main.url(forResource: "rosary", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let rawMysteries = root["mysteries"] as? [[String: Any]],
-              let rawSequence = root["prayerSequence"] as? [[String: Any]] else { return }
+              let rawMysteries = root["mysteries"] as? [[String: Any]] else { return }
         mysteries = rawMysteries.compactMap { row in
             guard let id = row["id"] as? String,
                   let name = row["name"] as? [String: String],
@@ -361,8 +544,147 @@ struct ParishRosaryView: View {
                   let episodes = row["episodes"] as? [[String: String]] else { return nil }
             return RosaryMystery(id: id, name: name, days: days, episodes: episodes)
         }
-        sequence = rawSequence
-        selectedMystery = todayMystery
+        selectedMystery = mysteries.firstIndex(where: { $0.days.contains(todayWeekday) }) ?? 0
+    }
+
+    private var todayWeekday: String {
+        let days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+        return days[Calendar.current.component(.weekday, from: Date()) - 1]
+    }
+
+    private func buildGuide() {
+        guard mysteries.indices.contains(selectedMystery) else { return }
+        stopPlayback()
+        let selected = mysteries[selectedMystery]
+        var result: [RosaryStep] = []
+        var nextID = 0
+        func add(_ kind: RosaryStep.Kind, _ section: String, _ title: String, _ detail: String? = nil, _ audioFile: String? = nil, _ decade: Int? = nil, _ bead: Int? = nil) {
+            result.append(RosaryStep(id: nextID, kind: kind, section: section, title: title, detail: detail, audioFile: audioFile, decade: decade, bead: bead))
+            nextID += 1
+        }
+        let opening = word("الصلاة الافتتاحية", "Prières d’ouverture", "Preghiere iniziali", "Opening prayers")
+        let decadeLabel = word("العشرة", "Dizaine", "Decina", "Decade")
+        let closing = word("الصلاة الختامية", "Prière finale", "Preghiera finale", "Closing prayer")
+        let labels: [(String, String)] = [
+            ("sign-of-the-cross", "sign-of-the-cross.wav"),
+            ("creed", "apostles-creed.wav"),
+            ("our-father-opening", "our-father.wav"),
+            ("hail-mary-opening-1", "hail-mary.wav"),
+            ("hail-mary-opening-2", "hail-mary.wav"),
+            ("hail-mary-opening-3", "hail-mary.wav"),
+            ("glory-be-opening", "glory-be.wav")
+        ]
+        let root = loadSequence()
+        for (id, audioFile) in labels {
+            let title = sequenceLabel(id, in: root)
+            add(.prayer, opening, title, nil, audioFile)
+        }
+        for decade in 1...5 {
+            let episode = localized(selected.episodes[decade - 1])
+            add(.mystery, "\(decadeLabel) \(decade)", word("تأمل في السر", "Méditation du mystère", "Meditazione del mistero", "Meditate on the mystery"), episode, nil, decade, 0)
+            add(.prayer, "\(decadeLabel) \(decade)", sequenceLabel("our-father", in: root), nil, "our-father.wav", decade, 0)
+            for bead in 1...10 {
+                add(.prayer, "\(decadeLabel) \(decade)", sequenceLabel("hail-mary", in: root), nil, "hail-mary.wav", decade, bead)
+            }
+            add(.prayer, "\(decadeLabel) \(decade)", sequenceLabel("glory-be", in: root), nil, "glory-be.wav", decade, 10)
+            add(.optional, "\(decadeLabel) \(decade)", sequenceLabel("fatima-prayer", in: root), sequenceText("fatima-prayer", in: root), language == .arabic ? "fatima-prayer.wav" : "fatima-pray.wav", decade, 10)
+        }
+        add(.closing, closing, sequenceLabel("closing", in: root))
+        steps = result
+        stepIndex = 0
+        status = ""
+    }
+
+    private func loadSequence() -> [[String: Any]] {
+        guard let url = Bundle.main.url(forResource: "rosary", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        return root["prayerSequence"] as? [[String: Any]] ?? []
+    }
+
+    private func sequenceLabel(_ id: String, in rows: [[String: Any]]) -> String {
+        let item = rows.first(where: { ($0["id"] as? String) == id })
+            ?? rows.flatMap { $0["steps"] as? [[String: Any]] ?? [] }.first(where: { ($0["id"] as? String) == id })
+        return localized(item?["label"] as? [String: String] ?? [:])
+    }
+
+    private func sequenceText(_ id: String, in rows: [[String: Any]]) -> String? {
+        let item = rows.flatMap { $0["steps"] as? [[String: Any]] ?? [] }.first(where: { ($0["id"] as? String) == id })
+        return localized(item?["text"] as? [String: String] ?? [:])
+    }
+
+    private func move(to index: Int) {
+        audio.stop()
+        playbackTask?.cancel()
+        playbackTask = nil
+        if index >= steps.count {
+            stopAutoPlayback()
+            stepIndex = steps.count
+        } else {
+            stepIndex = max(0, index)
+        }
+    }
+
+    private func audioURL(_ file: String) throws -> URL {
+        guard let url = Bundle.main.url(forResource: file.replacingOccurrences(of: ".wav", with: ""), withExtension: "wav", subdirectory: "audio/\(lang)/rosary") else {
+            throw RosaryPlaybackError.missing
+        }
+        return url
+    }
+
+    private func playCurrentAudio() {
+        guard let file = currentStep?.audioFile else { return }
+        playbackTask?.cancel()
+        playbackTask = Task {
+            do {
+                try await audio.play(url: audioURL(file))
+                status = ""
+            } catch is CancellationError {
+                // User stopped or navigated to another prayer.
+            } catch {
+                status = error.localizedDescription
+            }
+        }
+    }
+
+    private func startAutoPlayback() {
+        guard !steps.isEmpty else { return }
+        stopAutoPlayback()
+        isAutoPlaying = true
+        autoTask = Task {
+            while !Task.isCancelled && isAutoPlaying && stepIndex < steps.count {
+                let step = steps[stepIndex]
+                do {
+                    if let file = step.audioFile {
+                        try await audio.play(url: audioURL(file))
+                    } else {
+                        try await Task.sleep(nanoseconds: 7_000_000_000)
+                    }
+                } catch is CancellationError {
+                    break
+                } catch {
+                    status = error.localizedDescription
+                    isAutoPlaying = false
+                    break
+                }
+                guard !Task.isCancelled && isAutoPlaying else { break }
+                stepIndex += 1
+            }
+            if stepIndex >= steps.count { isAutoPlaying = false }
+        }
+    }
+
+    private func stopAutoPlayback() {
+        isAutoPlaying = false
+        autoTask?.cancel()
+        autoTask = nil
+        audio.stop()
+    }
+
+    private func stopPlayback() {
+        stopAutoPlayback()
+        playbackTask?.cancel()
+        playbackTask = nil
     }
 }
 
