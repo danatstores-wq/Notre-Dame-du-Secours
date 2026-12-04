@@ -312,6 +312,75 @@ export default function App() {
                     "window.dispatchEvent(new CustomEvent('native-push-token',{detail:" + detail + "})); true;",
                   );
                 }
+              } else if (message.type === 'SCHEDULE_PARISH_REMINDER' && typeof message.requestId === 'string') {
+                try {
+                  const reminder = message.reminder || {};
+                  if (!reminder.id || !reminder.fireAt || !reminder.title) throw new Error('Reminder details are incomplete.');
+                  const fireAt = new Date(reminder.fireAt);
+                  if (!Number.isFinite(fireAt.getTime()) || fireAt.getTime() <= Date.now()) throw new Error('The reminder time has already passed.');
+                  let permission = await Notifications.getPermissionsAsync();
+                  if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
+                  if (!permission.granted) throw new Error('Notification permission was not granted.');
+                  if (Platform.OS === 'android') {
+                    await Notifications.setNotificationChannelAsync('personal-reminders-v1', {
+                      name: 'Personal parish reminders',
+                      importance: Notifications.AndroidImportance.HIGH,
+                      sound: 'default',
+                      enableVibrate: true,
+                      vibrationPattern: [0, 250, 250, 250],
+                    });
+                  }
+                  const pending = await Notifications.getAllScheduledNotificationsAsync();
+                  for (const notification of pending) {
+                    if (notification.content?.data?.reminderId === reminder.id) {
+                      await Notifications.cancelScheduledNotificationAsync(notification.identifier);
+                    }
+                  }
+                  await Notifications.scheduleNotificationAsync({
+                    content: {
+                      title: reminder.title,
+                      body: reminder.body || 'Your parish event is coming up.',
+                      sound: 'default',
+                      data: {
+                        type: 'personal_reminder',
+                        reminderId: reminder.id,
+                        section: reminder.section || 'massSchedule',
+                        massDate: reminder.date || null,
+                      },
+                    },
+                    trigger: fireAt,
+                  });
+                  const detail = JSON.stringify({ requestId: message.requestId, success: true });
+                  webViewRef.current?.injectJavaScript(
+                    "window.dispatchEvent(new CustomEvent('native-parish-reminder-result',{detail:" + detail + "})); true;",
+                  );
+                } catch (reminderError) {
+                  const detail = JSON.stringify({ requestId: message.requestId, success: false, error: reminderError?.message || 'Could not schedule reminder.' });
+                  webViewRef.current?.injectJavaScript(
+                    "window.dispatchEvent(new CustomEvent('native-parish-reminder-result',{detail:" + detail + "})); true;",
+                  );
+                }
+              } else if (message.type === 'CANCEL_PARISH_REMINDER' && typeof message.requestId === 'string') {
+                try {
+                  const reminderId = message.reminder?.id;
+                  if (reminderId) {
+                    const pending = await Notifications.getAllScheduledNotificationsAsync();
+                    for (const notification of pending) {
+                      if (notification.content?.data?.reminderId === reminderId) {
+                        await Notifications.cancelScheduledNotificationAsync(notification.identifier);
+                      }
+                    }
+                  }
+                  const detail = JSON.stringify({ requestId: message.requestId, success: true });
+                  webViewRef.current?.injectJavaScript(
+                    "window.dispatchEvent(new CustomEvent('native-parish-reminder-result',{detail:" + detail + "})); true;",
+                  );
+                } catch (reminderError) {
+                  const detail = JSON.stringify({ requestId: message.requestId, success: false, error: reminderError?.message || 'Could not cancel reminder.' });
+                  webViewRef.current?.injectJavaScript(
+                    "window.dispatchEvent(new CustomEvent('native-parish-reminder-result',{detail:" + detail + "})); true;",
+                  );
+                }
               } else if (message.type === 'REQUEST_MICROPHONE_PERMISSION' && typeof message.requestId === 'string') {
                 let granted = Platform.OS !== 'android';
                 if (Platform.OS === 'android') {
