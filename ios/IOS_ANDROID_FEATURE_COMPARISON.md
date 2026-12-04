@@ -42,7 +42,7 @@ This is a source-level comparison. “Implemented” means the relevant code and
 | Favorites | Prayer favorites | Prayer favorites | Parity; neither platform currently favorites every content type |
 | Notification inbox | Inbox, read state, delete/read actions, category preferences, notification tap routing and badge updates | Native inbox, read state, category preferences, tap routing and badge clearing | Implemented in source on both; iOS APNs delivery is not configured/verified yet |
 | Push delivery | Existing Android FCM path | iOS APNs registration/delivery path in source | **Difference/blocker:** iOS requires Apple Developer enrollment, APNs key, provisioning and live Worker APNs secrets |
-| Profile/authentication | Sign in, create account, email verification, password reset, profile/account actions and remember-me option | Existing-account sign-in, email verification, password reset and sign-out | **Difference:** iOS new-account registration is intentionally disabled pending parish-approved privacy policy and terms; no explicit remember-me toggle |
+| Profile/authentication | Sign in, create account, email verification, password reset, profile/account actions and remember-me option | Existing-account sign-in, email verification, password reset, sign-out and localized remember-me option | **Difference:** iOS new-account registration is intentionally disabled pending parish-approved privacy policy and terms; remember-me now matches Android in source and awaits a fresh simulator build |
 | App settings | Language, text-size options and privacy notice placeholder | Language selector, persisted text-size accessibility setting, app version and privacy-status information | Text sizing and app information have now been added to iOS |
 | Priest control board | Announcements, Mass schedule, Parish Life, Prayer Library, Discover Our Faith and prayer moderation | Native priest screens for the same main content areas | Core admin coverage in source; test with the verified priest account on each platform |
 
@@ -79,8 +79,8 @@ This is a source-level comparison. “Implemented” means the relevant code and
 ## Test status
 
 - Android reference is the current `main` source and the latest Android APK workflow. This document does not claim a new Android APK was built during this audit.
-- iOS simulator build #200 succeeded on commit `5838108274af65eb19c99bfad405ca38dff33087`, including the new native settings screen.
-- Build #200 compiled the settings changes and uploaded the simulator artifact successfully. This remains simulator-only verification, not a physical iPhone test or signed release.
+- iOS simulator build #207 succeeded on commit `19d2ecbf39e7074aae3c9ba14e1e1fff5a53df19`, including the native settings screen, notification-token fix, calendar 404 handling and Firestore rules sync.
+- Build #207 compiled the changes above and uploaded the simulator artifact successfully. The later Remember me parity update is committed separately and awaits its own simulator build. This remains simulator-only verification, not a physical iPhone test or signed release.
 - Simulator compilation is not physical-device validation, signing, TestFlight, or App Store approval.
 
 ## Branch and production safety
