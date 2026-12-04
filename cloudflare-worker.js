@@ -37,6 +37,20 @@ var NotificationBadgeCounter = class {
         await txn.put(key, current);
         return Response.json({ allowed: true, remaining: limit - current.count });
       }
+      if (body.action === "claimPublication") {
+        const category = String(body.category || "");
+        const version = String(body.version || "");
+        if (!["announcements", "parishLife", "massSchedule"].includes(category) || !version || version.length > 256)
+          return Response.json({ error: "Invalid publication identity" }, { status: 400 });
+        const key = "publication:" + category;
+        const record = await txn.get(key) || { versions: [] };
+        if (record.versions.some((item) => item.version === version))
+          return Response.json({ claimed: false, duplicate: true });
+        record.versions.push({ version, claimedAt: Date.now() });
+        record.versions = record.versions.slice(-50);
+        await txn.put(key, record);
+        return Response.json({ claimed: true, duplicate: false });
+      }
       const count = Number(await txn.get("unreadCount") || 0);
       if (body.action === "get")
         return Response.json({ count });
@@ -81,6 +95,19 @@ async function badgeCounterRequest(env, uid, action, ids = []) {
   return response.json();
 }
 __name(badgeCounterRequest, "badgeCounterRequest");
+async function claimContentPublication(env, category, version) {
+  const id = env.NOTIFICATION_BADGES.idFromName("content-publication-deduplication");
+  const stub = env.NOTIFICATION_BADGES.get(id);
+  const response = await stub.fetch("https://notification-badge.internal/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "claimPublication", category, version })
+  });
+  if (!response.ok)
+    throw new Error("Content publication deduplication failed (" + response.status + ").");
+  return response.json();
+}
+__name(claimContentPublication, "claimContentPublication");
 async function enforceRateLimit(env, identity, bucket, limit, windowMs) {
   const id = env.NOTIFICATION_BADGES.idFromName(identity);
   const stub = env.NOTIFICATION_BADGES.get(id);
@@ -552,7 +579,11 @@ async function notifyContentUpdate(request, env, origin) {
   const contentResponse = await fetch(contentUrl, { headers: { "Authorization": "Bearer " + auth.idToken } });
   if (!contentResponse.ok)
     return json({ error: "Could not verify the published parish content." }, 502, origin);
-  const payload = firestoreFieldsToPlain((await contentResponse.json()).fields).payload || {};
+  const contentDocument = await contentResponse.json();
+  const publicationVersion = String(contentDocument.updateTime || "");
+  if (!publicationVersion)
+    return json({ error: "Published content has no version timestamp; notification was not sent." }, 502, origin);
+  const payload = firestoreFieldsToPlain(contentDocument.fields).payload || {};
   let entries = key === "announcements" ? payload.announcements || [] : key === "parishLife" ? ["groups", "activities", "galleries", "videos"].flatMap((section) => Array.isArray(payload[section]) ? payload[section] : []) : payload.massSchedule || [];
   if (!Array.isArray(entries) || !entries.length)
     return json({ sent: 0, failed: 0, pendingApple: 0, message: "No published items were found." }, 200, origin);
@@ -626,6 +657,9 @@ async function notifyContentUpdate(request, env, origin) {
     const userPreferences = account?.notificationPreferences || {};
     return notificationRecipientPreferenceEnabled(userPreferences, accountDevices, categories[key]);
   });
+  const publicationClaim = await claimContentPublication(env, key, publicationVersion);
+  if (publicationClaim.duplicate)
+    return json({ sent: 0, failed: 0, pendingApple: 0, inboxCreated: 0, inboxFailed: 0, duplicate: true, message: "This saved publication has already generated its notifications." }, 200, origin);
   const inbox = await createNotificationInboxEntries(auth.idToken, eligibleRecipientIds, key, key, inboxTranslations, notificationData, env);
   const delivery = await deliverPushNotifications(devices, (device) => {
     const language = inboxTranslations[device.userId]?.language || (["ar", "en", "fr", "it"].includes(device.language) ? device.language : "en");
