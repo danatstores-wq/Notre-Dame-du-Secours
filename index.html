@@ -852,6 +852,107 @@
       en:{today:"Today",prev:"Previous month",next:"Next month",selected:"Mass times for this day",week:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],noDay:"No confirmed Mass times for this day.",months:["January","February","March","April","May","June","July","August","September","October","November","December"]}
     };
     function dateKey(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}
+    const massReminderLabels={
+      ar:{my:"تذكيراتي",empty:"لا توجد تذكيرات محفوظة.",disabled:"فعّل التذكيرات الشخصية من إعدادات الإشعارات أولاً.",webNote:"على الموقع، أبقِ الصفحة مفتوحة لاستلام التذكير. تطبيق الهاتف يضبط التذكيرات حتى عند إغلاقه.",remind:"ذكّرني",saved:"تم ضبط التذكير",cancel:"إلغاء التذكير",day:"قبل يوم",hour:"قبل ساعة",now:"عند الموعد",permission:"يرجى السماح بالإشعارات لضبط التذكير.",past:"لقد مضى موعد هذا الحدث.",savedMessage:"تم حفظ التذكير على هذا الجهاز.",failed:"تعذّر ضبط التذكير على هذا الجهاز."},
+      en:{my:"My reminders",empty:"No reminders saved yet.",disabled:"Enable Personal reminders in Notification settings first.",webNote:"On the website, keep this page open to receive reminders. The mobile apps can notify you when closed.",remind:"Remind me",saved:"Reminder set",cancel:"Cancel reminder",day:"1 day before",hour:"1 hour before",now:"At event time",permission:"Please allow notifications to set a reminder.",past:"This event time has already passed.",savedMessage:"Reminder saved on this device.",failed:"Could not schedule this reminder on this device."},
+      fr:{my:"Mes rappels",empty:"Aucun rappel enregistré.",disabled:"Activez d’abord les rappels personnels dans les paramètres de notification.",webNote:"Sur le site, gardez cette page ouverte pour recevoir les rappels. Les applications mobiles peuvent vous avertir lorsqu’elles sont fermées.",remind:"Me rappeler",saved:"Rappel activé",cancel:"Annuler le rappel",day:"1 jour avant",hour:"1 heure avant",now:"À l’heure de l’événement",permission:"Veuillez autoriser les notifications pour créer un rappel.",past:"L’heure de cet événement est déjà passée.",savedMessage:"Rappel enregistré sur cet appareil.",failed:"Impossible de programmer ce rappel sur cet appareil."},
+      it:{my:"I miei promemoria",empty:"Nessun promemoria salvato.",disabled:"Attiva prima i promemoria personali nelle impostazioni delle notifiche.",webNote:"Sul sito, tieni aperta questa pagina per ricevere i promemoria. Le app mobili possono avvisarti anche quando sono chiuse.",remind:"Ricordamelo",saved:"Promemoria impostato",cancel:"Annulla promemoria",day:"1 giorno prima",hour:"1 ora prima",now:"All’ora dell’evento",permission:"Consenti le notifiche per impostare un promemoria.",past:"L’orario di questo evento è già passato.",savedMessage:"Promemoria salvato su questo dispositivo.",failed:"Impossibile programmare questo promemoria sul dispositivo."}
+    };
+    window.__parishReminderEvents=window.__parishReminderEvents||{};
+    window.__parishReminderCallbacks=window.__parishReminderCallbacks||{};
+    window.__parishReminderTimers=window.__parishReminderTimers||{};
+    window.addEventListener("native-parish-reminder-result",event=>{
+      const detail=event.detail||{},callback=window.__parishReminderCallbacks[detail.requestId];
+      if(callback){delete window.__parishReminderCallbacks[detail.requestId];callback(detail);}
+    });
+    function parishRemindersGet(){try{return JSON.parse(localStorage.getItem("parish.personal-reminders.v1")||"[]").filter(x=>x&&x.id&&x.fireAt);}catch(_){return [];}}
+    function parishRemindersSave(items){try{localStorage.setItem("parish.personal-reminders.v1",JSON.stringify(items));}catch(_){}}
+    function parishReminderRequest(type,reminder){
+      if(!window.ReactNativeWebView)return Promise.resolve({handled:false});
+      const requestId="reminder-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+      return new Promise(resolve=>{
+        const timeout=setTimeout(()=>{delete window.__parishReminderCallbacks[requestId];resolve({handled:true,success:false});},15000);
+        window.__parishReminderCallbacks[requestId]=detail=>{clearTimeout(timeout);resolve(detail);};
+        window.ReactNativeWebView.postMessage(JSON.stringify({type,requestId,reminder}));
+      });
+    }
+    async function parishBrowserReminder(reminder){
+      if(!("Notification" in window))return false;
+      let permission=Notification.permission;
+      if(permission==="default")permission=await Notification.requestPermission();
+      if(permission!=="granted")return false;
+      const fireAt=new Date(reminder.fireAt).getTime(),delay=fireAt-Date.now();
+      if(delay<=0)return false;
+      clearTimeout(window.__parishReminderTimers[reminder.id]);
+      window.__parishReminderTimers[reminder.id]=setTimeout(()=>{
+        if(Date.now()<fireAt){parishBrowserReminder(reminder);return;}
+        try{const notification=new Notification(reminder.title,{body:reminder.body,tag:reminder.id,icon:"assets/Icon.png"});notification.onclick=()=>{window.focus();openFeature(0);chooseMassDate(reminder.date);notification.close();};}catch(_){}
+        parishRemindersSave(parishRemindersGet().filter(x=>x.id!==reminder.id));
+        delete window.__parishReminderTimers[reminder.id];
+        renderMassContent();
+      },Math.min(delay,2147480000));
+      return true;
+    }
+    async function parishReminderRestoreBrowser(){
+      if(window.ReactNativeWebView||!("Notification" in window)||Notification.permission!=="granted")return;
+      const now=Date.now(),items=parishRemindersGet().filter(x=>new Date(x.fireAt).getTime()>now);
+      parishRemindersSave(items);
+      for(const item of items)await parishBrowserReminder(item);
+    }
+    async function setParishReminder(eventId,leadMinutes){
+      const item=window.__parishReminderEvents[eventId],l=massReminderLabels[currentLang]||massReminderLabels.en;
+      if(!item)return;
+      if(!getNotificationPrefs().reminders){alert(l.disabled);return;}
+      const eventDate=new Date(item.date+"T"+item.time+":00");
+      if(Number.isNaN(eventDate.getTime()))return;
+      const fireAt=new Date(eventDate.getTime()-Number(leadMinutes)*60000);
+      if(fireAt.getTime()<=Date.now()){alert(l.past);return;}
+      const reminder={id:eventId+"-"+leadMinutes,eventId,date:item.date,time:item.time,title:item.title,body:item.location||item.date+" "+item.time,fireAt:fireAt.toISOString(),section:item.section,language:currentLang,leadMinutes:Number(leadMinutes)};
+      const previous=parishRemindersGet().filter(x=>x.eventId===eventId);
+      for(const oldReminder of previous){
+        if(window.ReactNativeWebView){
+          const cancelled=await parishReminderRequest("CANCEL_PARISH_REMINDER",oldReminder);
+          if(!cancelled.success){alert(l.failed);return;}
+        }else{clearTimeout(window.__parishReminderTimers[oldReminder.id]);delete window.__parishReminderTimers[oldReminder.id];}
+      }
+      if(window.ReactNativeWebView){
+        const result=await parishReminderRequest("SCHEDULE_PARISH_REMINDER",reminder);
+        if(!result.success){alert(l.failed);return;}
+      }else{
+        const scheduled=await parishBrowserReminder(reminder);
+        if(!scheduled){alert(l.permission);return;}
+      }
+      const items=parishRemindersGet().filter(x=>x.eventId!==eventId);
+      items.push(reminder);items.sort((a,b)=>new Date(a.fireAt)-new Date(b.fireAt));parishRemindersSave(items);
+      renderMassContent();
+    }
+    async function cancelParishReminder(reminderId){
+      const items=parishRemindersGet(),reminder=items.find(x=>x.id===reminderId);
+      if(!reminder)return;
+      if(window.ReactNativeWebView){
+        const result=await parishReminderRequest("CANCEL_PARISH_REMINDER",reminder);
+        if(!result.success)return;
+      }else{
+        clearTimeout(window.__parishReminderTimers[reminder.id]);
+        delete window.__parishReminderTimers[reminder.id];
+      }
+      parishRemindersSave(items.filter(x=>x.id!==reminderId));renderMassContent();
+    }
+    async function cancelAllParishReminders(){
+      const items=parishRemindersGet();
+      for(const item of items)await cancelParishReminder(item.id);
+    }
+    function renderMyParishReminders(){
+      const l=massReminderLabels[currentLang]||massReminderLabels.en,items=parishRemindersGet().filter(x=>new Date(x.fireAt).getTime()>Date.now());
+      const locale=currentLang==="ar"?"ar":currentLang==="fr"?"fr-FR":currentLang==="it"?"it-IT":"en-US";
+      const content=items.length?items.map(x=>'<div class="schedule-entry" style="margin:8px 0"><strong>'+escapeHtml(x.title)+'</strong><p>'+escapeHtml(new Date(x.date+"T"+x.time+":00").toLocaleString(locale))+' · '+escapeHtml(x.leadMinutes===1440?l.day:x.leadMinutes===60?l.hour:l.now)+'</p><button class="feature-tab" type="button" data-reminder-cancel="'+escapeHtml(x.id)+'">'+l.cancel+'</button></div>').join(''):'<p class="empty-state">'+l.empty+'</p>';
+      return '<details class="schedule-entry" style="margin-bottom:14px"><summary style="cursor:pointer;color:var(--gold-light);font-weight:700">'+l.my+' ('+items.length+')</summary><div style="margin-top:10px">'+content+(window.ReactNativeWebView?'':'<p class="prayer-audio-note">'+l.webNote+'</p>')+'</div></details>';
+    }
+    function attachParishReminderActions(){
+      const host=document.getElementById("mass-content");if(!host)return;
+      host.querySelectorAll("[data-reminder-save]").forEach(button=>button.addEventListener("click",()=>{const select=button.parentElement.querySelector("select[data-reminder-lead]");if(select)setParishReminder(button.dataset.reminderId,select.value);}));
+      host.querySelectorAll("[data-reminder-cancel]").forEach(button=>button.addEventListener("click",()=>cancelParishReminder(button.dataset.reminderCancel)));
+    }
     function itemDate(item){return item.date||item.startDate||item.datetime||'';}
     function itemWeekdayMatches(item,date){
       if(item.dayOfWeek===undefined||item.dayOfWeek===null)return false;
@@ -876,18 +977,19 @@
       return all;
     }
     function renderMassCalendar(){
-      const l=massCalendarLabels[currentLang],month=massCalendarMonth,year=month.getFullYear(),m=month.getMonth();
+      const l=massCalendarLabels[currentLang],rl=massReminderLabels[currentLang]||massReminderLabels.en,month=massCalendarMonth,year=month.getFullYear(),m=month.getMonth();
       const firstOffset=(new Date(year,m,1).getDay()+6)%7,days=new Date(year,m+1,0).getDate();
       let cells='';
       for(let i=0;i<firstOffset;i++)cells+='<span class="mass-calendar-empty"></span>';
       for(let day=1;day<=days;day++){
-        const date=new Date(year,m,day),key=dateKey(date),has=massTab===0?entriesForDate(date).length>0:entriesForDate(date).length>0;
+        const date=new Date(year,m,day),key=dateKey(date),has=entriesForDate(date).length>0;
         cells+='<button class="mass-calendar-day '+(key===selectedMassDate?'selected ':'')+(has?'has-entry':'')+'" onclick="chooseMassDate(\''+key+'\')" aria-label="'+key+'">'+day+'</button>';
       }
       const selected=new Date(selectedMassDate+'T12:00:00'),dayEntries=entriesForDate(selected);
       const locale=currentLang==='ar'?'ar':currentLang==='fr'?'fr-FR':currentLang==='en'?'en-US':'it-IT';
       const dateTitle=selected.toLocaleDateString(locale,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
-      const list=dayEntries.length?dayEntries.map(item=>{
+      window.__parishReminderEvents={};
+      const list=dayEntries.length?dayEntries.map((item,index)=>{
         const suffix=currentLang.charAt(0).toUpperCase()+currentLang.slice(1);
         const titleValue=item['title'+suffix]||item['title'+currentLang.toUpperCase()]||item.title?.[currentLang]||item.title||item.label||item.name||'';
         const descriptionValue=item['description'+suffix]||item['description'+currentLang.toUpperCase()]||item.description?.[currentLang]||item.description||'';
@@ -895,10 +997,15 @@
         const description=typeof descriptionValue==='string'?descriptionValue:'';
         const time=item.time||item.startTime||'';
         const location=item.location||item.place||'';
-        return '<article class="schedule-entry"><strong>'+escapeHtml(title)+'</strong>'+(time?'<p>'+escapeHtml(time)+'</p>':'')+(location?'<p>'+escapeHtml(location)+'</p>':'')+(description?'<p>'+escapeHtml(description)+'</p>':'')+'</article>';
+        const eventId=encodeURIComponent((massTab===0?'mass':'activity')+'|'+(item.id||item.massId||item.eventId||title)+'|'+selectedMassDate+'|'+time);
+        const reminder={id:eventId,date:selectedMassDate,time,title,location,section:massTab===0?'massSchedule':'parishLife'};
+        window.__parishReminderEvents[eventId]=reminder;
+        const existing=parishRemindersGet().find(x=>x.eventId===eventId&&new Date(x.fireAt).getTime()>Date.now());
+        const reminderControl=!getNotificationPrefs().reminders?'<p class="prayer-audio-note">'+rl.disabled+'</p>':time?(existing?'<p class="prayer-audio-note">'+rl.saved+' · '+escapeHtml(existing.leadMinutes===1440?rl.day:existing.leadMinutes===60?rl.hour:rl.now)+'</p><button class="feature-tab" type="button" data-reminder-cancel="'+escapeHtml(existing.id)+'">'+rl.cancel+'</button>':'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><select class="feature-tab" data-reminder-lead aria-label="'+rl.remind+'"><option value="1440">'+rl.day+'</option><option value="60" selected>'+rl.hour+'</option><option value="0">'+rl.now+'</option></select><button class="feature-tab" type="button" data-reminder-save data-reminder-id="'+eventId+'">'+rl.remind+'</button></div>'):'';
+        return '<article class="schedule-entry"><strong>'+escapeHtml(title)+'</strong>'+(time?'<p>'+escapeHtml(time)+'</p>':'')+(location?'<p>'+escapeHtml(location)+'</p>':'')+(description?'<p>'+escapeHtml(description)+'</p>':'')+reminderControl+'</article>';
       }).join(''):'<p class="empty-state">'+l.noDay+'</p>';
-      const todayKey=dateKey(new Date());
-      document.getElementById('mass-content').innerHTML='<div class="mass-calendar"><div class="mass-calendar-head"><button onclick="changeMassMonth(-1)" aria-label="'+l.prev+'">‹</button><strong>'+l.months[m]+' '+year+'</strong><button onclick="changeMassMonth(1)" aria-label="'+l.next+'">›</button></div><div class="mass-calendar-week">'+l.week.map(x=>'<span>'+x+'</span>').join('')+'</div><div class="mass-calendar-grid">'+cells+'</div><button class="mass-calendar-today" onclick="goMassToday()">'+l.today+'</button></div><h3 class="mass-selected-title">'+l.selected+' — '+escapeHtml(dateTitle)+'</h3>'+list;
+      document.getElementById('mass-content').innerHTML=renderMyParishReminders()+'<div class="mass-calendar"><div class="mass-calendar-head"><button onclick="changeMassMonth(-1)" aria-label="'+l.prev+'">‹</button><strong>'+l.months[m]+' '+year+'</strong><button onclick="changeMassMonth(1)" aria-label="'+l.next+'">›</button></div><div class="mass-calendar-week">'+l.week.map(x=>'<span>'+x+'</span>').join('')+'</div><div class="mass-calendar-grid">'+cells+'</div><button class="mass-calendar-today" onclick="goMassToday()">'+l.today+'</button></div><h3 class="mass-selected-title">'+l.selected+' — '+escapeHtml(dateTitle)+'</h3>'+list;
+      attachParishReminderActions();
     }
     function chooseMassDate(key){selectedMassDate=key;const d=new Date(key+'T12:00:00');massCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMassContent();}
     function changeMassMonth(delta){massCalendarMonth=new Date(massCalendarMonth.getFullYear(),massCalendarMonth.getMonth()+delta,1);renderMassContent();}
@@ -1178,32 +1285,6 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     async function bibleDbSet(store,key,value){const db=await bibleDb();return new Promise((resolve,reject)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).put(value,key);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error||new Error('Offline save failed'));};});}
     async function bibleCacheGet(key){try{return await bibleDbGet(key.endsWith('-index')?'meta':'chapters',key);}catch(_){return null;}}
     async function bibleCacheSet(key,value){try{await bibleDbSet(key.endsWith('-index')?'meta':'chapters',key,value);}catch(_){/* continue online if offline storage is unavailable */}}
-    async function downloadItalianBible(){
-      const button=document.getElementById('bible-download-all'),status=document.getElementById('bible-download-status');
-      if(!button||!status||!bibleIndex)return;
-      button.disabled=true;let done=0,total=bibleIndex.reduce((sum,b)=>sum+b.c,0);
-      status.textContent='Preparazione della Bibbia completa di 73 libri per la lettura offline su questo dispositivo…';
-      try{
-        await bibleDbSet('meta','it-index',bibleIndex);
-        for(const book of bibleIndex){
-          for(let chapter=1;chapter<=book.c;chapter++){
-            const key='it-'+book.s+'-'+chapter;
-            let data=await bibleDbGet('chapters',key);
-            if(!data){
-              let localBook=await bibleDbGet('chapters','it-book-'+book.s);
-            if(!localBook){const response=await fetch(IT_BIBLE_BASE+'books/'+encodeURIComponent(book.s)+'.json');if(!response.ok)throw new Error('Download interrotto al libro '+book.n);localBook=await response.json();if(!localBook||!Array.isArray(localBook.chapters))throw new Error('Libro non valido: '+book.n);await bibleDbSet('chapters','it-book-'+book.s,localBook);}
-            const chapterVerses=localBook.chapters[chapter-1]||[];data={n:localBook.name||book.n,v:chapterVerses.map((t,i)=>({n:i+1,t}))};
-            if(!data.v.length)throw new Error('Capitolo non valido: '+book.n+' '+chapter);
-            await bibleDbSet('chapters',key,data);
-            }
-            done++;status.textContent='Salvataggio offline: '+done+' / '+total+' capitoli ('+Math.round(done/total*100)+'%)';
-          }
-        }
-        await bibleDbSet('meta','it-complete',{books:73,chapters:total,completedAt:new Date().toISOString()});
-        status.textContent='Completato: tutti i 73 libri ('+total+' capitoli) sono salvati su questo dispositivo per la lettura offline.';
-        button.textContent='Bibbia salvata offline';
-      }catch(error){status.textContent='Download sospeso: '+(error.message||'problema di connessione')+'. Tocca per continuare; i capitoli già salvati saranno conservati.';button.disabled=false;}
-    }
     const FR_BIBLE_BASE='./bibles/fr/';
     let frenchBibleIndex=null,frenchBibleBook=null,frenchBibleChapter=1;
     async function loadFrenchBibleIndex(){
@@ -1220,32 +1301,11 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       try{await loadFrenchBibleIndex();if(!frenchBibleBook)frenchBibleBook=frenchBibleIndex[0];renderFrenchBibleReader();}
       catch(e){host.innerHTML='<p class="empty-state">Impossible de charger l’index. Vérifiez la connexion puis réessayez.</p>';}
     }
-    async function downloadFrenchBible(){
-      const button=document.getElementById('fr-bible-download-all'),status=document.getElementById('fr-bible-download-status');
-      if(!button||!status||!frenchBibleIndex)return;
-      button.disabled=true;let done=0,total=frenchBibleIndex.reduce((n,b)=>n+b.chapterCount,0);
-      status.textContent='Préparation du téléchargement hors ligne…';
-      try{
-        await bibleDbSet('meta','fr-index',frenchBibleIndex);
-        for(const book of frenchBibleIndex){
-          const response=await fetchBibleAsset(FR_BIBLE_BASE+'books/'+encodeURIComponent(book.slug)+'.json');if(!response.ok)throw new Error('Arrêt au livre '+book.nativeName);
-          const localBook=await response.json();if(!localBook||!Array.isArray(localBook.chapters)||localBook.chapters.length!==book.chapterCount)throw new Error('Livre incomplet : '+book.nativeName);
-          for(let chapter=1;chapter<=book.chapterCount;chapter++){
-            const key='fr-'+book.slug+'-'+chapter;let data=await bibleDbGet('chapters',key);
-            if(!data){data=localBook.chapters[chapter-1];if(!data||!Array.isArray(data.verses)||!data.verses.length)throw new Error('Chapitre invalide : '+book.nativeName+' '+chapter);await bibleDbSet('chapters',key,data);}
-            done++;status.textContent='Sauvegarde hors ligne : '+done+' / '+total+' chapitres ('+Math.round(done/total*100)+'%)';
-          }
-        }
-        await bibleDbSet('meta','fr-complete',{books:73,chapters:total,completedAt:new Date().toISOString()});
-        status.textContent='Terminé : les 73 livres ('+total+' chapitres) sont enregistrés hors ligne.';
-        button.textContent='Bible enregistrée hors ligne';
-      }catch(e){status.textContent='Téléchargement interrompu : '+(e.message||'problème de connexion')+'. Appuyez pour reprendre; les chapitres déjà enregistrés sont conservés.';button.disabled=false;}
-    }
     function renderFrenchBibleReader(){
       const host=document.getElementById('bible-reader');if(!host||!frenchBibleIndex||!frenchBibleBook)return;
       const bookOptions=frenchBibleIndex.map(b=>'<option value="'+b.slug+'" '+(b.slug===frenchBibleBook.slug?'selected':'')+'>'+escapeHtml(b.nativeName)+'</option>').join('');
       const chapterOptions=Array.from({length:frenchBibleBook.chapterCount},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===frenchBibleChapter?'selected':'')+'>'+(i+1)+'</option>').join('');
-      host.innerHTML='<button id="fr-bible-download-all" class="feature-tab" type="button" onclick="downloadFrenchBible()">Télécharger toute la Bible pour lecture hors ligne</button><p id="fr-bible-download-status" class="bible-note" aria-live="polite">La Bible catholique complète (73 livres, 1 334 chapitres) peut être sauvegardée sur cet appareil.</p><div class="bible-controls"><select id="fr-bible-book" aria-label="Livre" onchange="changeFrenchBibleBook(this.value)">'+bookOptions+'</select><select id="fr-bible-chapter" aria-label="Chapitre" onchange="changeFrenchBibleChapter(this.value)">'+chapterOptions+'</select></div><div id="fr-bible-verses" class="bible-verses"><p class="empty-state">Chargement du chapitre…</p></div><p class="bible-note" style="margin-top:14px">'+bibleLabels.fr.frenchAttribution+'</p>';
+      host.innerHTML='<div class="bible-controls"><select id="fr-bible-book" aria-label="Livre" onchange="changeFrenchBibleBook(this.value)">'+bookOptions+'</select><select id="fr-bible-chapter" aria-label="Chapitre" onchange="changeFrenchBibleChapter(this.value)">'+chapterOptions+'</select></div><div id="fr-bible-verses" class="bible-verses"><p class="empty-state">Chargement du chapitre…</p></div><p class="bible-note" style="margin-top:14px">'+bibleLabels.fr.frenchAttribution+'</p>';
       loadFrenchBibleChapter();
     }
     function changeFrenchBibleBook(slug){frenchBibleBook=frenchBibleIndex.find(b=>b.slug===slug)||frenchBibleIndex[0];frenchBibleChapter=1;renderFrenchBibleReader();}
@@ -1309,9 +1369,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       host.dir='rtl';host.style.textAlign='right';
       const bookOptions=arabicBibleIndex.map(b=>'<option value="'+b.slug+'" '+(b.slug===arabicBibleBook.slug?'selected':'')+'>'+escapeHtml(b.name)+'</option>').join('');
       const chapterOptions=Array.from({length:arabicBibleBook.chapterCount},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===arabicBibleChapter?'selected':'')+'>'+(i+1)+'</option>').join('');
-      host.innerHTML='<button id="ar-bible-download-all" class="feature-tab" type="button" onclick="downloadArabicBible()">تنزيل الكتاب المقدّس الكاثوليكي كاملاً للقراءة دون إنترنت</button>'+
-        '<p id="ar-bible-download-status" class="bible-note" aria-live="polite">الكتاب المقدّس العربي بترتيب الكنيسة الكاثوليكية: 73 سفراً في قائمة واحدة متتابعة، من التكوين إلى الرؤيا. أُدرجت الأسفار القانونية الثانية السبعة في مواضعها الصحيحة ضمن التسلسل.</p>'+
-        '<div class="bible-controls"><select id="ar-bible-book" aria-label="السفر" onchange="changeArabicBibleBook(this.value)">'+bookOptions+'</select><select id="ar-bible-chapter" aria-label="الإصحاح" onchange="changeArabicBibleChapter(this.value)">'+chapterOptions+'</select></div>'+
+      host.innerHTML='<div class="bible-controls"><select id="ar-bible-book" aria-label="السفر" onchange="changeArabicBibleBook(this.value)">'+bookOptions+'</select><select id="ar-bible-chapter" aria-label="الإصحاح" onchange="changeArabicBibleChapter(this.value)">'+chapterOptions+'</select></div>'+
         '<div id="ar-bible-verses" class="bible-verses"><p class="empty-state">جارٍ تحميل الإصحاح…</p></div>'+
         '<p class="bible-note" style="margin-top:14px">تُعرض الأسفار الـ73 معاً وفق ترتيب الكتاب المقدّس الكاثوليكي. نصوص الأسفار السبعة القانونية الثانية مدمجة في الفهرس نفسه وليست في قسم منفصل.</p>';
       loadArabicBibleChapter();
@@ -1370,31 +1428,6 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
         box.innerHTML='<h3 class="bible-chapter-title">'+escapeHtml(arabicBibleBook.name)+' — '+arabicBibleChapter+'</h3>'+data.verses.map(v=>'<p class="bible-verse"><sup>'+v.verse+'</sup> '+escapeHtml(v.text)+'</p>').join('');
       }catch(e){box.innerHTML='<p class="empty-state">تعذّر تحميل الإصحاح. تحقّق من اتصال الإنترنت وحاول مجدداً.</p>';}
     }
-    async function downloadArabicBible(){
-      const button=document.getElementById('ar-bible-download-all'),status=document.getElementById('ar-bible-download-status');
-      if(!button||!status||!arabicBibleIndex)return;
-      button.disabled=true;let done=0,total=arabicBibleIndex.reduce((n,b)=>n+b.chapterCount,0);
-      status.textContent='جارٍ تجهيز الأسفار الـ73 للقراءة دون إنترنت…';
-      try{
-        await bibleDbSet('meta','ar-index',arabicBibleIndex);
-        for(const bookMeta of arabicBibleIndex){
-          const localBook=await getArabicBookData(bookMeta);
-          await bibleDbSet('chapters','ar-book-'+bookMeta.slug,localBook);
-          for(let chapter=1;chapter<=bookMeta.chapterCount;chapter++){
-            const chapterKey='ar-'+bookMeta.slug+'-'+chapter;
-            let data=await bibleDbGet('chapters',chapterKey);
-            if(!data){data=localBook.chapters[chapter-1];if(!data||!Array.isArray(data.verses)||!data.verses.length)throw new Error('إصحاح غير صالح: '+bookMeta.name+' '+chapter);await bibleDbSet('chapters',chapterKey,data);}
-            done++;status.textContent='حفظ الأسفار الـ73 دون إنترنت: '+done+' / '+total+' إصحاحاً ('+Math.round(done/total*100)+'%)';
-          }
-        }
-        await bibleDbSet('meta','ar-complete',{books:73,chapters:total,completedAt:new Date().toISOString()});
-        status.textContent='اكتمل حفظ الأسفار الـ73 ('+total+' إصحاحاً) على هذا الجهاز.';
-        button.textContent='تم حفظ الكتاب المقدّس كاملاً دون إنترنت';
-      }catch(e){
-        status.textContent='توقف التنزيل: '+(e.message||'مشكلة في الاتصال')+'. اضغط للمتابعة؛ ستبقى الإصحاحات المحفوظة.';
-        button.disabled=false;
-      }
-    }
     async function openEnglishBible(){
       const host=document.getElementById('bible-reader');if(!host)return;
       host.innerHTML='<p class="empty-state">Loading the complete English Catholic Bible…</p>';
@@ -1405,7 +1438,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       const host=document.getElementById('bible-reader');if(!host||!englishBibleIndex||!englishBibleBook)return;
       const bookOptions=englishBibleIndex.map(b=>'<option value="'+b.slug+'" '+(b.slug===englishBibleBook.slug?'selected':'')+'>'+escapeHtml(b.name)+'</option>').join('');
       const chapterOptions=Array.from({length:englishBibleBook.chapterCount},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===englishBibleChapter?'selected':'')+'>'+(i+1)+'</option>').join('');
-      host.innerHTML='<button id="en-bible-download-all" class="feature-tab" type="button" onclick="downloadEnglishBible()">Download complete Bible for offline reading</button><p id="en-bible-download-status" class="bible-note" aria-live="polite">All 73 Catholic books can be saved on this device for offline reading.</p><div class="bible-controls"><select id="en-bible-book" aria-label="Book" onchange="changeEnglishBibleBook(this.value)">'+bookOptions+'</select><select id="en-bible-chapter" aria-label="Chapter" onchange="changeEnglishBibleChapter(this.value)">'+chapterOptions+'</select></div><div id="en-bible-verses" class="bible-verses"><p class="empty-state">Loading chapter…</p></div><p class="bible-note" style="margin-top:14px">'+bibleLabels.en.englishAttribution+'</p>';
+      host.innerHTML='<div class="bible-controls"><select id="en-bible-book" aria-label="Book" onchange="changeEnglishBibleBook(this.value)">'+bookOptions+'</select><select id="en-bible-chapter" aria-label="Chapter" onchange="changeEnglishBibleChapter(this.value)">'+chapterOptions+'</select></div><div id="en-bible-verses" class="bible-verses"><p class="empty-state">Loading chapter…</p></div><p class="bible-note" style="margin-top:14px">'+bibleLabels.en.englishAttribution+'</p>';
       loadEnglishBibleChapter();
     }
     function changeEnglishBibleBook(slug){englishBibleBook=englishBibleIndex.find(b=>b.slug===slug)||englishBibleIndex[0];englishBibleChapter=1;renderEnglishBibleReader();}
@@ -1430,27 +1463,6 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
         }
         box.innerHTML='<h3 class="bible-chapter-title">'+escapeHtml(englishBibleBook.name)+' — '+englishBibleChapter+'</h3>'+data.verses.map(v=>'<p class="bible-verse"><sup>'+v.verse+'</sup> '+escapeHtml(v.text)+'</p>').join('');
       }catch(error){box.innerHTML='<div class="empty-state"><p>Chapter unavailable.</p><p>'+escapeHtml(error&&error.message?error.message:'Connect to the internet and retry.')+'</p><button class="feature-tab" type="button" onclick="loadEnglishBibleChapter()">Retry chapter</button></div>';}
-    }
-    async function downloadEnglishBible(){
-      const button=document.getElementById('en-bible-download-all'),status=document.getElementById('en-bible-download-status');
-      if(!button||!status||!englishBibleIndex)return;
-      button.disabled=true;let done=0,total=englishBibleIndex.reduce((n,b)=>n+b.chapterCount,0);
-      status.textContent='Preparing all 73 books for offline reading…';
-      try{
-        await bibleDbSet('meta','en-index',englishBibleIndex);
-        for(const book of englishBibleIndex){
-          let localBook=await bibleDbGet('chapters','en-book-'+book.slug);
-          if(!localBook){const response=await fetchEnglishBibleAsset('books/'+encodeURIComponent(book.slug)+'.json');if(!response.ok)throw new Error('Download stopped at '+book.name);localBook=await response.json();if(!localBook||!Array.isArray(localBook.chapters)||localBook.chapters.length!==book.chapterCount)throw new Error('Invalid book: '+book.name);await bibleDbSet('chapters','en-book-'+book.slug,localBook);}
-          for(let chapter=1;chapter<=book.chapterCount;chapter++){
-            const key='en-'+book.slug+'-'+chapter;let data=await bibleDbGet('chapters',key);
-            if(!data){data=localBook.chapters[chapter-1];if(!data||!Array.isArray(data.verses)||!data.verses.length)throw new Error('Invalid chapter: '+book.name+' '+chapter);await bibleDbSet('chapters',key,data);}
-            done++;status.textContent='Saving offline: '+done+' / '+total+' chapters ('+Math.round(done/total*100)+'%)';
-          }
-        }
-        await bibleDbSet('meta','en-complete',{books:73,chapters:total,completedAt:new Date().toISOString()});
-        status.textContent='Complete: all 73 books ('+total+' chapters) are saved on this device for offline reading.';
-        button.textContent='Bible saved offline';
-      }catch(e){status.textContent='Download paused: '+(e.message||'connection problem')+'. Tap to continue; saved chapters will be kept.';button.disabled=false;}
     }
     function openBible(){try{const home=document.getElementById('home-view'),screen=document.getElementById('bible-screen'),nav=document.getElementById('bottom-nav');if(!home||!screen)throw new Error('Bible screen elements are missing');home.classList.add('hidden');screen.classList.add('visible');if(nav)nav.style.display='none';renderBibleScreen();}catch(error){console.error('Could not open Bible screen:',error);alert('تعذّر فتح شاشة الكتاب المقدّس. يرجى تحديث الصفحة والمحاولة مجدداً.');}}window.openBible=openBible;
     function closeBible(){document.getElementById('bible-screen').classList.remove('visible');document.getElementById('home-view').classList.remove('hidden');document.getElementById('bottom-nav').style.display='grid';}
@@ -1496,7 +1508,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
       if(!host||!bibleIndex||!bibleBook)return;
       const options=bibleIndex.map(b=>'<option value="'+b.s+'" '+(b.s===bibleBook.s?'selected':'')+'>'+escapeHtml(b.n)+'</option>').join('');
       const chapters=Array.from({length:bibleBook.c},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===bibleChapter?'selected':'')+'>'+(i+1)+'</option>').join('');
-      host.innerHTML='<button id="bible-download-all" class="feature-tab" type="button" onclick="downloadItalianBible()">Scarica tutta la Bibbia per la lettura offline</button><p id="bible-download-status" class="bible-note" aria-live="polite">Il testo completo dei 73 libri può essere salvato su questo dispositivo per la lettura offline.</p><div class="bible-controls"><select id="bible-book-select" aria-label="Libro" onchange="changeBibleBook(this.value)">'+options+'</select><select id="bible-chapter-select" aria-label="Capitolo" onchange="changeBibleChapter(this.value)">'+chapters+'</select></div><div id="bible-verses" class="bible-verses"><p class="empty-state">Caricamento del capitolo…</p></div><p class="bible-note" style="margin-top:14px">'+bibleLabels.it.attribution+'</p>';
+      host.innerHTML='<div class="bible-controls"><select id="bible-book-select" aria-label="Libro" onchange="changeBibleBook(this.value)">'+options+'</select><select id="bible-chapter-select" aria-label="Capitolo" onchange="changeBibleChapter(this.value)">'+chapters+'</select></div><div id="bible-verses" class="bible-verses"><p class="empty-state">Caricamento del capitolo…</p></div><p class="bible-note" style="margin-top:14px">'+bibleLabels.it.attribution+'</p>';
       loadBibleChapter();
     }
     function changeBibleBook(code){bibleBook=bibleIndex.find(b=>b.s===code)||bibleIndex[0];bibleChapter=1;renderBibleReader();}
@@ -2108,6 +2120,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     }
     function setNotificationPreference(key,value){
       const p=getNotificationPrefs();p[key]=!!value;localStorage.setItem('parish-notification-preferences',JSON.stringify(p));
+      if(key==='reminders'&&!value){cancelAllParishReminders();}
       if(window.parishPush?.savePreferences)window.parishPush.savePreferences(p).catch(error=>console.warn('Could not sync notification preferences:',error));
     }
     const churchHistoryLabels={
@@ -3188,6 +3201,7 @@ onAuthStateChanged(auth,user=>{currentUser=user;profileShell();window.parishNoti
 window.parishAuth={renderProfile:profileShell};
 if(window.__parishAuthWaitTimer){clearTimeout(window.__parishAuthWaitTimer);window.__parishAuthWaitTimer=null;}
 window.dispatchEvent(new Event("parish-auth-ready"));
+window.addEventListener("load",()=>{parishReminderRestoreBrowser();});
 window.parishCms={
  async load(key){try{const snap=await getDoc(doc(db,"siteContent",key));return snap.exists()?snap.data().payload:null;}catch(e){console.warn("Cloud content unavailable",e);return null;}}
 };
