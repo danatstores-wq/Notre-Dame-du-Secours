@@ -107,6 +107,8 @@ struct ParishHomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: .parishOpenSection)) { notification in
             guard let rawValue = notification.userInfo?["section"] as? String,
                   let section = ParishSection(rawValue: rawValue) else { return }
+            appState.pendingMassDate = notification.userInfo?["massDate"] as? String
+            appState.pendingMassID = notification.userInfo?["massId"] as? String
             appState.select(section)
         }
         .onChange(of: appState.selectedSection) { section in
@@ -196,6 +198,9 @@ private struct ParishSectionView: View {
     let section: ParishSection
     let language: ParishLanguage
     @EnvironmentObject private var backend: ParishBackend
+    @EnvironmentObject private var appState: ParishAppState
+    @State private var notificationMassDate: String?
+    @State private var notificationMassID: String?
     @State private var content: String?
     @State private var error: String?
     @State private var isLoading = false
@@ -247,7 +252,13 @@ private struct ParishSectionView: View {
                     if section == .prayerLibrary {
                         ParishPrayerLibraryView(json: content, language: language)
                     } else {
-                        ParishStructuredContentView(json: content, section: section, language: language)
+                        ParishStructuredContentView(
+                            json: content,
+                            section: section,
+                            language: language,
+                            initialMassDate: notificationMassDate,
+                            initialMassID: notificationMassID
+                        )
                     }
                 } else if contentKey != nil || section == .prayerRequests {
                     Text("No published content was found for this section.")
@@ -266,6 +277,14 @@ private struct ParishSectionView: View {
         .toolbarBackground(ParishPalette.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .task(id: section) { await loadContent() }
+        .onAppear {
+            if section == .massSchedule {
+                notificationMassDate = appState.pendingMassDate
+                notificationMassID = appState.pendingMassID
+                appState.pendingMassDate = nil
+                appState.pendingMassID = nil
+            }
+        }
     }
 
     @MainActor
