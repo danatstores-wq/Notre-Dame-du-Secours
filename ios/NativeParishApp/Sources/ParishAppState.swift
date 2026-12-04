@@ -83,8 +83,10 @@ final class ParishAppState: ObservableObject {
     @Published var pendingMassID: String?
 
     init() {
-        let saved = UserDefaults.standard.string(forKey: "parish.language") ?? ParishLanguage.english.rawValue
-        self.language = ParishLanguage(rawValue: saved) ?? .english
+        // Arabic is the parish's default language on a fresh installation.
+        // Existing user selections remain preserved in UserDefaults.
+        let saved = UserDefaults.standard.string(forKey: "parish.language") ?? ParishLanguage.arabic.rawValue
+        self.language = ParishLanguage(rawValue: saved) ?? .arabic
         ParishFirebase.configure()
     }
 
