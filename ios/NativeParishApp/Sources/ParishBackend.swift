@@ -210,28 +210,48 @@ final class ParishBackend: ObservableObject {
     }
 
     func loadSiteContent(key: String) async throws -> String? {
-        if !isConfigured {
-            if key == "prayers" {
-                let data = try JSONSerialization.data(withJSONObject: bundledPrayerLibrary(), options: [.prettyPrinted, .sortedKeys])
-                return String(data: data, encoding: .utf8)
+        if key == "prayers", !isConfigured {
+            return try cachedPrayerLibraryString() ?? bundledPrayerLibraryString()
+        }
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+
+        do {
+            let snapshot = try await Firestore.firestore()
+                .collection("siteContent")
+                .document(key)
+                .getDocument()
+
+            guard let payload = snapshot.data()?["payload"] as? [String: Any] else {
+                if key == "prayers" {
+                    let bundled = try bundledPrayerLibraryString()
+                    cachePrayerLibrary(bundled)
+                    return bundled
+                }
+                return nil
             }
-            throw ParishBackendError.firebaseNotConfigured
-        }
-        let snapshot = try await Firestore.firestore()
-            .collection("siteContent")
-            .document(key)
-            .getDocument()
 
-        guard let payload = snapshot.data()?["payload"] as? [String: Any] else {
-            if key == "prayers" { return try bundledPrayerLibraryString() }
-            return nil
+            let resolved: Any = key == "prayers"
+                ? try mergedPrayerLibrary(saved: payload)
+                : payload
+            let data = try JSONSerialization.data(withJSONObject: resolved, options: [.prettyPrinted, .sortedKeys])
+            let json = String(data: data, encoding: .utf8)
+            if key == "prayers", let json { cachePrayerLibrary(json) }
+            return json
+        } catch {
+            if key == "prayers" {
+                if let cached = cachedPrayerLibraryString() { return cached }
+                return try bundledPrayerLibraryString()
+            }
+            throw error
         }
+    }
 
-        let resolved: Any = key == "prayers"
-            ? try mergedPrayerLibrary(saved: payload)
-            : payload
-        let data = try JSONSerialization.data(withJSONObject: resolved, options: [.prettyPrinted, .sortedKeys])
-        return String(data: data, encoding: .utf8)
+    private func cachedPrayerLibraryString() -> String? {
+        UserDefaults.standard.string(forKey: "parish.prayerLibrary.cachedJSON")
+    }
+
+    private func cachePrayerLibrary(_ json: String) {
+        UserDefaults.standard.set(json, forKey: "parish.prayerLibrary.cachedJSON")
     }
 
     /// Publishes a visual-editor payload to the existing siteContent/{key}.payload contract.
