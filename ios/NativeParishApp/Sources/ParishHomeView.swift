@@ -107,6 +107,10 @@ struct ParishHomeView: View {
                   let section = ParishSection(rawValue: rawValue) else { return }
             appState.select(section)
         }
+        .onChange(of: appState.selectedSection) { section in
+            guard let section else { return }
+            Task { try? await backend.markSectionNotificationsRead(for: section) }
+        }
     }
 
     private var header: some View {
@@ -528,7 +532,7 @@ private struct ParishNotificationInboxView: View {
     let language: ParishLanguage
     @EnvironmentObject private var backend: ParishBackend
     @Environment(\.dismiss) private var dismiss
-    @State private var notifications: [ParishNotificationRecord] = []
+    private var notifications: [ParishNotificationRecord] { backend.notificationInbox }
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var isMarkingAll = false
@@ -620,7 +624,7 @@ private struct ParishNotificationInboxView: View {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            notifications = try await backend.loadNotificationInbox(limit: 50)
+            _ = try await backend.loadNotificationInbox(limit: 50)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -634,18 +638,7 @@ private struct ParishNotificationInboxView: View {
         defer { isMarkingAll = false }
         do {
             try await backend.markNotificationsRead(ids: unreadIDs)
-            notifications = notifications.map { item in
-                ParishNotificationRecord(
-                    id: item.id,
-                    category: item.category,
-                    section: item.section,
-                    title: item.title,
-                    body: item.body,
-                    createdAt: item.createdAt,
-                    isRead: true,
-                    data: item.data
-                )
-            }
+            // The live inbox listener updates the displayed read state.
         } catch {
             errorMessage = error.localizedDescription
         }
