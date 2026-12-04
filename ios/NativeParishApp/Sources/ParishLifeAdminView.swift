@@ -37,14 +37,14 @@ struct ParishLifeAdminView: View {
             else {
                 ForEach(items.indices, id: \.self) { index in
                     Section {
-                        TextField("\(words["name"] ?? "Title") — AR", text: field(index, "titleAR"))
-                        TextField("\(words["name"] ?? "Title") — FR", text: field(index, "titleFR"))
-                        TextField("\(words["name"] ?? "Title") — IT", text: field(index, "titleIT"))
-                        TextField("\(words["name"] ?? "Title") — EN", text: field(index, "titleEN"))
+                        TextField("\(words["name"] ?? "Title") — AR", text: localizedField(index, parent: "title", language: "ar"))
+                        TextField("\(words["name"] ?? "Title") — FR", text: localizedField(index, parent: "title", language: "fr"))
+                        TextField("\(words["name"] ?? "Title") — IT", text: localizedField(index, parent: "title", language: "it"))
+                        TextField("\(words["name"] ?? "Title") — EN", text: localizedField(index, parent: "title", language: "en"))
                         ForEach(["AR","FR","IT","EN"], id: \.self) { code in
                             VStack(alignment: .leading) {
                                 Text("\(words["description"] ?? "Description") — \(code)").font(.caption).foregroundStyle(.secondary)
-                                TextEditor(text: field(index, "description\(code)")).frame(minHeight: 65)
+                                TextEditor(text: localizedField(index, parent: "description", language: code.lowercased())).frame(minHeight: 65)
                             }
                         }
                         if tab == 1 { TextField(words["date"] ?? "Date", text: field(index, "date")) }
@@ -62,7 +62,7 @@ struct ParishLifeAdminView: View {
                             if selectedID == items[safe: index]?["id"] as? String { selectedID = nil }
                         } label: { Label(words["delete"] ?? "Delete", systemImage: "trash") }
                     } header: {
-                        Text((items[index]["title" + language.rawValue.uppercased()] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "\(words[key] ?? key) #\(index + 1)")
+                        Text(localizedValue(items[index], parent: "title", language: language.rawValue) ?? "\(words[key] ?? key) #\(index + 1)")
                     }
                 }
             }
@@ -87,10 +87,45 @@ struct ParishLifeAdminView: View {
                 set: { value in guard items.indices.contains(index) else { return }; items[index][key] = value; status = "" })
     }
 
+
+    private func localizedValue(_ item: [String: Any], parent: String, language code: String) -> String? {
+        let languageKey = code.lowercased()
+        if let values = item[parent] as? [String: Any], let value = values[languageKey] as? String, !value.isEmpty { return value }
+        let legacyKey = parent + languageKey.uppercased()
+        if let value = item[legacyKey] as? String, !value.isEmpty { return value }
+        return nil
+    }
+
+    private func localizedField(_ index: Int, parent: String, language code: String) -> Binding<String> {
+        Binding(get: {
+            guard items.indices.contains(index) else { return "" }
+            return localizedValue(items[index], parent: parent, language: code) ?? ""
+        }, set: { value in
+            guard items.indices.contains(index) else { return }
+            var values = items[index][parent] as? [String: Any] ?? [:]
+            values[code.lowercased()] = value
+            items[index][parent] = values
+            status = ""
+        })
+    }
+
+    private func normalizeTranslations(_ item: inout [String: Any]) {
+        for parent in ["title", "description"] {
+            var values = item[parent] as? [String: Any] ?? [:]
+            for code in ["ar", "fr", "it", "en"] {
+                if values[code] == nil, let legacy = item[parent + code.uppercased()] as? String {
+                    values[code] = legacy
+                }
+            }
+            item[parent] = values
+            for code in ["AR", "FR", "IT", "EN"] { item.removeValue(forKey: parent + code) }
+        }
+    }
+
     private func addItem() {
         var item: [String: Any] = ["id":"parish-\(key)-\(UUID().uuidString)",
-            "titleAR":"","titleFR":"","titleIT":"","titleEN":"",
-            "descriptionAR":"","descriptionFR":"","descriptionIT":"","descriptionEN":""]
+            "title":["ar":"","fr":"","it":"","en":""],
+            "description":["ar":"","fr":"","it":"","en":""]]
         if tab == 2 { item["images"] = [] }
         if tab == 3 { item["video"] = [:] }
         items.append(item)
@@ -109,6 +144,7 @@ struct ParishLifeAdminView: View {
             guard let data = source.data(using: .utf8), let decoded = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ParishBackendError.invalidSiteContent }
             payload = decoded
             items = decoded[key] as? [[String: Any]] ?? []
+            for index in items.indices { normalizeTranslations(&items[index]) }
             loaded = true
         } catch { status = error.localizedDescription }
     }
