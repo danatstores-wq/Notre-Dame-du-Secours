@@ -377,27 +377,47 @@ private struct ParishAnnouncementAudioPlayer: View {
 
     @State private var player: AVPlayer?
     @State private var isPlaying = false
+    @State private var duration: Double = 0
 
     var body: some View {
-        HStack(spacing: 12) {
-            Button(action: togglePlayback) {
-                Label(
-                    isPlaying
-                        ? localized("Pause voice message", ar: "إيقاف الرسالة مؤقتاً", fr: "Mettre en pause", it: "Metti in pausa")
-                        : localized("Play voice message", ar: "تشغيل الرسالة الصوتية", fr: "Lire le message vocal", it: "Riproduci il messaggio vocale"),
-                    systemImage: isPlaying ? "pause.fill" : "play.fill"
-                )
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color(red: 0.90, green: 0.80, blue: 0.60))
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                Button(action: togglePlayback) {
+                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                        .font(.headline)
+                        .foregroundStyle(Color(red: 0.06, green: 0.10, blue: 0.17))
+                        .frame(width: 38, height: 38)
+                        .background(Color(red: 0.90, green: 0.80, blue: 0.60), in: Circle())
+                }
+                .buttonStyle(.plain)
+                Text(localized("Voice message", ar: "رسالة صوتية", fr: "Message vocal", it: "Messaggio vocale"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                Spacer(minLength: 4)
+                Image(systemName: "waveform")
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
 
-            Spacer(minLength: 4)
-
-            Image(systemName: "waveform")
-                .foregroundStyle(.secondary)
+            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                VStack(spacing: 3) {
+                    Slider(
+                        value: Binding(
+                            get: { min(max(currentTime, 0), max(duration, 1)) },
+                            set: { seek(to: $0) }
+                        ),
+                        in: 0...max(duration, 1)
+                    )
+                    .tint(Color(red: 0.90, green: 0.80, blue: 0.60))
+                    HStack {
+                        Text(timeLabel(currentTime))
+                        Spacer()
+                        Text(timeLabel(duration))
+                    }
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                }
+            }
         }
-        .padding(.vertical, 4)
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime)) { notification in
             guard let finishedItem = notification.object as? AVPlayerItem,
                   finishedItem === player?.currentItem else { return }
@@ -410,25 +430,50 @@ private struct ParishAnnouncementAudioPlayer: View {
         }
     }
 
+    private var currentTime: Double {
+        guard let player else { return 0 }
+        let seconds = player.currentTime().seconds
+        return seconds.isFinite ? max(seconds, 0) : 0
+    }
+
     private func togglePlayback() {
         if player == nil {
-            player = AVPlayer(url: url)
+            let item = AVPlayerItem(url: url)
+            player = AVPlayer(playerItem: item)
+            Task {
+                do {
+                    let asset = AVURLAsset(url: url)
+                    let loadedDuration = try await asset.load(.duration)
+                    let seconds = loadedDuration.seconds
+                    if seconds.isFinite { duration = max(seconds, 0) }
+                } catch {
+                    duration = 0
+                }
+            }
         }
 
         guard let player else { return }
-
         if isPlaying {
             player.pause()
             isPlaying = false
         } else {
-            let duration = player.currentItem?.duration.seconds ?? 0
-            if duration.isFinite, duration > 0,
-               player.currentTime().seconds >= duration {
+            if duration > 0, currentTime >= duration {
                 player.seek(to: .zero)
             }
             player.play()
             isPlaying = true
         }
+    }
+
+    private func seek(to seconds: Double) {
+        guard let player, seconds.isFinite else { return }
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+    }
+
+    private func timeLabel(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+        let total = Int(seconds)
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     private func localized(_ en: String, ar: String, fr: String, it: String) -> String {
