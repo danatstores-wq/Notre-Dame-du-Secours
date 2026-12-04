@@ -58,12 +58,14 @@ struct ParishLifeAdminView: View {
                             }
                         }
                         if tab == 1 { TextField(words["date"] ?? "Date", text: field(index, "date")) }
-                        if tab == 2 {
+                        if tab != 3 {
                             Button { beginMediaImport(.images, item: items[index]) } label: {
                                 Label(words["uploadImages"] ?? "Upload photos", systemImage: "photo.on.rectangle.angled")
                             }.disabled(uploadingMedia)
                             TextField(words["image"] ?? "Image URL", text: field(index, "image"))
-                            TextField(words["image"] ?? "Image URL", text: field(index, "image2"))
+                            if tab == 2 {
+                                TextField(words["image"] ?? "Image URL", text: field(index, "image2"))
+                            }
                             Button { beginMediaImport(.audio, item: items[index]) } label: {
                                 Label(words["uploadVoice"] ?? "Upload voice note", systemImage: "waveform")
                             }.disabled(uploadingMedia)
@@ -85,10 +87,6 @@ struct ParishLifeAdminView: View {
                                 Label(words["uploadVideo"] ?? "Upload video", systemImage: "video")
                             }.disabled(uploadingMedia)
                             TextField(words["video"] ?? "Video URL", text: field(index, "videoURL"))
-                            Button { beginMediaImport(.audio, item: items[index]) } label: {
-                                Label(words["uploadVoice"] ?? "Upload voice note", systemImage: "waveform")
-                            }.disabled(uploadingMedia)
-                            TextField(words["voice"] ?? "Voice URL", text: field(index, "voiceURL"))
                         }
                         Button(role: .destructive) {
                             items.remove(at: index)
