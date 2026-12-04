@@ -54,8 +54,8 @@ struct ParishNotificationSettingsView: View {
                             Image(systemName: "bell.badge")
                             Text(word("Enable phone notifications", "تفعيل إشعارات الهاتف", "Activer les notifications du téléphone", "Attiva le notifiche del telefono"))
                             Spacer()
-                            if pushManager.statusMessage.isEmpty == false {
-                                Image(systemName: "checkmark.circle")
+                            if pushManager.isRegistered {
+                                Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(ParishPalette.gold)
                             }
                         }
