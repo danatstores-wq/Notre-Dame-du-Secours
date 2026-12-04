@@ -127,7 +127,7 @@ struct ParishCandleView: View {
                 Image(systemName: isLit ? "flame.fill" : "flame")
                     .font(.system(size: 66, weight: .light))
                     .foregroundStyle(isLit ? Color.orange : ParishPalette.gold)
-                Text(isLit ? (intentions[safe: currentIntention] ?? "") : (words["ready"] ?? ""))
+                Text(isLit ? ((intentions.indices.contains(currentIntention) ? intentions[currentIntention] : "")) : (words["ready"] ?? ""))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(isLit ? ParishPalette.gold : ParishPalette.muted)
                     .multilineTextAlignment(.center)
