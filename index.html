@@ -852,6 +852,93 @@
       en:{today:"Today",prev:"Previous month",next:"Next month",selected:"Mass times for this day",week:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],noDay:"No confirmed Mass times for this day.",months:["January","February","March","April","May","June","July","August","September","October","November","December"]}
     };
     function dateKey(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}
+    const massReminderLabels={
+      ar:{my:"تذكيراتي",empty:"لا توجد تذكيرات محفوظة.",remind:"ذكّرني",saved:"تم ضبط التذكير",cancel:"إلغاء التذكير",day:"قبل يوم",hour:"قبل ساعة",now:"عند الموعد",permission:"يرجى السماح بالإشعارات لضبط التذكير.",past:"لقد مضى موعد هذا الحدث.",savedMessage:"تم حفظ التذكير على هذا الجهاز.",failed:"تعذّر ضبط التذكير على هذا الجهاز."},
+      en:{my:"My reminders",empty:"No reminders saved yet.",remind:"Remind me",saved:"Reminder set",cancel:"Cancel reminder",day:"1 day before",hour:"1 hour before",now:"At event time",permission:"Please allow notifications to set a reminder.",past:"This event time has already passed.",savedMessage:"Reminder saved on this device.",failed:"Could not schedule this reminder on this device."},
+      fr:{my:"Mes rappels",empty:"Aucun rappel enregistré.",remind:"Me rappeler",saved:"Rappel activé",cancel:"Annuler le rappel",day:"1 jour avant",hour:"1 heure avant",now:"À l’heure de l’événement",permission:"Veuillez autoriser les notifications pour créer un rappel.",past:"L’heure de cet événement est déjà passée.",savedMessage:"Rappel enregistré sur cet appareil.",failed:"Impossible de programmer ce rappel sur cet appareil."},
+      it:{my:"I miei promemoria",empty:"Nessun promemoria salvato.",remind:"Ricordamelo",saved:"Promemoria impostato",cancel:"Annulla promemoria",day:"1 giorno prima",hour:"1 ora prima",now:"All’ora dell’evento",permission:"Consenti le notifiche per impostare un promemoria.",past:"L’orario di questo evento è già passato.",savedMessage:"Promemoria salvato su questo dispositivo.",failed:"Impossibile programmare questo promemoria sul dispositivo."}
+    };
+    window.__parishReminderEvents=window.__parishReminderEvents||{};
+    window.__parishReminderCallbacks=window.__parishReminderCallbacks||{};
+    window.__parishReminderTimers=window.__parishReminderTimers||{};
+    window.addEventListener("native-parish-reminder-result",event=>{
+      const detail=event.detail||{},callback=window.__parishReminderCallbacks[detail.requestId];
+      if(callback){delete window.__parishReminderCallbacks[detail.requestId];callback(detail);}
+    });
+    function parishRemindersGet(){try{return JSON.parse(localStorage.getItem("parish.personal-reminders.v1")||"[]").filter(x=>x&&x.id&&x.fireAt);}catch(_){return [];}}
+    function parishRemindersSave(items){try{localStorage.setItem("parish.personal-reminders.v1",JSON.stringify(items));}catch(_){}}
+    function parishReminderRequest(type,reminder){
+      if(!window.ReactNativeWebView)return Promise.resolve({handled:false});
+      const requestId="reminder-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+      return new Promise(resolve=>{
+        const timeout=setTimeout(()=>{delete window.__parishReminderCallbacks[requestId];resolve({handled:true,success:false});},15000);
+        window.__parishReminderCallbacks[requestId]=detail=>{clearTimeout(timeout);resolve(detail);};
+        window.ReactNativeWebView.postMessage(JSON.stringify({type,requestId,reminder}));
+      });
+    }
+    async function parishBrowserReminder(reminder){
+      if(!("Notification" in window))return false;
+      let permission=Notification.permission;
+      if(permission==="default")permission=await Notification.requestPermission();
+      if(permission!=="granted")return false;
+      const fireAt=new Date(reminder.fireAt).getTime(),delay=fireAt-Date.now();
+      if(delay<=0)return false;
+      clearTimeout(window.__parishReminderTimers[reminder.id]);
+      window.__parishReminderTimers[reminder.id]=setTimeout(()=>{
+        try{new Notification(reminder.title,{body:reminder.body,tag:reminder.id,icon:"assets/Icon.png"});}catch(_){}
+        parishRemindersSave(parishRemindersGet().filter(x=>x.id!==reminder.id));
+        delete window.__parishReminderTimers[reminder.id];
+        renderMassContent();
+      },Math.min(delay,2147480000));
+      return true;
+    }
+    async function parishReminderRestoreBrowser(){
+      if(window.ReactNativeWebView||!("Notification" in window)||Notification.permission!=="granted")return;
+      const now=Date.now(),items=parishRemindersGet().filter(x=>new Date(x.fireAt).getTime()>now);
+      parishRemindersSave(items);
+      for(const item of items)await parishBrowserReminder(item);
+    }
+    async function setParishReminder(eventId,leadMinutes){
+      const item=window.__parishReminderEvents[eventId],l=massReminderLabels[currentLang]||massReminderLabels.en;
+      if(!item)return;
+      const eventDate=new Date(item.date+"T"+item.time+":00");
+      if(Number.isNaN(eventDate.getTime()))return;
+      const fireAt=new Date(eventDate.getTime()-Number(leadMinutes)*60000);
+      if(fireAt.getTime()<=Date.now()){alert(l.past);return;}
+      const reminder={id:eventId+"-"+leadMinutes,eventId,date:item.date,time:item.time,title:item.title,body:item.location||item.date+" "+item.time,fireAt:fireAt.toISOString(),section:item.section,language:currentLang,leadMinutes:Number(leadMinutes)};
+      if(window.ReactNativeWebView){
+        const result=await parishReminderRequest("SCHEDULE_PARISH_REMINDER",reminder);
+        if(!result.success){alert(l.failed);return;}
+      }else{
+        const scheduled=await parishBrowserReminder(reminder);
+        if(!scheduled){alert(l.permission);return;}
+      }
+      const items=parishRemindersGet().filter(x=>x.id!==reminder.id);
+      items.push(reminder);items.sort((a,b)=>new Date(a.fireAt)-new Date(b.fireAt));parishRemindersSave(items);
+      renderMassContent();
+    }
+    async function cancelParishReminder(reminderId){
+      const items=parishRemindersGet(),reminder=items.find(x=>x.id===reminderId);
+      if(!reminder)return;
+      if(window.ReactNativeWebView){
+        await parishReminderRequest("CANCEL_PARISH_REMINDER",reminder);
+      }else{
+        clearTimeout(window.__parishReminderTimers[reminder.id]);
+        delete window.__parishReminderTimers[reminder.id];
+      }
+      parishRemindersSave(items.filter(x=>x.id!==reminderId));renderMassContent();
+    }
+    function renderMyParishReminders(){
+      const l=massReminderLabels[currentLang]||massReminderLabels.en,items=parishRemindersGet().filter(x=>new Date(x.fireAt).getTime()>Date.now());
+      const locale=currentLang==="ar"?"ar":currentLang==="fr"?"fr-FR":currentLang==="it"?"it-IT":"en-US";
+      const content=items.length?items.map(x=>'<div class="schedule-entry" style="margin:8px 0"><strong>'+escapeHtml(x.title)+'</strong><p>'+escapeHtml(new Date(x.date+"T"+x.time+":00").toLocaleString(locale))+'</p><button class="feature-tab" type="button" data-reminder-cancel="'+escapeHtml(x.id)+'">'+l.cancel+'</button></div>').join(''):'<p class="empty-state">'+l.empty+'</p>';
+      return '<details class="schedule-entry" style="margin-bottom:14px"><summary style="cursor:pointer;color:var(--gold-light);font-weight:700">'+l.my+' ('+items.length+')</summary><div style="margin-top:10px">'+content+'</div></details>';
+    }
+    function attachParishReminderActions(){
+      const host=document.getElementById("mass-content");if(!host)return;
+      host.querySelectorAll("[data-reminder-save]").forEach(button=>button.addEventListener("click",()=>{const select=button.parentElement.querySelector("select[data-reminder-lead]");if(select)setParishReminder(button.dataset.reminderId,select.value);}));
+      host.querySelectorAll("[data-reminder-cancel]").forEach(button=>button.addEventListener("click",()=>cancelParishReminder(button.dataset.reminderCancel)));
+    }
     function itemDate(item){return item.date||item.startDate||item.datetime||'';}
     function itemWeekdayMatches(item,date){
       if(item.dayOfWeek===undefined||item.dayOfWeek===null)return false;
@@ -876,18 +963,19 @@
       return all;
     }
     function renderMassCalendar(){
-      const l=massCalendarLabels[currentLang],month=massCalendarMonth,year=month.getFullYear(),m=month.getMonth();
+      const l=massCalendarLabels[currentLang],rl=massReminderLabels[currentLang]||massReminderLabels.en,month=massCalendarMonth,year=month.getFullYear(),m=month.getMonth();
       const firstOffset=(new Date(year,m,1).getDay()+6)%7,days=new Date(year,m+1,0).getDate();
       let cells='';
       for(let i=0;i<firstOffset;i++)cells+='<span class="mass-calendar-empty"></span>';
       for(let day=1;day<=days;day++){
-        const date=new Date(year,m,day),key=dateKey(date),has=massTab===0?entriesForDate(date).length>0:entriesForDate(date).length>0;
-        cells+='<button class="mass-calendar-day '+(key===selectedMassDate?'selected ':'')+(has?'has-entry':'')+'" onclick="chooseMassDate(\''+key+'\')" aria-label="'+key+'">'+day+'</button>';
+        const date=new Date(year,m,day),key=dateKey(date),has=entriesForDate(date).length>0;
+        cells+='<button class="mass-calendar-day '+(key===selectedMassDate?'selected ':'')+(has?'has-entry':'')+'" onclick="chooseMassDate(\\''+key+'\\')" aria-label="'+key+'">'+day+'</button>';
       }
       const selected=new Date(selectedMassDate+'T12:00:00'),dayEntries=entriesForDate(selected);
       const locale=currentLang==='ar'?'ar':currentLang==='fr'?'fr-FR':currentLang==='en'?'en-US':'it-IT';
       const dateTitle=selected.toLocaleDateString(locale,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
-      const list=dayEntries.length?dayEntries.map(item=>{
+      window.__parishReminderEvents={};
+      const list=dayEntries.length?dayEntries.map((item,index)=>{
         const suffix=currentLang.charAt(0).toUpperCase()+currentLang.slice(1);
         const titleValue=item['title'+suffix]||item['title'+currentLang.toUpperCase()]||item.title?.[currentLang]||item.title||item.label||item.name||'';
         const descriptionValue=item['description'+suffix]||item['description'+currentLang.toUpperCase()]||item.description?.[currentLang]||item.description||'';
@@ -895,10 +983,15 @@
         const description=typeof descriptionValue==='string'?descriptionValue:'';
         const time=item.time||item.startTime||'';
         const location=item.location||item.place||'';
-        return '<article class="schedule-entry"><strong>'+escapeHtml(title)+'</strong>'+(time?'<p>'+escapeHtml(time)+'</p>':'')+(location?'<p>'+escapeHtml(location)+'</p>':'')+(description?'<p>'+escapeHtml(description)+'</p>':'')+'</article>';
+        const eventId=encodeURIComponent((massTab===0?'mass':'activity')+'|'+(item.id||item.massId||item.eventId||title)+'|'+selectedMassDate+'|'+time);
+        const reminder={id:eventId,date:selectedMassDate,time,title,location,section:massTab===0?'massSchedule':'parishLife'};
+        window.__parishReminderEvents[eventId]=reminder;
+        const existing=parishRemindersGet().find(x=>x.eventId===eventId&&new Date(x.fireAt).getTime()>Date.now());
+        const reminderControl=time?(existing?'<p class="prayer-audio-note">'+rl.saved+' · '+escapeHtml(existing.leadMinutes===1440?rl.day:existing.leadMinutes===60?rl.hour:rl.now)+'</p><button class="feature-tab" type="button" data-reminder-cancel="'+escapeHtml(existing.id)+'">'+rl.cancel+'</button>':'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><select class="feature-tab" data-reminder-lead aria-label="'+rl.remind+'"><option value="1440">'+rl.day+'</option><option value="60" selected>'+rl.hour+'</option><option value="0">'+rl.now+'</option></select><button class="feature-tab" type="button" data-reminder-save data-reminder-id="'+eventId+'">'+rl.remind+'</button></div>'):'';
+        return '<article class="schedule-entry"><strong>'+escapeHtml(title)+'</strong>'+(time?'<p>'+escapeHtml(time)+'</p>':'')+(location?'<p>'+escapeHtml(location)+'</p>':'')+(description?'<p>'+escapeHtml(description)+'</p>':'')+reminderControl+'</article>';
       }).join(''):'<p class="empty-state">'+l.noDay+'</p>';
-      const todayKey=dateKey(new Date());
-      document.getElementById('mass-content').innerHTML='<div class="mass-calendar"><div class="mass-calendar-head"><button onclick="changeMassMonth(-1)" aria-label="'+l.prev+'">‹</button><strong>'+l.months[m]+' '+year+'</strong><button onclick="changeMassMonth(1)" aria-label="'+l.next+'">›</button></div><div class="mass-calendar-week">'+l.week.map(x=>'<span>'+x+'</span>').join('')+'</div><div class="mass-calendar-grid">'+cells+'</div><button class="mass-calendar-today" onclick="goMassToday()">'+l.today+'</button></div><h3 class="mass-selected-title">'+l.selected+' — '+escapeHtml(dateTitle)+'</h3>'+list;
+      document.getElementById('mass-content').innerHTML=renderMyParishReminders()+'<div class="mass-calendar"><div class="mass-calendar-head"><button onclick="changeMassMonth(-1)" aria-label="'+l.prev+'">‹</button><strong>'+l.months[m]+' '+year+'</strong><button onclick="changeMassMonth(1)" aria-label="'+l.next+'">›</button></div><div class="mass-calendar-week">'+l.week.map(x=>'<span>'+x+'</span>').join('')+'</div><div class="mass-calendar-grid">'+cells+'</div><button class="mass-calendar-today" onclick="goMassToday()">'+l.today+'</button></div><h3 class="mass-selected-title">'+l.selected+' — '+escapeHtml(dateTitle)+'</h3>'+list;
+      attachParishReminderActions();
     }
     function chooseMassDate(key){selectedMassDate=key;const d=new Date(key+'T12:00:00');massCalendarMonth=new Date(d.getFullYear(),d.getMonth(),1);renderMassContent();}
     function changeMassMonth(delta){massCalendarMonth=new Date(massCalendarMonth.getFullYear(),massCalendarMonth.getMonth()+delta,1);renderMassContent();}
