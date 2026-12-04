@@ -57,7 +57,13 @@ targets:
       base:
         PRODUCT_NAME: Notre-Dame-du-Secours
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
+        CODE_SIGN_ENTITLEMENTS: Config/NotreDameParish.entitlements
         ENABLE_PREVIEWS: YES
+      configs:
+        Debug:
+          APS_ENVIRONMENT: development
+        Release:
+          APS_ENVIRONMENT: production
 schemes:
   NotreDameParish:
     build:
