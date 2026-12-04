@@ -147,6 +147,9 @@ struct ParishSaintsCalendarView: View {
             }
         }
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+        .task(id: calendar.component(.year, from: visibleMonth)) {
+            await loadCalendarYear(calendar.component(.year, from: visibleMonth))
+        }
     }
 
     private var calendarStatusMessage: String {
@@ -183,7 +186,7 @@ struct ParishSaintsCalendarView: View {
             return
         }
 
-        guard let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/src/data/saints-calendar/\\(year).json") else {
+        guard let url = URL(string: "https://raw.githubusercontent.com/danatstores-wq/Notre-Dame-du-Secours/main/src/data/saints-calendar/\(year).json") else {
             loadFailed = true
             return
         }
