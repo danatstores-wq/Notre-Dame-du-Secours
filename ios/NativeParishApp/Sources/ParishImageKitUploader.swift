@@ -1,7 +1,7 @@
 import Foundation
 import FirebaseAuth
 
-enum ParishMediaKind {
+enum ParishMediaKind: Equatable {
     case image
     case video
     case audio
