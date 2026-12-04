@@ -244,7 +244,7 @@ private struct RosaryMystery: Identifiable {
 }
 
 private struct RosaryStep: Identifiable {
-    enum Kind { case prayer, mystery, optional, closing }
+    enum Kind: Equatable { case prayer, mystery, optional, closing }
     let id: Int
     let kind: Kind
     let section: String
