@@ -41,7 +41,8 @@ struct ParishPrayerLibraryView: View {
             let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
             let categoryMatches = localized(category.names).localizedCaseInsensitiveContains(query)
             let matchingPrayers = categoryMatches ? prayers : prayers.filter {
-                localized($0.title).localizedCaseInsensitiveContains(query)
+                localized($0.title).localizedCaseInsensitiveContains(query) ||
+                localized($0.text).localizedCaseInsensitiveContains(query)
             }
             return matchingPrayers.isEmpty ? nil : (category, matchingPrayers)
         }
@@ -243,6 +244,16 @@ private struct ParishPrayerDetailView: View {
                             synthesizer.speak(utterance)
                         } label: {
                             Label(copy("استمع إلى الصلاة", "Écouter", "Ascolta", "Listen"), systemImage: "play.fill")
+                        }
+                        Button {
+                            _ = synthesizer.pauseSpeaking(at: .word)
+                        } label: {
+                            Label(copy("إيقاف مؤقت", "Pause", "Pausa", "Pause"), systemImage: "pause.fill")
+                        }
+                        Button {
+                            _ = synthesizer.continueSpeaking()
+                        } label: {
+                            Label(copy("متابعة", "Reprendre", "Riprendi", "Resume"), systemImage: "playpause.fill")
                         }
                         Button {
                             synthesizer.stopSpeaking(at: .immediate)
