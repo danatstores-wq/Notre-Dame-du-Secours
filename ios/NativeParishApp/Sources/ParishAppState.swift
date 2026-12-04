@@ -79,6 +79,8 @@ final class ParishAppState: ObservableObject {
         didSet { UserDefaults.standard.set(language.rawValue, forKey: "parish.language") }
     }
     @Published var selectedSection: ParishSection?
+    @Published var pendingMassDate: String?
+    @Published var pendingMassID: String?
 
     init() {
         let saved = UserDefaults.standard.string(forKey: "parish.language") ?? ParishLanguage.english.rawValue
