@@ -14,6 +14,9 @@ struct ParishStructuredContentView: View {
     @State private var displayedMonth = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
     @State private var selectedTab = 0
     @State private var selectedMassID: String?
+    @StateObject private var reminderStore = ParishLocalReminderStore()
+    @State private var reminderAlert = ""
+    @State private var showReminderAlert = false
 
     private let gold = Color(red: 0.90, green: 0.80, blue: 0.60)
     private let card = Color(red: 0.10, green: 0.15, blue: 0.24)
@@ -48,6 +51,9 @@ struct ParishStructuredContentView: View {
                 localized("Masses", ar: "القداديس", fr: "Messes", it: "Messe"),
                 localized("Activities", ar: "النشاطات", fr: "Activités", it: "Attività")
             ])
+            if remindersEnabled && !reminderStore.reminders.isEmpty {
+                myRemindersSection
+            }
             HStack {
                 Button { shiftMonth(-1) } label: { Image(systemName: "chevron.left") }
                 Spacer()
@@ -282,11 +288,118 @@ struct ParishStructuredContentView: View {
             if !time.isEmpty { Label(time, systemImage: "clock").foregroundStyle(.white) }
             if !location.isEmpty { Label(location, systemImage: "mappin.and.ellipse").foregroundStyle(.white) }
             if !description.isEmpty { Text(description).foregroundStyle(.secondary).lineSpacing(4) }
+            if !time.isEmpty && remindersEnabled {
+                reminderMenu(item: item, time: time, location: location)
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(card, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(matchesSelectedMass(item) ? gold : .clear, lineWidth: 2))
+    }
+
+    private var remindersEnabled: Bool {
+        let preferences = UserDefaults.standard.dictionary(forKey: "parish.notificationPreferences") as? [String: Bool] ?? [:]
+        return preferences["reminders"] ?? true
+    }
+
+    private var selectedDateKey: String {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: selectedDate)
+        return String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
+    }
+
+    private func reminderBaseID(item: [String: Any], title: String, time: String) -> String {
+        let stableID = (item["id"] as? String) ?? (item["massId"] as? String) ?? (item["eventId"] as? String) ?? title
+        let raw = "\(selectedTab == 0 ? "mass" : "activity")|\(stableID)|\(selectedDateKey)|\(time)"
+        return Data(raw.utf8).base64EncodedString()
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    private func reminderMenu(item: [String: Any], time: String, location: String) -> some View {
+        let title = itemText(item, keys: ["title", "label", "name"])
+        let baseID = reminderBaseID(item: item, title: title, time: time)
+        let existing = reminderStore.reminders.first { $0.id.hasPrefix(baseID + "-") }
+        return Menu {
+            Button(localized("1 day before", ar: "قبل يوم", fr: "1 jour avant", it: "1 giorno prima")) {
+                Task { await createReminder(item: item, title: title, time: time, location: location, leadMinutes: 1440, baseID: baseID) }
+            }
+            Button(localized("1 hour before", ar: "قبل ساعة", fr: "1 heure avant", it: "1 ora prima")) {
+                Task { await createReminder(item: item, title: title, time: time, location: location, leadMinutes: 60, baseID: baseID) }
+            }
+            Button(localized("At event time", ar: "عند الموعد", fr: "À l’heure de l’événement", it: "All’ora dell’evento")) {
+                Task { await createReminder(item: item, title: title, time: time, location: location, leadMinutes: 0, baseID: baseID) }
+            }
+            if let existing {
+                Button(localized("Cancel reminder", ar: "إلغاء التذكير", fr: "Annuler le rappel", it: "Annulla promemoria"), role: .destructive) {
+                    Task { await reminderStore.cancel(existing) }
+                }
+            }
+        } label: {
+            Label(
+                existing == nil
+                    ? localized("Remind me", ar: "ذكّرني", fr: "Me rappeler", it: "Ricordamelo")
+                    : localized("Reminder set", ar: "تم ضبط التذكير", fr: "Rappel activé", it: "Promemoria impostato"),
+                systemImage: existing == nil ? "bell.badge" : "bell.badge.fill"
+            )
+            .font(.caption.weight(.semibold))
+        }
+        .tint(gold)
+    }
+
+    private func createReminder(
+        item: [String: Any],
+        title: String,
+        time: String,
+        location: String,
+        leadMinutes: Int,
+        baseID: String
+    ) async {
+        do {
+            try await reminderStore.schedule(
+                id: baseID,
+                title: title,
+                location: location,
+                section: .massSchedule,
+                date: selectedDateKey,
+                time: time,
+                leadMinutes: leadMinutes,
+                language: language
+            )
+            reminderAlert = localized("Reminder saved on this iPhone.", ar: "تم حفظ التذكير على هذا الهاتف.", fr: "Rappel enregistré sur cet iPhone.", it: "Promemoria salvato su questo iPhone.")
+        } catch {
+            reminderAlert = error.localizedDescription
+        }
+        showReminderAlert = true
+    }
+
+    private var myRemindersSection: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(localized("My reminders", ar: "تذكيراتي", fr: "Mes rappels", it: "I miei promemoria"))
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(gold)
+            ForEach(reminderStore.reminders) { reminder in
+                HStack(alignment: .center, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(reminder.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                        Text("\(reminder.date) · \(reminder.time)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Button(localized("Cancel", ar: "إلغاء", fr: "Annuler", it: "Annulla")) {
+                        Task { await reminderStore.cancel(reminder) }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .tint(gold)
+                }
+                .padding(10)
+                .background(card.opacity(0.8), in: RoundedRectangle(cornerRadius: 10))
+            }
+        }
+        .padding(12)
+        .background(card.opacity(0.55), in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func matchesSelectedMass(_ item: [String: Any]) -> Bool {
