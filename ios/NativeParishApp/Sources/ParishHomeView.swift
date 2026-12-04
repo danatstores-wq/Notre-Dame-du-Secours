@@ -531,17 +531,18 @@ private struct ParishNotificationInboxView: View {
     @State private var notifications: [ParishNotificationRecord] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var isMarkingAll = false
 
     private var strings: [String: String] {
         switch language {
         case .arabic:
-            return ["title": "الإشعارات", "empty": "لا توجد إشعارات بعد.", "loading": "جارٍ التحميل…", "close": "إغلاق", "retry": "إعادة المحاولة"]
+            return ["title": "الإشعارات", "empty": "لا توجد إشعارات بعد.", "loading": "جارٍ التحميل…", "close": "إغلاق", "retry": "إعادة المحاولة", "markAll": "تحديد الكل كمقروء"]
         case .french:
-            return ["title": "Notifications", "empty": "Aucune notification pour le moment.", "loading": "Chargement…", "close": "Fermer", "retry": "Réessayer"]
+            return ["title": "Notifications", "empty": "Aucune notification pour le moment.", "loading": "Chargement…", "close": "Fermer", "retry": "Réessayer", "markAll": "Tout marquer comme lu"]
         case .italian:
-            return ["title": "Notifiche", "empty": "Nessuna notifica al momento.", "loading": "Caricamento…", "close": "Chiudi", "retry": "Riprova"]
+            return ["title": "Notifiche", "empty": "Nessuna notifica al momento.", "loading": "Caricamento…", "close": "Chiudi", "retry": "Riprova", "markAll": "Segna tutte come lette"]
         case .english:
-            return ["title": "Notifications", "empty": "No notifications yet.", "loading": "Loading…", "close": "Close", "retry": "Retry"]
+            return ["title": "Notifications", "empty": "No notifications yet.", "loading": "Loading…", "close": "Close", "retry": "Retry", "markAll": "Mark all as read"]
         }
     }
 
@@ -600,6 +601,10 @@ private struct ParishNotificationInboxView: View {
             .navigationTitle(strings["title"] ?? "Notifications")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button(strings["markAll"] ?? "Mark all as read") { Task { await markAllAsRead() } }
+                        .disabled(isMarkingAll || !notifications.contains(where: { !$0.isRead }))
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(strings["close"] ?? "Close") { dismiss() }
                 }
@@ -616,6 +621,31 @@ private struct ParishNotificationInboxView: View {
         defer { isLoading = false }
         do {
             notifications = try await backend.loadNotificationInbox(limit: 50)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func markAllAsRead() async {
+        let unreadIDs = notifications.filter { !$0.isRead }.map(\.id)
+        guard !unreadIDs.isEmpty else { return }
+        isMarkingAll = true
+        defer { isMarkingAll = false }
+        do {
+            try await backend.markNotificationsRead(ids: unreadIDs)
+            notifications = notifications.map { item in
+                ParishNotificationRecord(
+                    id: item.id,
+                    category: item.category,
+                    section: item.section,
+                    title: item.title,
+                    body: item.body,
+                    createdAt: item.createdAt,
+                    isRead: true,
+                    data: item.data
+                )
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
