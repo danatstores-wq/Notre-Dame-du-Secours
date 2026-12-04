@@ -1,0 +1,75 @@
+name: Build Notre-Dame-du-Secours iOS Simulator
+
+on:
+  push:
+    branches:
+      - ios-preparation
+  workflow_dispatch:
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - name: Checkout iOS preparation branch
+        uses: actions/checkout@v4
+        with:
+          ref: ios-preparation
+
+      - name: Prepare Firebase configuration securely
+        working-directory: ios/NativeParishApp
+        env:
+          IOS_GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          set -euo pipefail
+          if [ -z "${IOS_GOOGLE_SERVICE_INFO_PLIST:-}" ]; then
+            echo "Missing repository secret: IOS_GOOGLE_SERVICE_INFO_PLIST"
+            exit 1
+          fi
+          mkdir -p Config
+          printf '%s' "$IOS_GOOGLE_SERVICE_INFO_PLIST" > Config/GoogleService-Info.plist
+          plutil -lint Config/GoogleService-Info.plist
+
+      - name: Select Xcode
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios/NativeParishApp
+        run: xcodegen generate
+
+      - name: Build iOS Simulator app
+        working-directory: ios/NativeParishApp
+        run: |
+          xcodebuild \
+            -project NotreDameParish.xcodeproj \
+            -scheme NotreDameParish \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Upload iOS Simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: notre-dame-du-secours-ios-simulator
+          path: ios/NativeParishApp/build/DerivedData/Build/Products/Debug-iphonesimulator/Notre-Dame-du-Secours.app
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove temporary Firebase configuration
+        if: always()
+        working-directory: ios/NativeParishApp
+        run: rm -f Config/GoogleService-Info.plist
