@@ -73,8 +73,23 @@ enum ParishSection: String, CaseIterable, Identifiable {
     }
 }
 
+enum ParishTextSize: String, CaseIterable, Identifiable {
+    case small, normal, large
+    var id: String { rawValue }
+    var dynamicTypeSize: DynamicTypeSize {
+        switch self {
+        case .small: return .small
+        case .normal: return .large
+        case .large: return .xxxLarge
+        }
+    }
+}
+
 @MainActor
 final class ParishAppState: ObservableObject {
+    @Published var textSize: ParishTextSize {
+        didSet { UserDefaults.standard.set(textSize.rawValue, forKey: "parish.textSize") }
+    }
     @Published var language: ParishLanguage {
         didSet { UserDefaults.standard.set(language.rawValue, forKey: "parish.language") }
     }
@@ -86,7 +101,9 @@ final class ParishAppState: ObservableObject {
         // Arabic is the parish's default language on a fresh installation.
         // Existing user selections remain preserved in UserDefaults.
         let saved = UserDefaults.standard.string(forKey: "parish.language") ?? ParishLanguage.arabic.rawValue
+        let savedTextSize = UserDefaults.standard.string(forKey: "parish.textSize") ?? ParishTextSize.normal.rawValue
         self.language = ParishLanguage(rawValue: saved) ?? .arabic
+        self.textSize = ParishTextSize(rawValue: savedTextSize) ?? .normal
         ParishFirebase.configure()
     }
 
