@@ -13,7 +13,8 @@ Keep parishioners informed about parish announcements and upcoming celebrations 
 - Notifications are optional and must be opt-in through the operating system permission prompt.
 - Separate preferences for important announcements, Mass updates, activities, and reminders.
 - Allow users to disable categories or all notifications at any time.
-- Offer reminder timing choices such as at event time, 1 hour before, or 1 day before where supported.
+- Offer reminder timing choices: 1 day before, 1 hour before, or at event time.
+- Provide reminder controls on each dated Mass/activity entry and a “My Reminders” list on the Mass Schedule screen.
 - Respect quiet hours and device notification settings.
 - Store local preferences on the device; no account is required for these settings.
 
@@ -27,7 +28,9 @@ Keep parishioners informed about parish announcements and upcoming celebrations 
 - Support Arabic, French, and Italian notification text. If a translation is unavailable, use a neutral fallback and do not display broken keys.
 
 ## Data and implementation
-- Keep local reminder preferences separate from shared parish content.
-- Scheduled reminders should be cancellable and updated when the underlying event changes or is cancelled.
+- Keep local reminder preferences and scheduled reminders separate from shared parish content; no account is required.
+- iOS and Android schedule reminders with the operating system and can deliver them while the app is closed.
+- Browser reminders use the Notifications API and currently require the parish page to remain open; reliable closed-browser delivery needs Web Push scheduling.
+- Users can cancel a reminder or replace it with a different lead time. Automatic reconciliation after a priest edits or cancels an event remains a follow-up task.
 - Ask for exact event details and parish-approved content; never invent Mass times or activities.
 - Test notification permission, delivery, language, time zone, cancellation, and Android/iOS behavior before release.
