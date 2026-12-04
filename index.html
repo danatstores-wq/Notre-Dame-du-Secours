@@ -935,6 +935,10 @@
       }
       parishRemindersSave(items.filter(x=>x.id!==reminderId));renderMassContent();
     }
+    async function cancelAllParishReminders(){
+      const items=parishRemindersGet();
+      for(const item of items)await cancelParishReminder(item.id);
+    }
     function renderMyParishReminders(){
       const l=massReminderLabels[currentLang]||massReminderLabels.en,items=parishRemindersGet().filter(x=>new Date(x.fireAt).getTime()>Date.now());
       const locale=currentLang==="ar"?"ar":currentLang==="fr"?"fr-FR":currentLang==="it"?"it-IT":"en-US";
@@ -2113,7 +2117,7 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     }
     function setNotificationPreference(key,value){
       const p=getNotificationPrefs();p[key]=!!value;localStorage.setItem('parish-notification-preferences',JSON.stringify(p));
-      if(key==='reminders'&&!value){for(const reminder of parishRemindersGet())cancelParishReminder(reminder.id);}
+      if(key==='reminders'&&!value){cancelAllParishReminders();}
       if(window.parishPush?.savePreferences)window.parishPush.savePreferences(p).catch(error=>console.warn('Could not sync notification preferences:',error));
     }
     const churchHistoryLabels={
