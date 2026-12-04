@@ -388,7 +388,7 @@ struct ParishStructuredContentView: View {
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(reminder.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                        Text("\(reminder.date) · \(reminder.time) · \(reminder.leadMinutes == 1440 ? localized("1 day before", ar: \"قبل يوم", fr: \"1 jour avant", it: \"1 giorno prima") : reminder.leadMinutes == 60 ? localized("1 hour before", ar: \"قبل ساعة", fr: \"1 heure avant", it: \"1 ora prima") : localized("At event time", ar: \"عند الموعد", fr: \"À l’heure de l’événement", it: \"All’ora dell’evento"))")
+                        Text("\(reminder.date) · \(reminder.time) · \(reminder.leadMinutes == 1440 ? localized("1 day before", ar: "قبل يوم", fr: "1 jour avant", it: "1 giorno prima") : reminder.leadMinutes == 60 ? localized("1 hour before", ar: "قبل ساعة", fr: "1 heure avant", it: "1 ora prima") : localized("At event time", ar: "عند الموعد", fr: "À l’heure de l’événement", it: "All’ora dell’evento"))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
