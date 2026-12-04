@@ -195,8 +195,18 @@ struct ParishSaintsCalendarView: View {
             request.cachePolicy = .returnCacheDataElseLoad
             request.timeoutInterval = 20
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode) else {
+            guard let http = response as? HTTPURLResponse else {
+                throw URLError(.badServerResponse)
+            }
+            // A missing year file means the parish has not published that year's calendar yet,
+            // not that the user's internet connection failed.
+            if http.statusCode == 404 {
+                loadedPayload = nil
+                loadedYear = year
+                loadFailed = false
+                return
+            }
+            guard (200..<300).contains(http.statusCode) else {
                 throw URLError(.badServerResponse)
             }
             let decoded = try JSONDecoder().decode(SaintsCalendarPayload.self, from: data)
