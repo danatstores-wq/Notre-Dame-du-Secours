@@ -910,8 +910,10 @@
       const reminder={id:eventId+"-"+leadMinutes,eventId,date:item.date,time:item.time,title:item.title,body:item.location||item.date+" "+item.time,fireAt:fireAt.toISOString(),section:item.section,language:currentLang,leadMinutes:Number(leadMinutes)};
       const previous=parishRemindersGet().filter(x=>x.eventId===eventId);
       for(const oldReminder of previous){
-        if(window.ReactNativeWebView)await parishReminderRequest("CANCEL_PARISH_REMINDER",oldReminder);
-        else{clearTimeout(window.__parishReminderTimers[oldReminder.id]);delete window.__parishReminderTimers[oldReminder.id];}
+        if(window.ReactNativeWebView){
+          const cancelled=await parishReminderRequest("CANCEL_PARISH_REMINDER",oldReminder);
+          if(!cancelled.success){alert(l.failed);return;}
+        }else{clearTimeout(window.__parishReminderTimers[oldReminder.id]);delete window.__parishReminderTimers[oldReminder.id];}
       }
       if(window.ReactNativeWebView){
         const result=await parishReminderRequest("SCHEDULE_PARISH_REMINDER",reminder);
@@ -928,7 +930,8 @@
       const items=parishRemindersGet(),reminder=items.find(x=>x.id===reminderId);
       if(!reminder)return;
       if(window.ReactNativeWebView){
-        await parishReminderRequest("CANCEL_PARISH_REMINDER",reminder);
+        const result=await parishReminderRequest("CANCEL_PARISH_REMINDER",reminder);
+        if(!result.success)return;
       }else{
         clearTimeout(window.__parishReminderTimers[reminder.id]);
         delete window.__parishReminderTimers[reminder.id];
