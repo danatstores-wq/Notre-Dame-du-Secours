@@ -33,6 +33,8 @@ targets:
       - path: ../../src/data/saints-calendar/2027.json
       - path: ../../bibles/ar
         type: folder
+      - path: ../../assets/audio
+        type: folder
       - path: Config
         type: folder
     dependencies:
