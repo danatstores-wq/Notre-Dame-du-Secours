@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import FirebaseAuth
 
 enum ParishPalette {
     static let background = Color(red: 16/255, green: 26/255, blue: 49/255)
@@ -339,53 +340,149 @@ private struct ParishSectionView: View {
 
 private struct ParishProfileView: View {
     @EnvironmentObject private var backend: ParishBackend
+    @EnvironmentObject private var appState: ParishAppState
     @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var acceptedPolicies = false
+    @State private var isCreatingAccount = false
     @State private var status: String?
     @State private var isWorking = false
+
+    private var language: ParishLanguage { appState.language }
+
+    private func word(_ en: String, _ ar: String, _ fr: String, _ it: String) -> String {
+        switch language {
+        case .arabic: return ar
+        case .french: return fr
+        case .italian: return it
+        case .english: return en
+        }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 if let signedInEmail = backend.email {
-                    Section("Account") {
+                    Section(word("Account", "الحساب", "Compte", "Account")) {
+                        Text(backend.displayName ?? signedInEmail)
+                            .font(.headline)
                         Text(signedInEmail)
-                        Label(backend.isEmailVerified ? "Email verified" : "Email not verified",
-                              systemImage: backend.isEmailVerified ? "checkmark.seal.fill" : "exclamationmark.triangle")
-                        Button("Sign out", role: .destructive) {
-                            do { try backend.signOut() }
-                            catch { status = error.localizedDescription }
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Label(
+                            word("Email verified", "البريد الإلكتروني مؤكّد", "E-mail vérifié", "Email verificata"),
+                            systemImage: "checkmark.seal.fill"
+                        )
+                        .foregroundStyle(.green)
+                    }
+                    Section(word("Edit profile", "تعديل الملف الشخصي", "Modifier le profil", "Modifica profilo")) {
+                        TextField(word("Display name", "الاسم", "Nom affiché", "Nome visualizzato"), text: $name)
+                            .textContentType(.name)
+                            .submitLabel(.done)
+                        Button(isWorking ? word("Saving…", "جارٍ الحفظ…", "Enregistrement…", "Salvataggio…") : word("Save profile", "حفظ الملف الشخصي", "Enregistrer le profil", "Salva profilo")) {
+                            Task { await saveProfile() }
+                        }
+                        .disabled(isWorking || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    Section {
+                        Button(word("Sign out", "تسجيل الخروج", "Se déconnecter", "Esci"), role: .destructive) {
+                            do {
+                                try backend.signOut()
+                                name = ""
+                                password = ""
+                                status = word("You have signed out.", "تم تسجيل الخروج.", "Vous êtes déconnecté.", "Hai effettuato la disconnessione.")
+                            } catch {
+                                status = error.localizedDescription
+                            }
                         }
                     }
                 } else {
-                    Section("Sign in") {
-                        TextField("Email address", text: $email)
-                            .textInputAutocapitalization(.never)
+                    Section(word("Sign in", "تسجيل الدخول", "Connexion", "Accedi")) {
+                        TextField(word("Email address", "البريد الإلكتروني", "Adresse e-mail", "Indirizzo email"), text: $email)
+                            .textContentType(.emailAddress)
                             .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        SecureField("Password", text: $password)
-                        Button(isWorking ? "Signing in…" : "Sign in") {
+                        SecureField(word("Password", "كلمة المرور", "Mot de passe", "Password"), text: $password)
+                            .textContentType(isCreatingAccount ? .newPassword : .password)
+                        Button(isWorking ? word("Please wait…", "يرجى الانتظار…", "Veuillez patienter…", "Attendere…") : word("Sign in", "تسجيل الدخول", "Se connecter", "Accedi")) {
                             Task { await signIn() }
                         }
-                        .disabled(isWorking || email.isEmpty || password.isEmpty)
+                        .disabled(isWorking || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
+                        Button(word("Forgot password?", "نسيت كلمة المرور؟", "Mot de passe oublié ?", "Password dimenticata?")) {
+                            Task { await resetPassword() }
+                        }
+                        .disabled(isWorking || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-                    Text("Use your existing parish account. Account registration and password recovery will be added in a later stage.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+
+                    if isCreatingAccount {
+                        Section(word("Create account", "إنشاء حساب", "Créer un compte", "Crea account")) {
+                            TextField(word("Full name", "الاسم الكامل", "Nom complet", "Nome completo"), text: $name)
+                                .textContentType(.name)
+                                .textInputAutocapitalization(.words)
+                                .autocorrectionDisabled()
+                                .onChange(of: name) { _, newValue in
+                                    if newValue.count > 80 { name = String(newValue.prefix(80)) }
+                                }
+
+                            Toggle(word("I agree to the Terms of Use and acknowledge the Privacy Policy.", "أوافق على شروط الاستخدام وأقرّ باطلاعي على سياسة الخصوصية.", "J’accepte les conditions d’utilisation et reconnais avoir lu la politique de confidentialité.", "Accetto i Termini di utilizzo e dichiaro di aver letto l’Informativa sulla privacy."), isOn: $acceptedPolicies)
+                                .tint(ParishPalette.gold)
+
+                            HStack(spacing: 18) {
+                                Link(word("Terms of Use", "شروط الاستخدام", "Conditions d’utilisation", "Termini di utilizzo"),
+                                     destination: URL(string: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/terms.html")!)
+                                Link(word("Privacy Policy", "سياسة الخصوصية", "Politique de confidentialité", "Informativa sulla privacy"),
+                                     destination: URL(string: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/privacy.html")!)
+                            }
+                            .font(.footnote)
+                            .tint(ParishPalette.gold)
+
+                            Text(word("Your account will be created after you accept both policies. You must verify your email before signing in.", "سيُنشأ حسابك بعد الموافقة على الشروط والإقرار بسياسة الخصوصية. يجب تأكيد بريدك الإلكتروني قبل تسجيل الدخول.", "Votre compte sera créé après acceptation des deux documents. Vous devrez vérifier votre adresse e-mail avant de vous connecter.", "L’account verrà creato dopo aver accettato entrambi i documenti. Dovrai verificare l’indirizzo email prima di accedere."))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+
+                            Button(isWorking ? word("Creating account…", "جارٍ إنشاء الحساب…", "Création du compte…", "Creazione account…") : word("Create account", "إنشاء حساب", "Créer un compte", "Crea account")) {
+                                Task { await createAccount() }
+                            }
+                            .disabled(isWorking || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.count < 6 || !acceptedPolicies)
+                        }
+                    }
+
+                    Section {
+                        Button(isCreatingAccount
+                               ? word("Already have an account? Sign in", "لديك حساب؟ تسجيل الدخول", "Vous avez déjà un compte ? Connectez-vous", "Hai già un account? Accedi")
+                               : word("Create a new account", "إنشاء حساب جديد", "Créer un nouveau compte", "Crea un nuovo account")) {
+                            isCreatingAccount.toggle()
+                            acceptedPolicies = false
+                            status = nil
+                        }
+                        .disabled(isWorking)
+                    }
                 }
-                if let status { Text(status).foregroundStyle(.orange) }
+
+                if let status {
+                    Section {
+                        Text(status)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
             }
             .scrollContentBackground(.hidden)
             .background(ParishPalette.background)
-            .navigationTitle("Profile")
+            .navigationTitle(word("Profile", "الملف الشخصي", "Profil", "Profilo"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(word("Done", "تم", "Terminé", "Fine")) { dismiss() }
                 }
             }
         }
+        .onAppear { name = backend.displayName ?? "" }
+        .preferredColorScheme(.dark)
+        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
     }
 
     @MainActor
@@ -393,9 +490,66 @@ private struct ParishProfileView: View {
         isWorking = true
         defer { isWorking = false }
         do {
-            try await backend.signIn(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+            try await backend.signIn(
+                email: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                password: password
+            )
             password = ""
-            status = "Signed in."
+            guard backend.isEmailVerified else {
+                try? backend.signOut()
+                status = word("Please verify your email first. Check your inbox, then sign in.", "يرجى تأكيد بريدك الإلكتروني أولاً. تحقق من صندوق الوارد ثم سجّل الدخول.", "Veuillez d’abord vérifier votre adresse e-mail, puis connectez-vous.", "Verifica prima la tua email, poi accedi.")
+                return
+            }
+            name = backend.displayName ?? ""
+            status = word("Signed in.", "تم تسجيل الدخول.", "Connexion réussie.", "Accesso effettuato.")
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func createAccount() async {
+        guard acceptedPolicies else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await backend.createAccount(
+                name: name,
+                email: email,
+                password: password,
+                language: language.rawValue,
+                acceptedPolicies: acceptedPolicies
+            )
+            password = ""
+            acceptedPolicies = false
+            isCreatingAccount = false
+            status = word("Account created. A verification email has been sent. Verify your email before signing in.", "تم إنشاء الحساب وإرسال رسالة تأكيد. يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول.", "Compte créé. Un e-mail de vérification a été envoyé. Vérifiez votre adresse avant de vous connecter.", "Account creato. È stata inviata un’email di verifica. Verifica l’indirizzo prima di accedere.")
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func saveProfile() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await backend.updateMyProfileName(name)
+            status = word("Profile updated.", "تم تحديث الملف الشخصي.", "Profil mis à jour.", "Profilo aggiornato.")
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func resetPassword() async {
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanEmail.isEmpty else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await FirebaseAuth.Auth.auth().sendPasswordReset(withEmail: cleanEmail)
+            status = word("Password reset email sent.", "تم إرسال رسالة إعادة تعيين كلمة المرور.", "E-mail de réinitialisation envoyé.", "Email di reimpostazione password inviata.")
         } catch {
             status = error.localizedDescription
         }
