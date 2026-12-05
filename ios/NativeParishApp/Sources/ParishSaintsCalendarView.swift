@@ -220,7 +220,85 @@ struct ParishSaintsCalendarView: View {
         }
     }
 
-: some View {
+    @MainActor
+    private func loadExternalCalendarFallback(_ year: Int) async {
+        let locale = language == .french ? "fr" : language == .italian ? "it" : "en"
+        do {
+            guard let url = URL(string: "https://litcal.johnromanodorazio.com/api/v5/calendar/\(year)?locale=\(locale)&year_type=CIVIL") else { throw URLError(.badURL) }
+            var request = URLRequest(url: url)
+            request.cachePolicy = .returnCacheDataElseLoad
+            request.timeoutInterval = 20
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                  let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let events = root["litcal"] as? [[String: Any]] else { throw URLError(.cannotParseResponse) }
+            let entries: [CatholicSaintEntry] = events.compactMap { event in
+                guard let month = Self.integer(event["month"]), let day = Self.integer(event["day"]) else { return nil }
+                let name = (event["name"] as? String) ?? (event["event_key"] as? String) ?? ""
+                guard !name.isEmpty else { return nil }
+                let rank = (event["grade_display"] as? String) ?? (event["grade_lcl"] as? String) ?? (event["grade_abbr"] as? String)
+                return CatholicSaintEntry(month: month, day: day, name: name, rank: rank)
+            }
+            loadedPayload = SaintsCalendarPayload(year: year, catholic: [locale: entries], maronite: [:])
+            loadedYear = year
+            loadFailed = false
+        } catch {
+            loadedPayload = SaintsCalendarPayload(year: year, catholic: [:], maronite: [:])
+            loadedYear = year
+            loadFailed = true
+        }
+    }
+
+    @MainActor
+    private func loadMaroniteForSelectedDate() async {
+        guard payload != nil else { return }
+        let dateKey = selectedKey
+        let locale = language == .arabic ? "ar" : "en"
+        if let bundled = payload?.maronite[locale]?[dateKey], !bundled.names.isEmpty {
+            liveMaroniteEntries = bundled.names
+            liveMaroniteKey = dateKey
+            return
+        }
+        liveMaroniteEntries = []
+        liveMaroniteKey = dateKey
+        do {
+            guard let url = URL(string: "https://olm.org.lb/\(locale)/liturgical-calendar/\(dateKey)") else { throw URLError(.badURL) }
+            var request = URLRequest(url: url)
+            request.cachePolicy = .returnCacheDataElseLoad
+            request.timeoutInterval = 20
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                  let html = String(data: data, encoding: .utf8) else { throw URLError(.cannotParseResponse) }
+            let withLines = html.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: .regularExpression)
+                .replacingOccurrences(of: "</(p|div|h[1-6]|li|tr)>", with: "\n", options: [.regularExpression, .caseInsensitive])
+            let plain = withLines.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+                .replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&amp;", with: "&")
+                .replacingOccurrences(of: "&#39;", with: "'").replacingOccurrences(of: "&quot;", with: "\"")
+            let lines = plain.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            let heading = locale == "ar" ? "السنكسار" : "Synaxarion"
+            guard let start = lines.firstIndex(where: { $0.replacingOccurrences(of: ":", with: "").trimmingCharacters(in: .whitespaces) == heading }) else { throw URLError(.cannotParseResponse) }
+            var names: [String] = []
+            for line in lines.dropFirst(start + 1) {
+                if names.count >= 30 || ["Liturgical Year", "Gospel", "Previous day", "Next day", "Liturgy service", "السنّة الطقسيّة", "السنة الطقسية", "الإنجيل", "اليوم السابق", "اليوم التالي"].contains(where: { line.hasPrefix($0) }) { break }
+                let clean = line.replacingOccurrences(of: "^[-•*]\\s*", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+                if clean.count > 1 && clean != heading && !names.contains(clean) { names.append(clean) }
+            }
+            liveMaroniteEntries = names
+            liveMaroniteKey = dateKey
+        } catch {
+            liveMaroniteEntries = []
+            liveMaroniteKey = dateKey
+        }
+    }
+
+    private static func integer(_ value: Any?) -> Int? {
+        if let value = value as? Int { return value }
+        if let value = value as? NSNumber { return value.intValue }
+        if let value = value as? String { return Int(value) }
+        return nil
+    }
+
+    private var monthNavigation: some View {
         HStack {
             Button {
                 changeMonth(by: -1)
