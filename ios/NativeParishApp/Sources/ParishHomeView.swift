@@ -77,7 +77,7 @@ struct ParishHomeView: View {
         .environment(\.layoutDirection, appState.language.isRightToLeft ? .rightToLeft : .leftToRight)
         .environment(\.dynamicTypeSize, appState.textSize.dynamicTypeSize)
         .sheet(isPresented: $showProfile) {
-            ParishAuthView()
+            ParishProfileView()
                 .environmentObject(appState)
                 .environmentObject(backend)
                 .environmentObject(pushManager)
@@ -338,7 +338,7 @@ private struct ParishSectionView: View {
     }
 }
 
-private struct ParishProfileView: View {
+struct ParishProfileView: View {
     @EnvironmentObject private var backend: ParishBackend
     @EnvironmentObject private var appState: ParishAppState
     @Environment(\.dismiss) private var dismiss
@@ -346,6 +346,7 @@ private struct ParishProfileView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var acceptedPolicies = false
+    @State private var rememberMe = UserDefaults.standard.object(forKey: "parish.auth.rememberMe") as? Bool ?? true
     @State private var isCreatingAccount = false
     @State private var status: String?
     @State private var isWorking = false
@@ -492,7 +493,8 @@ private struct ParishProfileView: View {
         do {
             try await backend.signIn(
                 email: email.trimmingCharacters(in: .whitespacesAndNewlines),
-                password: password
+                password: password,
+                rememberMe: rememberMe
             )
             password = ""
             guard backend.isEmailVerified else {
