@@ -559,7 +559,7 @@ struct ParishProfileView: View {
         isWorking = true
         defer { isWorking = false }
         do {
-            try await FirebaseAuth.Auth.auth().sendPasswordReset(withEmail: cleanEmail)
+            try await Auth.auth().sendPasswordReset(withEmail: cleanEmail)
             status = word("Password reset email sent.", "تم إرسال رسالة إعادة تعيين كلمة المرور.", "E-mail de réinitialisation envoyé.", "Email di reimpostazione password inviata.")
         } catch {
             status = error.localizedDescription
