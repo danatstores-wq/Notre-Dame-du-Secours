@@ -158,6 +158,7 @@ final class ParishBackend: ObservableObject {
         stopNotificationInboxListener()
         try await user.delete()
         self.email = nil
+        displayName = nil
         isEmailVerified = false
         UserDefaults.standard.removeObject(forKey: "parish.auth.rememberMe")
     }
@@ -175,6 +176,7 @@ final class ParishBackend: ObservableObject {
         guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
         try Auth.auth().signOut()
         email = nil
+        displayName = nil
         isEmailVerified = false
         stopNotificationInboxListener()
     }
@@ -705,6 +707,9 @@ enum ParishBackendError: LocalizedError {
     case invalidRegistration
     case invalidProfileName
     case policyAcceptanceRequired
+    case invalidRegistration
+    case invalidProfileName
+    case policyAcceptanceRequired
 
     var errorDescription: String? {
         switch self {
@@ -728,6 +733,12 @@ enum ParishBackendError: LocalizedError {
             return "Enter a reply of up to 3,000 characters."
         case .invalidSiteContent:
             return "The content could not be saved. Check the editor data and try again."
+        case .invalidRegistration:
+            return "Enter a name, a valid email address, and a password of at least 6 characters."
+        case .invalidProfileName:
+            return "Enter a name of up to 80 characters."
+        case .policyAcceptanceRequired:
+            return "You must accept the Terms of Use and acknowledge the Privacy Policy to create an account."
         case .invalidRegistration:
             return "Enter a name, a valid email address, and a password of at least 6 characters."
         case .invalidProfileName:
