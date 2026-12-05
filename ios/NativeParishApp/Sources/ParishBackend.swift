@@ -669,6 +669,8 @@ enum ParishBackendError: LocalizedError {
     case priestAccessRequired
     case invalidPrayerReply
     case invalidSiteContent
+    case invalidRegistration
+    case invalidProfileName
 
     var errorDescription: String? {
         switch self {
@@ -692,6 +694,10 @@ enum ParishBackendError: LocalizedError {
             return "Enter a reply of up to 3,000 characters."
         case .invalidSiteContent:
             return "The content could not be saved. Check the editor data and try again."
+        case .invalidRegistration:
+            return "Enter a name, a valid email address, and a password of at least 6 characters."
+        case .invalidProfileName:
+            return "Enter a name of up to 80 characters."
         }
     }
 }
