@@ -50,6 +50,8 @@ struct ParishSaintsCalendarView: View {
     @State private var loadedYear: Int?
     @State private var isLoadingYear = false
     @State private var loadFailed = false
+    @State private var liveMaroniteEntries: [String] = []
+    @State private var liveMaroniteKey = ""
 
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
@@ -81,17 +83,18 @@ struct ParishSaintsCalendarView: View {
     }
 
     private var selectedCatholicEntries: [String] {
-        guard let payload,
-              let entries = payload.catholic[language.rawValue] else { return [] }
+        guard let payload else { return [] }
+        let entries = payload.catholic[language.rawValue] ?? payload.catholic["en"] ?? []
         let month = calendar.component(.month, from: selectedDate)
         let day = calendar.component(.day, from: selectedDate)
         return entries.filter { $0.month == month && $0.day == day }.map(\.name)
     }
 
     private var selectedMaroniteEntries: [String] {
-        guard let payload else { return [] }
+        guard let payload else { return liveMaroniteKey == selectedKey ? liveMaroniteEntries : [] }
         let key = language == .arabic ? "ar" : "en"
-        return payload.maronite[key]?[selectedKey]?.names ?? []
+        let bundled = payload.maronite[key]?[selectedKey]?.names ?? []
+        return bundled.isEmpty && liveMaroniteKey == selectedKey ? liveMaroniteEntries : bundled
     }
 
     private var monthTitle: String {
@@ -150,6 +153,7 @@ struct ParishSaintsCalendarView: View {
         .task(id: calendar.component(.year, from: visibleMonth)) {
             await loadCalendarYear(calendar.component(.year, from: visibleMonth))
         }
+        .task(id: selectedKey) { await loadMaroniteForSelectedDate() }
     }
 
     private var calendarStatusMessage: String {
@@ -201,9 +205,7 @@ struct ParishSaintsCalendarView: View {
             // A missing year file means the parish has not published that year's calendar yet,
             // not that the user's internet connection failed.
             if http.statusCode == 404 {
-                loadedPayload = nil
-                loadedYear = year
-                loadFailed = false
+                await loadExternalCalendarFallback(year)
                 return
             }
             guard (200..<300).contains(http.statusCode) else {
@@ -214,13 +216,11 @@ struct ParishSaintsCalendarView: View {
             loadedPayload = decoded
             loadedYear = year
         } catch {
-            loadedPayload = nil
-            loadedYear = year
-            loadFailed = true
+            await loadExternalCalendarFallback(year)
         }
     }
 
-    private var monthNavigation: some View {
+: some View {
         HStack {
             Button {
                 changeMonth(by: -1)
