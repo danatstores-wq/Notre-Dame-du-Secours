@@ -97,6 +97,36 @@ final class ParishBackend: ObservableObject {
         }
     }
 
+    func createAccount(name: String, email: String, password: String, language: String, acceptedPolicies: Bool) async throws {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        guard acceptedPolicies else { throw ParishBackendError.policyAcceptanceRequired }
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty, cleanName.count <= 80, !cleanEmail.isEmpty, password.count >= 6 else { throw ParishBackendError.invalidRegistration }
+        let credential = try await Auth.auth().createUser(withEmail: cleanEmail, password: password)
+        let user = credential.user
+        let profile = user.createProfileChangeRequest()
+        profile.displayName = cleanName
+        try await profile.commitChanges()
+        try await Firestore.firestore().collection("users").document(user.uid).setData([
+            "notificationPreferences": ["announcements": true, "massSchedule": true, "parishLife": false, "prayerReplies": true],
+            "language": language
+        ])
+        try await user.sendEmailVerification()
+        try signOut()
+    }
+
+    func updateMyProfileName(_ name: String) async throws {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty, cleanName.count <= 80 else { throw ParishBackendError.invalidProfileName }
+        let profile = user.createProfileChangeRequest()
+        profile.displayName = cleanName
+        try await profile.commitChanges()
+        displayName = cleanName
+    }
+
     /// Permanently deletes the signed-in parishioner's account and private records.
     /// Shared parish content (Mass schedules, announcements, prayer library and media) is untouched.
     func deleteMyAccount(password: String) async throws {
