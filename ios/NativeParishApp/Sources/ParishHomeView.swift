@@ -341,6 +341,7 @@ private struct ParishSectionView: View {
 struct ParishProfileView: View {
     @EnvironmentObject private var backend: ParishBackend
     @EnvironmentObject private var appState: ParishAppState
+    @EnvironmentObject private var pushManager: ParishPushManager
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var email = ""
@@ -378,6 +379,14 @@ struct ParishProfileView: View {
                         )
                         .foregroundStyle(.green)
                     }
+                    Section(word("Notifications", "الإشعارات", "Notifications", "Notifiche")) {
+                        Button(word("Enable notifications", "تفعيل الإشعارات", "Activer les notifications", "Attiva le notifiche")) {
+                            Task { await pushManager.enable(language: language) }
+                        }
+                        if !pushManager.statusMessage.isEmpty {
+                            Text(pushManager.statusMessage).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Section(word("Edit profile", "تعديل الملف الشخصي", "Modifier le profil", "Modifica profilo")) {
                         TextField(word("Display name", "الاسم", "Nom affiché", "Nome visualizzato"), text: $name)
                             .textContentType(.name)
@@ -408,6 +417,10 @@ struct ParishProfileView: View {
                             .autocorrectionDisabled()
                         SecureField(word("Password", "كلمة المرور", "Mot de passe", "Password"), text: $password)
                             .textContentType(isCreatingAccount ? .newPassword : .password)
+                        if !isCreatingAccount {
+                            Toggle(word("Remember me", "تذكّرني", "Se souvenir de moi", "Ricordami"), isOn: $rememberMe)
+                                .tint(ParishPalette.gold)
+                        }
                         Button(isWorking ? word("Please wait…", "يرجى الانتظار…", "Veuillez patienter…", "Attendere…") : word("Sign in", "تسجيل الدخول", "Se connecter", "Accedi")) {
                             Task { await signIn() }
                         }
@@ -424,10 +437,6 @@ struct ParishProfileView: View {
                                 .textContentType(.name)
                                 .textInputAutocapitalization(.words)
                                 .autocorrectionDisabled()
-                                .onChange(of: name) { _, newValue in
-                                    if newValue.count > 80 { name = String(newValue.prefix(80)) }
-                                }
-
                             Toggle(word("I agree to the Terms of Use and acknowledge the Privacy Policy.", "أوافق على شروط الاستخدام وأقرّ باطلاعي على سياسة الخصوصية.", "J’accepte les conditions d’utilisation et reconnais avoir lu la politique de confidentialité.", "Accetto i Termini di utilizzo e dichiaro di aver letto l’Informativa sulla privacy."), isOn: $acceptedPolicies)
                                 .tint(ParishPalette.gold)
 
