@@ -152,6 +152,7 @@ struct ParishSaintsCalendarView: View {
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
         .task(id: calendar.component(.year, from: visibleMonth)) {
             await loadCalendarYear(calendar.component(.year, from: visibleMonth))
+            await loadMaroniteForSelectedDate()
         }
         .task(id: selectedKey) { await loadMaroniteForSelectedDate() }
     }
