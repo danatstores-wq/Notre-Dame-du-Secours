@@ -671,6 +671,7 @@ enum ParishBackendError: LocalizedError {
     case invalidSiteContent
     case invalidRegistration
     case invalidProfileName
+    case policyAcceptanceRequired
 
     var errorDescription: String? {
         switch self {
@@ -698,6 +699,8 @@ enum ParishBackendError: LocalizedError {
             return "Enter a name, a valid email address, and a password of at least 6 characters."
         case .invalidProfileName:
             return "Enter a name of up to 80 characters."
+        case .policyAcceptanceRequired:
+            return "You must accept the Terms of Use and acknowledge the Privacy Policy to create an account."
         }
     }
 }
