@@ -7,6 +7,7 @@ import FirebaseFirestore
 final class ParishBackend: ObservableObject {
     @Published private(set) var isConfigured = false
     @Published private(set) var email: String?
+    @Published private(set) var displayName: String?
     @Published private(set) var isEmailVerified = false
     @Published private(set) var notificationInbox: [ParishNotificationRecord] = []
 
@@ -25,6 +26,7 @@ final class ParishBackend: ObservableObject {
         authListener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             Task { @MainActor in
                 self?.email = user?.email
+                self?.displayName = user?.displayName
                 self?.isEmailVerified = user?.isEmailVerified ?? false
                 if let user, user.isEmailVerified {
                     self?.startNotificationInboxListener(uid: user.uid)
@@ -86,6 +88,7 @@ final class ParishBackend: ObservableObject {
         UserDefaults.standard.set(rememberMe, forKey: "parish.auth.rememberMe")
         try await Auth.auth().currentUser?.reload()
         self.email = Auth.auth().currentUser?.email
+        displayName = Auth.auth().currentUser?.displayName
         isEmailVerified = Auth.auth().currentUser?.isEmailVerified ?? false
         if isEmailVerified, let user = Auth.auth().currentUser {
             startNotificationInboxListener(uid: user.uid)
