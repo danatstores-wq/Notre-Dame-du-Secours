@@ -37,6 +37,8 @@ targets:
         buildPhase: resources
       - path: ../../src/data/saints-calendar/2027.json
         buildPhase: resources
+      - path: ../../src/data/saints-calendar/2028.json
+        buildPhase: resources
       - path: ../../bibles
         type: folder
         buildPhase: resources
