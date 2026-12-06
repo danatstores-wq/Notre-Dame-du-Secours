@@ -12,6 +12,7 @@ on:
       - "terms.html"
       - "delete-account.html"
       - "bibles/ar/**"
+      - "src/data/saints-calendar/**"
 
 permissions:
   contents: read
