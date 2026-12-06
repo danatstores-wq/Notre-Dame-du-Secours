@@ -5,6 +5,7 @@ struct ParishSettingsView: View {
     @EnvironmentObject private var appState: ParishAppState
     @EnvironmentObject private var backend: ParishBackend
     @Environment(\.dismiss) private var dismiss
+    @State private var showingDeleteAccount = false
 
     private func word(_ en: String, _ ar: String, _ fr: String, _ it: String) -> String {
         switch language {
