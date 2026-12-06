@@ -177,7 +177,8 @@ struct ParishSaintsCalendarView: View {
         loadFailed = false
         defer { isLoadingYear = false }
 
-        if let bundledURL = Bundle.main.url(forResource: String(year), withExtension: "json"),
+        if let bundledURL = Bundle.main.url(forResource: String(year), withExtension: "json", subdirectory: "saints-calendar")
+            ?? Bundle.main.url(forResource: String(year), withExtension: "json"),
            let data = try? Data(contentsOf: bundledURL),
            let bundled = try? JSONDecoder().decode(SaintsCalendarPayload.self, from: data),
            bundled.year == year {
