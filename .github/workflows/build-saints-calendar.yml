@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       year:
-        description: 'Civil year to bundle (for example 2026)'
+        description: 'First civil year to bundle (this year plus the next two)'
         required: false
         default: ''
   schedule:
@@ -20,36 +20,88 @@ permissions:
   pull-requests: write
 
 jobs:
-  bundle:
+  generate:
+    name: Generate three years and propose main update
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - name: Check out repository
+      - name: Check out main
         uses: actions/checkout@v4
+        with:
+          ref: main
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Build complete yearly saints data
+
+      - name: Build current year and next two years
         env:
           INPUT_YEAR: ${{ github.event.inputs.year }}
         run: |
           YEAR="$INPUT_YEAR"
           if [ -z "$YEAR" ]; then YEAR="$(date -u +%Y)"; fi
-          if ! [[ "$YEAR" =~ ^[0-9]{4}$ ]] || [ "$YEAR" -lt 1900 ] || [ "$YEAR" -gt 2200 ]; then
-            echo "Invalid year. Use a four-digit year between 1900 and 2200."
+          if ! [[ "$YEAR" =~ ^[0-9]{4}$ ]] || [ "$YEAR" -lt 1900 ] || [ "$YEAR" -gt 2198 ]; then
+            echo "Invalid first year. Use a four-digit year between 1900 and 2198."
             exit 1
           fi
-          NEXT_YEAR="$((YEAR + 1))"
-          node scripts/build-saints-calendar.mjs "$YEAR"
-          node scripts/build-saints-calendar.mjs "$NEXT_YEAR"
-      - name: Propose calendar update through a pull request
+          for OFFSET in 0 1 2; do
+            TARGET_YEAR="$((YEAR + OFFSET))"
+            echo "Generating Saints Calendar for $TARGET_YEAR"
+            node scripts/build-saints-calendar.mjs "$TARGET_YEAR"
+          done
+          echo "Generated years: $YEAR, $((YEAR + 1)), $((YEAR + 2))"
+          ls -lh src/data/saints-calendar/
+
+      - name: Save generated calendar files for both platforms
+        uses: actions/upload-artifact@v4
+        with:
+          name: saints-calendar-three-year-bundle
+          path: src/data/saints-calendar/*.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Propose calendar update to main
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          branch: automation/update-saints-calendar
+          base: main
+          branch: automation/update-saints-calendar-main
           delete-branch: true
-          commit-message: 'Bundle offline Saints Calendar data'
-          title: 'Update offline Saints Calendar data'
-          body: 'Automated calendar data update. Review generated dates and entries before merging.'
+          commit-message: 'Update three-year offline Saints Calendar'
+          title: 'Update three-year offline Saints Calendar'
+          body: |
+            Automated Catholic and Maronite Saints Calendar data for the current civil year and the next two years.
+            The exact same generated JSON files are also proposed for ios-preparation.
+          add-paths: src/data/saints-calendar/
+
+  sync-ios:
+    name: Propose identical calendar data to iOS
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out iOS preparation branch
+        uses: actions/checkout@v4
+        with:
+          ref: ios-preparation
+
+      - name: Download the exact generated calendar files
+        uses: actions/download-artifact@v4
+        with:
+          name: saints-calendar-three-year-bundle
+          path: src/data/saints-calendar/
+
+      - name: Propose identical calendar update to iOS
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: ios-preparation
+          branch: automation/update-saints-calendar-ios
+          delete-branch: true
+          commit-message: 'Sync three-year offline Saints Calendar'
+          title: 'Sync three-year offline Saints Calendar'
+          body: |
+            This PR carries the exact same generated calendar JSON files proposed to main.
+            Merge this PR to make the same offline calendar years available to the native iOS bundle.
           add-paths: src/data/saints-calendar/
