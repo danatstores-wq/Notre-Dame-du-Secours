@@ -153,7 +153,7 @@ if (maronite.en[july23Key] === 'Saint Sharbel.') {
 }
 
 const payload = {
-  schemaVersion: 1, year, generatedAt: new Date().toISOString(),
+  schemaVersion: 1, year,
   sources: {
     catholic: 'General Roman Calendar via LitCal API; official Vatican decrees are authoritative for universal-calendar changes.',
     maronite: 'Maronite Heritage transcription of the Antiochian Maronite Rite Synaxarion, Kaslik, Lebanon (1996). Arabic entries are sourced from a Maronite Synaxarion alphabetical index; Saint Sharbel is placed on the third Sunday of July.'
