@@ -707,9 +707,6 @@ enum ParishBackendError: LocalizedError {
     case invalidRegistration
     case invalidProfileName
     case policyAcceptanceRequired
-    case invalidRegistration
-    case invalidProfileName
-    case policyAcceptanceRequired
 
     var errorDescription: String? {
         switch self {
