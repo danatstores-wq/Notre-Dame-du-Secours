@@ -153,7 +153,7 @@ if (maronite.en[july23Key] === 'Saint Sharbel.') {
 }
 
 const payload = {
-  schemaVersion: 1, year,
+  schemaVersion: 1, year, generatedAt: new Date().toISOString(),
   sources: {
     catholic: 'General Roman Calendar via LitCal API; official Vatican decrees are authoritative for universal-calendar changes.',
     maronite: 'Maronite Heritage transcription of the Antiochian Maronite Rite Synaxarion, Kaslik, Lebanon (1996). Arabic entries are sourced from a Maronite Synaxarion alphabetical index; Saint Sharbel is placed on the third Sunday of July.'
@@ -162,5 +162,20 @@ const payload = {
   maronite
 };
 const output = path.join(outDir, year + '.json');
+// Keep the existing timestamp when the actual calendar data is unchanged.
+// This prevents timestamp-only diffs from opening unnecessary pull requests.
+try {
+  const existing = JSON.parse(await fs.readFile(output, 'utf8'));
+  const comparable = value => {
+    const copy = { ...value };
+    delete copy.generatedAt;
+    return JSON.stringify(copy);
+  };
+  if (comparable(existing) === comparable(payload)) {
+    payload.generatedAt = existing.generatedAt || payload.generatedAt;
+  }
+} catch (error) {
+  if (error && error.code !== 'ENOENT') throw error;
+}
 await fs.writeFile(output, JSON.stringify(payload));
 console.log('Wrote ' + output + ' (' + Object.keys(maronite.en).length + ' valid Maronite dates; ' + Object.keys(arabicIndex).length + ' Arabic-index dates; Catholic EN/FR/IT)');
