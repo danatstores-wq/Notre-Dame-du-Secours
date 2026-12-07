@@ -39,6 +39,15 @@ jobs:
           mkdir -p cloudflare/media-worker/site-preview
           cp index.html privacy.html terms.html delete-account.html cloudflare/media-worker/site-preview/
           cp -R assets src cloudflare/media-worker/site-preview/
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path("cloudflare/media-worker/site-preview/index.html")
+          html = path.read_text(encoding="utf-8")
+          if "__FIREBASE_API_KEY__" not in html:
+              raise SystemExit("Firebase API key placeholder was not found in preview index.html.")
+          path.write_text(html.replace("__FIREBASE_API_KEY__", os.environ["FIREBASE_WEB_API_KEY"]), encoding="utf-8")
+          PY
           # Deploy code, preview assets, and the Firebase secret together.
           # This avoids a second secret-only deployment racing Wrangler's version activation.
           printf '{"FIREBASE_WEB_API_KEY":"%s"}' "$FIREBASE_WEB_API_KEY" > .r2-worker-secrets.json
