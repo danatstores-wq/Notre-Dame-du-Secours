@@ -2613,7 +2613,9 @@ function renderParishLifeAdmin(){
  });
  panel.querySelectorAll("[data-life-image-delete]").forEach(button=>button.addEventListener("click",()=>{
   const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);
-  if(!entry||!Array.isArray(entry.images))return;
+  if(!entry)return;
+  if(!Array.isArray(entry.images))entry.images=(entry.image||entry.photo)?[{url:entry.image||entry.photo,fileId:entry.fileId||"",name:"Existing photo"}]:[];
+  if(!entry.images.length)return;
   const removed=entry.images.splice(Number(button.dataset.lifeImageDelete),1)[0];
   if(removed?.fileId)pendingImageKitDeletes.push({fileId:removed.fileId,url:removed.url||""});
   entry.image=entry.images[0]?.url||"";entry.photo=entry.image;entry.fileId=entry.images[0]?.fileId||"";
