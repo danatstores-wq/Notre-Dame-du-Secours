@@ -116,7 +116,7 @@ export default {
         const rangeHeader = request.headers.get("Range");
         let object, status = 200, rangeStart = 0, rangeEnd = 0, fullSize = 0;
         if (rangeHeader) {
-          const match = rangeHeader.match(/^bytes=(\\d*)-(\\d*)$/);
+          const match = rangeHeader.match(/^bytes=(\d*)-(\d*)$/);
           if (!match) return json({ error: "Invalid byte range." }, 416, origin);
           const full = await env.MEDIA_BUCKET.head(key);
           if (!full) return json({ error: "Media not found." }, 404, origin);
