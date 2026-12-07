@@ -2825,7 +2825,7 @@ async function uploadMediaToImageKit(file,section,dateValue,kind){
  const limits={image:8*1024*1024,audio:20*1024*1024,video:100*1024*1024};
  const valid=kind==="image"?file?.type?.startsWith("image/"):kind==="audio"?file?.type?.startsWith("audio/"):kind==="video"?file?.type?.startsWith("video/"):false;
  if(!file||!valid||file.size>limits[kind])throw new Error("Invalid or oversized media file.");
- const idToken=await currentUser.getIdToken(true),form=new FormData();form.append("file",file);form.append("kind",kind);form.append("section",String(section||"parish"));
+ const idToken=await currentUser.getIdToken(true),form=new FormData();form.append("file",file);form.append("kind",kind);form.append("section",String(section||"parish"));if(/^\\d{4}-\\d{2}-\\d{2}$/.test(String(dateValue||"")))form.append("contentDate",String(dateValue));
  let response;try{response=await fetch(R2_MEDIA_API+"/upload",{method:"POST",headers:{Authorization:"Bearer "+idToken},body:form});}catch(error){throw new Error("Could not connect to the parish R2 media service: "+String(error?.message||"Network error").slice(0,180));}
  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||"R2 media upload failed ("+response.status+").");
  if(!data.url||!data.fileId)throw new Error("R2 did not return a media URL and file ID.");
