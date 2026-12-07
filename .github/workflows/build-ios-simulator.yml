@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - migration/cloudflare-r2-media
   workflow_dispatch:
 
 concurrency:
