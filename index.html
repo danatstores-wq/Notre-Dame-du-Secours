@@ -2624,7 +2624,15 @@ function renderParishLifeAdmin(){
   const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)return;
   const field=input.dataset.lifeField;
   if(field==="title"||field==="description"){entry[field]=entry[field]&&typeof entry[field]==="object"?entry[field]:{};entry[field][input.dataset.lifeLang]=input.value;}
-  else {entry[field]=input.value;if(field==="image")entry.photo=input.value;}
+  else {
+   const previousValue=entry[field];
+   entry[field]=input.value;
+   if(field==="image"){
+    entry.photo=input.value;
+    if(Array.isArray(entry.images))entry.fileId=entry.images[0]?.fileId||"";
+    else if(input.value!==previousValue)entry.fileId="";
+   }
+  }
   editor.value=JSON.stringify(data,null,2);
  }));
  const del=panel.querySelector("#life-admin-delete");if(del)del.addEventListener("click",()=>{
