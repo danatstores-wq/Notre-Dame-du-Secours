@@ -9,6 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'mobile-app/App.js'), 'utf8');
+const iosUploader = fs.readFileSync(path.join(root, 'ios/NativeParishApp/Sources/ParishImageKitUploader.swift'), 'utf8');
 
 function getParishMediaClickHandler() {
   const marker = "document.addEventListener('click',async function(event){";
@@ -167,4 +168,9 @@ test('removing a legacy single parish photo first converts it to the tracked ima
   assert.match(removal, /if\(!Array\.isArray\(entry\.images\)\)entry\.images=\(entry\.image\|\|entry\.photo\)/);
   assert.match(removal, /fileId:entry\.fileId\|\|""/);
   assert.match(removal, /entry\.fileId=entry\.images\[0\]\?\.fileId\|\|""/);
+});
+
+test('iOS announcement audio sends expiry date in the R2 contentDate field', () => {
+  assert.match(iosUploader, /appendField\("contentDate",\s*expiryDate,\s*boundary:\s*boundary,\s*to:\s*&body\)/);
+  assert.doesNotMatch(iosUploader, /appendField\("expiryDate"/);
 });
