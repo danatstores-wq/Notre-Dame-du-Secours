@@ -2,7 +2,10 @@ const ALLOWED_ORIGINS = new Set(["https://danatstores-wq.github.io", "null"]);
 const PROJECT_ID = "notre-dame-du-secours";
 const PRIEST_EMAIL = "notredamedusecours5@gmail.com";
 const MAX_FILE_SIZE = { image: 8 * 1024 * 1024, audio: 20 * 1024 * 1024, video: 100 * 1024 * 1024 };
-const CONTENT_DOCS = ["announcements", "parishLife"];
+// Complete Firestore media-bearing data map audited from index.html and firestore.rules.
+const ROOT_COLLECTIONS = ["siteContent", "prayerRequests", "users"];
+const USER_SUBCOLLECTIONS = ["notificationInbox", "devices"];
+const PERMANENT_MEDIA_SECTIONS = new Set(["prayer", "prayers", "prayerlibrary", "prayer-library", "library"]);
 
 function corsHeaders(origin) {
   const headers = {
@@ -47,27 +50,63 @@ async function verifyPriest(request, env) {
   return { token: match[1], user };
 }
 function mediaKeyFromInput(fileId, url) {
-  let key = String(fileId || "");
-  if (!key && url) {
-    const parsed = new URL(url);
-    if (parsed.hostname !== "notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev") throw new Error("Invalid media URL.");
-    key = decodeURIComponent(parsed.pathname.replace(/^\/media\//, ""));
+  let key = String(fileId || "").trim();
+  if (url) {
+    let parsed;
+    try { parsed = new URL(url); } catch { throw new Error("Invalid media URL."); }
+    if (parsed.protocol !== "https:" || parsed.hostname !== "notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev" ||
+        parsed.username || parsed.password || !parsed.pathname.startsWith("/media/")) throw new Error("Invalid media URL.");
+    let urlKey;
+    try { urlKey = decodeURIComponent(parsed.pathname.slice("/media/".length)); }
+    catch { throw new Error("Invalid media URL encoding."); }
+    if (key && key !== urlKey) throw new Error("The media URL and file ID do not match.");
+    key = key || urlKey;
   }
-  key = key.replace(/^\/+/, "");
-  if (!key || key.includes("..") || key.includes("\\") || key.startsWith("/")) throw new Error("Invalid media file ID.");
-  if (!/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/.test(key)) throw new Error("Invalid media file ID.");
+  if (!key || key.includes("..") || key.includes("\\") || key.startsWith("/") ||
+      !/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/.test(key)) throw new Error("Invalid media file ID.");
   return key;
 }
+async function listAllDocuments(collectionPath, token) {
+  const documents = [];
+  let pageToken = "";
+  do {
+    const params = new URLSearchParams({ pageSize: "1000" });
+    if (pageToken) params.set("pageToken", pageToken);
+    const path = collectionPath + "?" + params.toString();
+    const response = await fetch("https://firestore.googleapis.com/v1/projects/" + PROJECT_ID +
+      "/databases/(default)/documents/" + path, { headers: { Authorization: "Bearer " + token } });
+    if (!response.ok) throw new Error("Could not complete the Firestore media-reference scan (HTTP " + response.status + "). File was retained.");
+    const result = await response.json();
+    documents.push(...(result.documents || []));
+    pageToken = result.nextPageToken || "";
+  } while (pageToken);
+  return documents;
+}
+function documentContainsMediaKey(document, key) {
+  return JSON.stringify(document).includes(key);
+}
 async function isReferenced(key, token) {
-  const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents/siteContent/";
-  for (const docId of CONTENT_DOCS) {
-    const response = await fetch(base + docId, { headers: { Authorization: "Bearer " + token } });
-    if (response.status === 404) continue;
-    if (!response.ok) throw new Error("Could not verify media references in Firestore (HTTP " + response.status + "). File was retained.");
-    const document = await response.json();
-    // Firestore's REST representation contains every stored string value. A conservative
-    // substring match deliberately keeps a file if its key appears anywhere in either document.
-    if (JSON.stringify(document).includes(key)) return true;
+  const docsByCollection = new Map();
+  for (const collectionName of ROOT_COLLECTIONS) {
+    docsByCollection.set(collectionName, await listAllDocuments(collectionName, token));
+  }
+  for (const collectionName of ROOT_COLLECTIONS) {
+    for (const document of docsByCollection.get(collectionName)) {
+      if (documentContainsMediaKey(document, key)) return true;
+    }
+  }
+  // The app's user subcollections are notificationInbox and devices. Scan every page
+  // for every user; any unreadable collection aborts deletion (fail closed).
+  for (const userDocument of docsByCollection.get("users")) {
+    const match = String(userDocument.name || "").match(/\/documents\/users\/([^/]+)$/);
+    if (!match) throw new Error("Firestore returned an unexpected user document path. File was retained.");
+    const uid = match[1];
+    for (const subcollection of USER_SUBCOLLECTIONS) {
+      const nested = await listAllDocuments("users/" + encodeURIComponent(uid) + "/" + subcollection, token);
+      for (const document of nested) {
+        if (documentContainsMediaKey(document, key)) return true;
+      }
+    }
   }
   return false;
 }
@@ -90,16 +129,26 @@ async function upload(request, env) {
   return { url: "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/media/" + key, fileId: key, name: file.name, type: kind, mimeType: file.type || "" };
 }
 async function deleteMedia(request, env) {
-  // Deletion is intentionally disabled during migration. The current reference scan
-  // does not cover every Firestore media location, so deleting based on a partial scan
-  // could remove media that is still used elsewhere in the parish app.
-  await verifyPriest(request, env);
-  return json({
-    deleted: false,
-    retained: true,
-    deletionDisabled: true,
-    message: "Media deletion is temporarily disabled until every parish media reference is covered."
-  }, 409, request.headers.get("Origin") || "");
+  const { token } = await verifyPriest(request, env);
+  const body = await request.json().catch(() => ({}));
+  const key = mediaKeyFromInput(body.fileId, body.url);
+  const section = key.split("/")[0].toLowerCase();
+  if (PERMANENT_MEDIA_SECTIONS.has(section)) {
+    return json({ deleted: false, retained: true, reason: "permanent_media", message: "Permanent prayer-library media is protected." }, 409, request.headers.get("Origin") || "");
+  }
+  const object = await env.MEDIA_BUCKET.head(key);
+  if (!object) return json({ deleted: false, retained: true, reason: "not_found", message: "Media object was not found; nothing was deleted." }, 404, request.headers.get("Origin") || "");
+  // Require a complete scan of all app collections, including every page and each
+  // user's notificationInbox/devices. Any Firestore error aborts deletion.
+  if (await isReferenced(key, token)) {
+    return json({ deleted: false, retained: true, reason: "referenced", message: "This media is still referenced by parish content and was retained." }, 409, request.headers.get("Origin") || "");
+  }
+  // A second immediate scan narrows the window for a concurrent CMS save.
+  if (await isReferenced(key, token)) {
+    return json({ deleted: false, retained: true, reason: "referenced", message: "This media is still referenced by parish content and was retained." }, 409, request.headers.get("Origin") || "");
+  }
+  await env.MEDIA_BUCKET.delete(key);
+  return json({ deleted: true, retained: false, fileId: key, message: "Unreferenced media deleted." }, 200, request.headers.get("Origin") || "");
 }
 
 export default {
