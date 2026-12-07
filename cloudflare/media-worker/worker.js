@@ -124,7 +124,7 @@ async function upload(request, env) {
   if (kind === "video" && !file.type.startsWith("video/")) throw new Error("The selected file is not a video.");
   const section = safeSection(form.get("section"));
   const contentDate = String(form.get("contentDate") || "").trim();
-  if (contentDate && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(contentDate) || Number.isNaN(Date.parse(contentDate)) || new Date(contentDate + "T00:00:00Z").toISOString().slice(0, 10) !== contentDate)) {
+  if (contentDate && (!/^\d{4}-\d{2}-\d{2}$/.test(contentDate) || Number.isNaN(Date.parse(contentDate)) || new Date(contentDate + "T00:00:00Z").toISOString().slice(0, 10) !== contentDate)) {
     throw new Error("Invalid content date.");
   }
   const key = section + "/" + crypto.randomUUID() + "-" + safeName(file.name);
