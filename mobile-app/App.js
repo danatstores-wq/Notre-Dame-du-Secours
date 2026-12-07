@@ -92,7 +92,7 @@ export default function App() {
     if (typeof url === 'string') {
       try {
         const parsed = new URL(url);
-        if (parsed.protocol === 'https:' && (parsed.hostname === 'imagekit.io' || parsed.hostname.endsWith('.imagekit.io'))) {
+        if (parsed.protocol === 'https:' && (parsed.hostname === 'notre-dame-media-api.notredamedusecours5.workers.dev' || parsed.hostname === 'imagekit.io' || parsed.hostname.endsWith('.imagekit.io'))) {
           Linking.openURL(url).catch((error) => console.warn('Could not open announcement voice note:', error?.message || error));
         }
       } catch (error) {
@@ -125,7 +125,7 @@ export default function App() {
   const handleParishVideo = async (url, action) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) {
+      if (parsed.protocol !== 'https:' || !(parsed.hostname === 'notre-dame-media-api.notredamedusecours5.workers.dev' || /(^|\.)imagekit\.io$/.test(parsed.hostname))) {
         throw new Error('Invalid parish video URL');
       }
       if (action === 'share' && !(await Sharing.isAvailableAsync())) {
@@ -172,7 +172,7 @@ export default function App() {
   const saveParishPhoto = async (url) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
+      if (parsed.protocol !== 'https:' || !(parsed.hostname === 'notre-dame-media-api.notredamedusecours5.workers.dev' || /(^|\.)imagekit\.io$/.test(parsed.hostname))) throw new Error('Invalid photo URL');
       const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-${Date.now()}.${ext}`;
       const download = await downloadMediaWithProgress(url, fileUri, 'Downloading parish photo…');
@@ -192,7 +192,7 @@ export default function App() {
   const shareParishPhoto = async (url) => {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !/(^|\.)imagekit\.io$/.test(parsed.hostname)) throw new Error('Invalid photo URL');
+      if (parsed.protocol !== 'https:' || !(parsed.hostname === 'notre-dame-media-api.notredamedusecours5.workers.dev' || /(^|\.)imagekit\.io$/.test(parsed.hostname))) throw new Error('Invalid photo URL');
       if (!(await Sharing.isAvailableAsync())) throw new Error('File sharing is not available on this device');
       const ext = (parsed.pathname.match(/\.(jpg|jpeg|png|webp|gif)$/i)?.[1] || 'jpg').toLowerCase();
       const fileUri = `${FileSystem.cacheDirectory}parish-photo-share-${Date.now()}.${ext}`;
