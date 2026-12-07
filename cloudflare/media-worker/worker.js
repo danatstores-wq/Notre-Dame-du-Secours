@@ -114,18 +114,21 @@ export default {
         const key = decodeURIComponent(url.pathname.slice("/media/".length));
         if (!key || key.includes("..") || key.includes("\\")) return json({ error: "Invalid media path." }, 400, origin);
         const rangeHeader = request.headers.get("Range");
-        let object, status = 200;
+        let object, status = 200, rangeStart = 0, rangeEnd = 0, fullSize = 0;
         if (rangeHeader) {
           const match = rangeHeader.match(/^bytes=(\\d*)-(\\d*)$/);
           if (!match) return json({ error: "Invalid byte range." }, 416, origin);
           const full = await env.MEDIA_BUCKET.head(key);
           if (!full) return json({ error: "Media not found." }, 404, origin);
           const size = full.size;
+          fullSize = size;
           let start = match[1] ? Number(match[1]) : null;
           let end = match[2] ? Number(match[2]) : null;
           if (start === null) { const suffix = end; if (!suffix || suffix <= 0) return json({ error: "Invalid byte range." }, 416, origin); start = Math.max(0, size - suffix); end = size - 1; }
           else if (end === null || end >= size) end = size - 1;
           if (start < 0 || start >= size || end < start) return json({ error: "Range not satisfiable." }, 416, origin);
+          rangeStart = start;
+          rangeEnd = end;
           object = await env.MEDIA_BUCKET.get(key, { range: { offset: start, length: end - start + 1 } });
           status = 206;
         } else {
@@ -138,10 +141,7 @@ export default {
         headers.set("Cache-Control", "public, max-age=31536000, immutable");
         headers.set("Accept-Ranges", "bytes");
         if (status === 206) {
-          const start = Number(rangeHeader.match(/^bytes=(\\d*)-(\\d*)$/)[1] || 0);
-          const full = await env.MEDIA_BUCKET.head(key);
-          const end = start + object.size - 1;
-          headers.set("Content-Range", "bytes " + start + "-" + end + "/" + full.size);
+          headers.set("Content-Range", "bytes " + rangeStart + "-" + rangeEnd + "/" + fullSize);
           headers.set("Content-Length", String(object.size));
         }
         return new Response(object.body, { status, headers });
