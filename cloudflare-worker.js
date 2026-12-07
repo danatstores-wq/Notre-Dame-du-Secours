@@ -95,7 +95,7 @@ async function enforceRateLimit(env, identity, bucket, limit, windowMs) {
 }
 __name(enforceRateLimit, "enforceRateLimit");
 var APP_ORIGIN = "https://danatstores-wq.github.io";
-var ALLOWED_ORIGINS = /* @__PURE__ */ new Set([APP_ORIGIN, "null", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1", "https://appassets.androidplatform.net"]);
+var ALLOWED_ORIGINS = /* @__PURE__ */ new Set([APP_ORIGIN, "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev", "null", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1", "https://appassets.androidplatform.net"]);
 var ADMIN_EMAIL = "notredamedusecours5@gmail.com";
 var FIREBASE_PROJECT = "notre-dame-du-secours";
 var IMAGEKIT_API = "https://api.imagekit.io/v1";
