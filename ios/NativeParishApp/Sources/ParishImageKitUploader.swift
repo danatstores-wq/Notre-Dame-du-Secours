@@ -124,9 +124,9 @@ private enum ParishImageKitError: LocalizedError {
         case .unsupportedFileType(let kind):
             return "This \(kind) file format is not supported."
         case .invalidAuthorizationResponse:
-            return "The ImageKit authorization service returned an invalid response."
+            return "The R2 media service returned an invalid response."
         case .invalidUploadResponse:
-            return "ImageKit did not return a valid media URL and file ID."
+            return "R2 did not return a valid media URL and file ID."
         case .server(let message):
             return message
         }
