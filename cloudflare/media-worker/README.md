@@ -29,7 +29,7 @@ The workflow deploys the Worker and maps the existing `VITE_FIREBASE_API_KEY` Gi
 - Upload and delete require a valid Firebase ID token for the verified, enabled parish priest account.
 - Delete requires the verified, enabled parish priest and validates that any supplied URL matches the exact R2 object key.
 - Before deleting, the Worker paginates and scans every document in the app's audited top-level collections: `siteContent`, `prayerRequests`, and `users`. This includes all CMS documents (announcements, parish life, mass schedule, prayer library, faith content, and future `siteContent` entries), not just two named documents.
-- It also scans every document in each user's `devices` subcollection. The `notificationInbox` is intentionally excluded: its enforced schema contains notification metadata only, and Firestore rules do not grant the priest access to other users' inboxes.
+- It also scans every document in each user's `devices` subcollection. The `notificationInbox` is intentionally excluded because Firestore rules allow owners, not the priest, to read other users' inboxes. The current notification Worker writes only routing fields and, for legacy announcements, ImageKit voice-note URLs there; it does not write R2 object keys.
 - If any reference is found, the Worker returns HTTP 409 and retains the object. If any Firestore request, page, or permission check fails, it fails closed and retains the object.
 - The reference scan runs twice immediately before deletion to reduce the chance of a concurrent CMS save racing the delete.
 - Prayer/prayer-library media sections are protected from deletion even when no current reference is found.
