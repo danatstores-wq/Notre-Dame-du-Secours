@@ -2616,7 +2616,7 @@ function renderParishLifeAdmin(){
   if(!entry||!Array.isArray(entry.images))return;
   const removed=entry.images.splice(Number(button.dataset.lifeImageDelete),1)[0];
   if(removed?.fileId)pendingImageKitDeletes.push({fileId:removed.fileId,url:removed.url||""});
-  entry.image=entry.images[0]?.url||"";entry.photo=entry.image;
+  entry.image=entry.images[0]?.url||"";entry.photo=entry.image;entry.fileId=entry.images[0]?.fileId||"";
   editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();
  }));
 
