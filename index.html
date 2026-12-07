@@ -6,7 +6,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://danatstores-wq.github.io https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com https://raw.githubusercontent.com https://litcal.johnromanodorazio.com https://olm.org.lb https://notre-dame-du-secours-api.notredamedusecours5.workers.dev https://falling-mountain-620d.notredamedusecours5.workers.dev https://upload.imagekit.io; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://danatstores-wq.github.io https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com https://raw.githubusercontent.com https://litcal.johnromanodorazio.com https://olm.org.lb https://notre-dame-du-secours-api.notredamedusecours5.workers.dev https://falling-mountain-620d.notredamedusecours5.workers.dev https://notre-dame-media-api.notredamedusecours5.workers.dev; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <script>
     (function () {
       var ua = navigator.userAgent || "";
@@ -2796,7 +2796,7 @@ async function saveCmsEditor(){
    try{const idToken=await currentUser.getIdToken();const response=await fetch(PARISH_PUSH_API+"/notify-content",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify({key})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||("Notification service returned HTTP "+response.status));if(result.sent>0)status(lang().saved+" "+({ar:"تم إرسال إشعارات الهاتف: ",en:"Phone notifications sent: ",fr:"Notifications envoyées aux téléphones : ",it:"Notifiche inviate ai telefoni: "}[document.documentElement.lang]||"Phone notifications sent: ")+result.sent+(result.failed?({ar:"، وفشل إرسال بعضها.",en:", some failed.",fr:", certaines ont échoué.",it:", alcune non sono riuscite."}[document.documentElement.lang]||", some failed."):"")+(result.pendingApple?({ar:" إعداد إشعارات iPhone لا يزال قيد الانتظار.",en:" iPhone notification setup is still pending.",fr:" La configuration des notifications iPhone est en attente.",it:" La configurazione delle notifiche iPhone è in attesa."}[document.documentElement.lang]||" iPhone setup is pending."):""));else if(result.failed>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة مؤهلة، لكن فشل إرسال الإشعار إلى ",en:"Eligible devices were found, but notification delivery failed for ",fr:"Des appareils éligibles ont été trouvés, mais l’envoi a échoué pour ",it:"Sono stati trovati dispositivi idonei, ma l’invio è fallito per "}[document.documentElement.lang]||"Eligible devices were found, but notification delivery failed for ")+result.failed+ " ("+(result.eligibleDevices||0)+" eligible / "+(result.registeredDevices||0)+" registered)."+(result.deliveryError?(" Error: "+result.deliveryError):""),true);else if(result.pendingApple>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة iPhone، لكن إعداد إرسال إشعارات Apple غير مكتمل.",en:"iPhone devices were found, but Apple push notification setup is incomplete.",fr:"Des iPhone ont été trouvés, mais la configuration des notifications Apple est incomplète.",it:"Sono stati trovati iPhone, ma la configurazione delle notifiche Apple è incompleta."}[document.documentElement.lang]||"iPhone devices were found, but Apple push notification setup is incomplete."));else status(lang().saved+" "+({ar:"الأجهزة المسجلة: ",en:"Registered devices: ",fr:"Appareils enregistrés : ",it:"Dispositivi registrati: "}[document.documentElement.lang]||"Registered devices: ")+(result.registeredDevices||0)+"؛ "+({ar:"الأجهزة المؤهلة: ",en:"eligible: ",fr:"éligibles : ",it:"idonei: "}[document.documentElement.lang]||"eligible: ")+(result.eligibleDevices||0)+". "+({ar:"تحقق من تفعيل فئة هذا الإشعار في إعدادات الهاتف.",en:"Check that this notification category is enabled in the phone settings.",fr:"Vérifiez que cette catégorie de notification est activée sur le téléphone.",it:"Verifica che questa categoria di notifica sia attiva nelle impostazioni del telefono."}[document.documentElement.lang]||"Check that this notification category is enabled in the phone settings."));}
    catch(notificationError){console.error("Parish notification delivery failed:",notificationError);const networkFailure=notificationError instanceof TypeError||/failed to fetch|networkerror|load failed/i.test(String(notificationError?.message||""));const detail=networkFailure?({ar:"تعذّر الاتصال بخدمة الإشعارات (قد يكون السبب اتصال الشبكة أو CORS أو توقف الخادم). المحتوى محفوظ ومنشور؛ لم تتم إعادة محاولة الإرسال لتجنب إشعار مكرر.",en:"Could not reach the notification service (possible network, CORS, or Worker outage). Content is saved and published; no automatic retry was made to avoid duplicate notifications.",fr:"Impossible de joindre le service de notifications (réseau, CORS ou Worker indisponible possible). Le contenu est enregistré et publié; aucune nouvelle tentative automatique pour éviter les doublons.",it:"Impossibile raggiungere il servizio notifiche (possibile rete, CORS o Worker non disponibile). Il contenuto è salvato e pubblicato; nessun nuovo tentativo automatico per evitare duplicati."}[document.documentElement.lang]||"Notification service unreachable (network/CORS/Worker issue possible). Content is saved and published; no automatic retry to avoid duplicates."):String(notificationError?.message||"Unknown notification error").slice(0,220);status(lang().saved+" "+({ar:"تم نشر المحتوى، لكن فشل إرسال الإشعارات: ",en:"Content was published, but notification delivery failed: ",fr:"Le contenu a été publié, mais l’envoi des notifications a échoué : ",it:"Il contenuto è stato pubblicato, ma l’invio delle notifiche non è riuscito: "}[document.documentElement.lang]||"Content was published, but notification delivery failed: ")+detail,true);}
   }
-  if((key==="parishLife"||key==="announcements")&&pendingImageKitDeletes.length){try{await deleteUnreferencedImageKitFiles();status(lang().saved+" "+({ar:"تم حذف الوسائط التي لم تعد مستخدمة.",en:"Removed media that was no longer referenced.",fr:"Les médias qui n’étaient plus utilisés ont été supprimés.",it:"Sono stati rimossi i contenuti multimediali non più utilizzati."}[document.documentElement.lang]||"Removed media that was no longer referenced."));}catch(deleteErr){status(({ar:"تم حفظ المحتوى، لكن تعذّر التأكد بأمان من حذف بعض الصور.",en:"Content was saved, but some photos were kept because their safe deletion could not be confirmed.",fr:"Le contenu a été enregistré, mais certaines photos ont été conservées car leur suppression sécurisée n’a pas pu être confirmée.",it:"Il contenuto è stato salvato, ma alcune foto sono state conservate perché non è stato possibile confermarne l’eliminazione sicura."}[document.documentElement.lang]||"Content was saved, but some photos were kept because their safe deletion could not be confirmed."),true);}}
+  if((key==="parishLife"||key==="announcements")&&pendingImageKitDeletes.length){try{throw new Error("R2 media cleanup is not enabled yet; files were retained.");status(lang().saved+" "+({ar:"تم حذف الوسائط التي لم تعد مستخدمة.",en:"Removed media that was no longer referenced.",fr:"Les médias qui n’étaient plus utilisés ont été supprimés.",it:"Sono stati rimossi i contenuti multimediali non più utilizzati."}[document.documentElement.lang]||"Removed media that was no longer referenced."));}catch(deleteErr){status(({ar:"تم حفظ المحتوى، لكن تعذّر التأكد بأمان من حذف بعض الصور.",en:"Content was saved, but some photos were kept because their safe deletion could not be confirmed.",fr:"Le contenu a été enregistré, mais certaines photos ont été conservées car leur suppression sécurisée n’a pas pu être confirmée.",it:"Il contenuto è stato salvato, ma alcune foto sono state conservate perché non è stato possibile confermarne l’eliminazione sicura."}[document.documentElement.lang]||"Content was saved, but some photos were kept because their safe deletion could not be confirmed."),true);}}
  }catch(err){
   if(err?.code==="permission-denied"){
    const messages={
@@ -2809,59 +2809,23 @@ async function saveCmsEditor(){
   }else status(err instanceof SyntaxError?(document.documentElement.lang==="ar"?"تعذّر حفظ الإعلان لأن بيانات المحرر ليست JSON صالحة. أعد تحميل الإعلانات ثم عدّلها من الحقول الظاهرة فقط.":document.documentElement.lang==="fr"?"Impossible d’enregistrer : les données de l’éditeur ne sont pas un JSON valide. Rechargez les annonces et modifiez uniquement les champs affichés.":document.documentElement.lang==="it"?"Impossibile salvare: i dati dell’editor non sono JSON validi. Ricarica gli avvisi e modifica solo i campi visualizzati.":"Could not save: the editor data is not valid JSON. Reload Announcements and edit only the visible fields."):authError(err),true);
  }
 }
-const IMAGEKIT_UPLOAD_AUTH_URL="https://falling-mountain-620d.notredamedusecours5.workers.dev/upload-auth";
-const IMAGEKIT_DELETE_URL="https://falling-mountain-620d.notredamedusecours5.workers.dev/delete-file";
+const R2_MEDIA_API="https://notre-dame-media-api.notredamedusecours5.workers.dev";
 const PARISH_PUSH_API="https://notre-dame-du-secours-api.notredamedusecours5.workers.dev";
 let pendingImageKitDeletes=[];
 async function uploadMediaToImageKit(file,section,dateValue,kind){
- const user=auth.currentUser;
- if(user){await user.reload();currentUser=auth.currentUser;}
- if(!isAdmin(currentUser))throw new Error(({ar:"يجب تسجيل الدخول بحساب كاهن الرعية المؤكّد لتحميل الوسائط. سجّل الخروج ثم الدخول مجدداً إذا استمرت المشكلة.",en:"Sign in with the verified parish priest account to upload media. Sign out and sign in again if this continues.",fr:"Connectez-vous avec le compte vérifié du curé pour téléverser des fichiers. Déconnectez-vous puis reconnectez-vous si le problème persiste.",it:"Accedi con l’account verificato del parroco per caricare i file. Esci e accedi di nuovo se il problema persiste."})[document.documentElement.lang]||"Sign in with the verified parish priest account to upload media.");
+ const user=auth.currentUser;if(user){await user.reload();currentUser=auth.currentUser;}
+ if(!isAdmin(currentUser))throw new Error("Sign in with the verified parish priest account to upload media.");
  const limits={image:8*1024*1024,audio:20*1024*1024,video:100*1024*1024};
  const valid=kind==="image"?file?.type?.startsWith("image/"):kind==="audio"?file?.type?.startsWith("audio/"):kind==="video"?file?.type?.startsWith("video/"):false;
- if(!file||!valid||file.size>limits[kind])throw new Error(({ar:{image:"يجب ألا يتجاوز حجم الصورة 8 ميغابايت، وأن تكون بصيغة صورة.",audio:"يجب ألا يتجاوز حجم التسجيل الصوتي 20 ميغابايت.",video:"يجب ألا يتجاوز حجم الفيديو 100 ميغابايت."},en:{image:"Each photo must be an image no larger than 8 MB.",audio:"Each voice note must be an audio file no larger than 20 MB.",video:"Each video must be a video file no larger than 100 MB."},fr:{image:"Chaque photo doit être une image de 8 Mo maximum.",audio:"Chaque note vocale doit être un fichier audio de 20 Mo maximum.",video:"Chaque vidéo doit être un fichier vidéo de 100 Mo maximum."},it:{image:"Ogni foto deve essere un’immagine di massimo 8 MB.",audio:"Ogni nota vocale deve essere un file audio di massimo 20 MB.",video:"Ogni video deve essere un file video di massimo 100 MB."}}[document.documentElement.lang]||{image:"Each photo must be an image no larger than 8 MB.",audio:"Each voice note must be an audio file no larger than 20 MB.",video:"Each video must be a video file no larger than 100 MB."})[kind]);
- const idToken=await currentUser.getIdToken(true);
- let authResponse;
- try{
-  authResponse=await fetch(IMAGEKIT_UPLOAD_AUTH_URL,{method:"POST",headers:{Authorization:"Bearer "+idToken}});
- }catch(error){
-  const detail=String(error?.message||"Network or CORS error").slice(0,180);
-  throw new Error("Could not connect to the ImageKit authorization service. Check the ImageKit Worker, CORS/Origin handling, and network connection. Details: "+detail);
- }
- const authData=await authResponse.json().catch(()=>({}));
- if(!authResponse.ok)throw new Error(authData.error||authData.message||"Image upload authorization failed ("+authResponse.status+").");
- if(!authData.token||!authData.expire||!authData.signature||!authData.publicKey)throw new Error("The upload authorization response is incomplete.");
- const form=new FormData(),safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
- form.append("file",file);form.append("fileName",Date.now()+"-"+safeName);
- form.append("folder","/parish-media");form.append("useUniqueFileName","true");
- const tags=[];
- const retentionDays=section==="announcements"?30:(section==="activities"||section==="videos"?30:0);
- if(retentionDays&&/^\d{4}-\d{2}-\d{2}$/.test(dateValue||"")){
-  const d=new Date(dateValue+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+retentionDays);
-  tags.push("parish_delete_after_"+d.toISOString().slice(0,10).replace(/-/g,""));
- }
- form.append("tags",JSON.stringify(tags));
- form.append("token",authData.token);form.append("expire",String(authData.expire));
- form.append("signature",authData.signature);form.append("publicKey",authData.publicKey);
- let uploadResponse;
- try{
-  uploadResponse=await fetch("https://upload.imagekit.io/api/v1/files/upload",{method:"POST",body:form});
- }catch(error){
-  const detail=String(error?.message||"Network or CORS error").slice(0,180);
-  throw new Error("ImageKit authorization succeeded, but the file upload request could not reach ImageKit. Check ImageKit connectivity/CORS and network access. Details: "+detail);
- }
- const uploadData=await uploadResponse.json().catch(()=>({}));
- if(!uploadResponse.ok)throw new Error(uploadData.message||uploadData.help||"ImageKit upload failed ("+uploadResponse.status+").");
- if(!uploadData.url||!uploadData.fileId)throw new Error("ImageKit did not return the media URL and file ID.");
- return {url:uploadData.url,fileId:uploadData.fileId,name:uploadData.name||file.name,type:uploadData.fileType||kind,mimeType:file.type||""};
+ if(!file||!valid||file.size>limits[kind])throw new Error("Invalid or oversized media file.");
+ const idToken=await currentUser.getIdToken(true),form=new FormData();form.append("file",file);form.append("kind",kind);form.append("section",String(section||"parish"));
+ let response;try{response=await fetch(R2_MEDIA_API+"/upload",{method:"POST",headers:{Authorization:"Bearer "+idToken},body:form});}catch(error){throw new Error("Could not connect to the parish R2 media service: "+String(error?.message||"Network error").slice(0,180));}
+ const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||"R2 media upload failed ("+response.status+").");
+ if(!data.url||!data.fileId)throw new Error("R2 did not return a media URL and file ID.");
+ return {url:data.url,fileId:data.fileId,name:data.name||file.name,type:data.type||kind,mimeType:data.mimeType||file.type||""};
 }
 async function uploadImageToImageKit(file,section,dateValue){return uploadMediaToImageKit(file,section,dateValue,"image");}
-async function uploadVoiceNoteToImageKit(blob,section,dateValue){
- const mimeType=blob.type||"audio/webm";
- const extension=mimeType.includes("mp4")?"m4a":mimeType.includes("ogg")?"ogg":"webm";
- const file=new File([blob],"voice-note-"+Date.now()+"."+extension,{type:mimeType});
- return uploadMediaToImageKit(file,section,dateValue,"audio");
-}
+async function uploadVoiceNoteToImageKit(blob,section,dateValue){const mimeType=blob.type||"audio/webm",extension=mimeType.includes("mp4")?"m4a":mimeType.includes("ogg")?"ogg":"webm";return uploadMediaToImageKit(new File([blob],"voice-note-"+Date.now()+"."+extension,{type:mimeType}),section,dateValue,"audio");}
 async function ensureNativeMicrophonePermission(){
  if(!window.ReactNativeWebView)return true;
  const requestId="mic-"+Date.now()+"-"+Math.random().toString(36).slice(2);
