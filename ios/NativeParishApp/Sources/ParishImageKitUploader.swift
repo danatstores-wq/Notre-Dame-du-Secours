@@ -53,7 +53,7 @@ enum ParishImageKitUploader {
         var body = Data()
         appendField("kind", kind.label, boundary: boundary, to: &body)
         appendField("section", section, boundary: boundary, to: &body)
-        if let expiryDate, !expiryDate.isEmpty { appendField("expiryDate", expiryDate, boundary: boundary, to: &body) }
+        if let expiryDate, !expiryDate.isEmpty { appendField("contentDate", expiryDate, boundary: boundary, to: &body) }
         let safeName = fileURL.lastPathComponent.unicodeScalars.map { scalar -> Character in
             CharacterSet.alphanumerics.contains(scalar) || "._-".unicodeScalars.contains(scalar) ? Character(scalar) : "_"
         }
