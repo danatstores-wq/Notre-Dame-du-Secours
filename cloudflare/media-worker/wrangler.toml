@@ -6,3 +6,8 @@ workers_dev = true
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "notre-dame-media"
+
+[assets]
+directory = "./site-preview"
+binding = "ASSETS"
+run_worker_first = true
