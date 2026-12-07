@@ -1,4 +1,4 @@
-const ALLOWED_ORIGINS = new Set(["https://danatstores-wq.github.io"]);
+const ALLOWED_ORIGINS = new Set(["https://danatstores-wq.github.io", "null"]);
 const PROJECT_ID = "notre-dame-du-secours";
 const PRIEST_EMAIL = "notredamedusecours5@gmail.com";
 const MAX_FILE_SIZE = { image: 8 * 1024 * 1024, audio: 20 * 1024 * 1024, video: 100 * 1024 * 1024 };
