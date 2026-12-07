@@ -1,0 +1,133 @@
+const ALLOWED_ORIGINS = new Set([
+  "https://danatstores-wq.github.io",
+  "https://danatstores-wq.github.io/Notre-Dame-R2-Test"
+]);
+const PROJECT_ID = "notre-dame-du-secours";
+const PRIEST_EMAIL = "notredamedusecours5@gmail.com";
+const MAX_FILE_SIZE = { image: 8 * 1024 * 1024, audio: 20 * 1024 * 1024, video: 100 * 1024 * 1024 };
+const CONTENT_DOCS = ["announcements", "parishLife"];
+
+function corsHeaders(origin) {
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "https://danatstores-wq.github.io",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization,Content-Type",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin"
+  };
+}
+function json(data, status, origin) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders(origin) }
+  });
+}
+function safeName(name) {
+  return String(name || "upload").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-100) || "upload";
+}
+function safeSection(section) {
+  const value = String(section || "parish").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40);
+  return value || "parish";
+}
+async function verifyPriest(request, env) {
+  const header = request.headers.get("Authorization") || "";
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) throw new Error("Authentication required.");
+  if (!env.FIREBASE_WEB_API_KEY) throw new Error("Worker is missing FIREBASE_WEB_API_KEY.");
+  const response = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(env.FIREBASE_WEB_API_KEY), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken: match[1] })
+  });
+  const result = await response.json().catch(() => ({}));
+  const user = result.users?.[0];
+  if (!response.ok || !user) throw new Error("Invalid or expired Firebase sign-in.");
+  if (user.email !== PRIEST_EMAIL || user.emailVerified !== true || user.disabled === true) {
+    throw new Error("Only the verified parish priest can manage media.");
+  }
+  return { token: match[1], user };
+}
+function mediaKeyFromInput(fileId, url) {
+  let key = String(fileId || "");
+  if (!key && url) {
+    const parsed = new URL(url);
+    if (parsed.hostname !== "notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev") throw new Error("Invalid media URL.");
+    key = decodeURIComponent(parsed.pathname.replace(/^\/media\//, ""));
+  }
+  key = key.replace(/^\/+/, "");
+  if (!key || key.includes("..") || key.includes("\\") || key.startsWith("/")) throw new Error("Invalid media file ID.");
+  if (!/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/.test(key)) throw new Error("Invalid media file ID.");
+  return key;
+}
+async function isReferenced(key, token) {
+  const base = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents/siteContent/";
+  for (const docId of CONTENT_DOCS) {
+    const response = await fetch(base + docId, { headers: { Authorization: "Bearer " + token } });
+    if (response.status === 404) continue;
+    if (!response.ok) throw new Error("Could not verify media references in Firestore (HTTP " + response.status + "). File was retained.");
+    const document = await response.json();
+    // Firestore's REST representation contains every stored string value. A conservative
+    // substring match deliberately keeps a file if its key appears anywhere in either document.
+    if (JSON.stringify(document).includes(key)) return true;
+  }
+  return false;
+}
+async function upload(request, env) {
+  const { user } = await verifyPriest(request, env);
+  const form = await request.formData();
+  const file = form.get("file");
+  const kind = String(form.get("kind") || "");
+  if (!(file instanceof File) || !Object.hasOwn(MAX_FILE_SIZE, kind)) throw new Error("Invalid upload request.");
+  if (file.size <= 0 || file.size > MAX_FILE_SIZE[kind]) throw new Error("File is empty or exceeds the size limit.");
+  if (kind === "image" && !file.type.startsWith("image/")) throw new Error("The selected file is not an image.");
+  if (kind === "audio" && !file.type.startsWith("audio/")) throw new Error("The selected file is not audio.");
+  if (kind === "video" && !file.type.startsWith("video/")) throw new Error("The selected file is not a video.");
+  const section = safeSection(form.get("section"));
+  const key = section + "/" + crypto.randomUUID() + "-" + safeName(file.name);
+  await env.MEDIA_BUCKET.put(key, file.stream(), {
+    httpMetadata: { contentType: file.type || "application/octet-stream", cacheControl: "public, max-age=31536000, immutable" },
+    customMetadata: { originalName: safeName(file.name), kind, uploadedBy: user.email }
+  });
+  return { url: "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/media/" + key, fileId: key, name: file.name, type: kind, mimeType: file.type || "" };
+}
+async function deleteMedia(request, env) {
+  const { token } = await verifyPriest(request, env);
+  const body = await request.json().catch(() => ({}));
+  const key = mediaKeyFromInput(body.fileId, body.url);
+  if (await isReferenced(key, token)) return json({ deleted: false, referenced: true, fileId: key, message: "The media is still referenced by published church content and was retained." }, 409, request.headers.get("Origin") || "");
+  const object = await env.MEDIA_BUCKET.head(key);
+  if (!object) return json({ deleted: true, alreadyMissing: true, fileId: key }, 200, request.headers.get("Origin") || "");
+  await env.MEDIA_BUCKET.delete(key);
+  return json({ deleted: true, fileId: key }, 200, request.headers.get("Origin") || "");
+}
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get("Origin") || "";
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
+    const url = new URL(request.url);
+    try {
+      if (request.method === "POST" && url.pathname === "/upload") {
+        const result = await upload(request, env);
+        return json(result, 200, origin);
+      }
+      if (request.method === "POST" && url.pathname === "/delete") return await deleteMedia(request, env);
+      if (request.method === "GET" && url.pathname.startsWith("/media/")) {
+        const key = decodeURIComponent(url.pathname.slice("/media/".length));
+        if (!key || key.includes("..") || key.includes("\\")) return json({ error: "Invalid media path." }, 400, origin);
+        const object = await env.MEDIA_BUCKET.get(key);
+        if (!object) return json({ error: "Media not found." }, 404, origin);
+        const headers = new Headers(corsHeaders(origin));
+        object.writeHttpMetadata(headers);
+        headers.set("ETag", object.httpEtag);
+        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        headers.set("Accept-Ranges", "bytes");
+        return new Response(object.body, { headers });
+      }
+      return json({ error: "Not found." }, 404, origin);
+    } catch (error) {
+      const message = String(error?.message || "Request failed.");
+      const status = /Authentication required|Invalid or expired|Only the verified/.test(message) ? 401 : /missing FIREBASE_WEB_API_KEY/.test(message) ? 503 : 400;
+      return json({ error: message }, status, origin);
+    }
+  }
+};
