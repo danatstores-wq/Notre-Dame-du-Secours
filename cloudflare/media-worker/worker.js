@@ -139,8 +139,8 @@ async function deleteMedia(request, env) {
   }
   const object = await env.MEDIA_BUCKET.head(key);
   if (!object) return json({ deleted: false, retained: true, reason: "not_found", message: "Media object was not found; nothing was deleted." }, 404, request.headers.get("Origin") || "");
-  // Require a complete scan of all app collections, including every page and each
-  // user's notificationInbox/devices. Any Firestore error aborts deletion.
+  // Require a complete scan of all configured media-bearing collections and users'
+  // devices subcollections. Any Firestore error aborts deletion.
   if (await isReferenced(key, token)) {
     return json({ deleted: false, retained: true, reason: "referenced", message: "This media is still referenced by parish content and was retained." }, 409, request.headers.get("Origin") || "");
   }
