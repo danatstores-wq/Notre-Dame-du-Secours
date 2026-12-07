@@ -34,5 +34,8 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$FIREBASE_WEB_API_KEY"
-          npx --yes wrangler@4 deploy --config cloudflare/media-worker/wrangler.toml
-          printf '%s' "$FIREBASE_WEB_API_KEY" | npx --yes wrangler@4 secret put FIREBASE_WEB_API_KEY --config cloudflare/media-worker/wrangler.toml
+          # Deploy code and the Firebase secret together as one Worker version.
+          # This avoids a second secret-only deployment racing Wrangler's version activation.
+          printf '{"FIREBASE_WEB_API_KEY":"%s"}' "$FIREBASE_WEB_API_KEY" > .r2-worker-secrets.json
+          npx --yes wrangler@4 deploy --config cloudflare/media-worker/wrangler.toml --secrets-file .r2-worker-secrets.json
+          rm -f .r2-worker-secrets.json
