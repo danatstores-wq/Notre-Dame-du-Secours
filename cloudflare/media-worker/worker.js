@@ -1,20 +1,19 @@
-const ALLOWED_ORIGINS = new Set([
-  "https://danatstores-wq.github.io",
-  "https://danatstores-wq.github.io/Notre-Dame-R2-Test"
-]);
+const ALLOWED_ORIGINS = new Set(["https://danatstores-wq.github.io"]);
 const PROJECT_ID = "notre-dame-du-secours";
 const PRIEST_EMAIL = "notredamedusecours5@gmail.com";
 const MAX_FILE_SIZE = { image: 8 * 1024 * 1024, audio: 20 * 1024 * 1024, video: 100 * 1024 * 1024 };
 const CONTENT_DOCS = ["announcements", "parishLife"];
 
 function corsHeaders(origin) {
-  return {
-    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "https://danatstores-wq.github.io",
+  const headers = {
     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-    "Access-Control-Allow-Headers": "Authorization,Content-Type",
+    "Access-Control-Allow-Headers": "Authorization,Content-Type,Range",
+    "Access-Control-Expose-Headers": "Content-Length,Content-Range,Accept-Ranges,ETag",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
+  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
 }
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
@@ -114,14 +113,38 @@ export default {
       if (request.method === "GET" && url.pathname.startsWith("/media/")) {
         const key = decodeURIComponent(url.pathname.slice("/media/".length));
         if (!key || key.includes("..") || key.includes("\\")) return json({ error: "Invalid media path." }, 400, origin);
-        const object = await env.MEDIA_BUCKET.get(key);
+        const rangeHeader = request.headers.get("Range");
+        let object, status = 200;
+        if (rangeHeader) {
+          const match = rangeHeader.match(/^bytes=(\\d*)-(\\d*)$/);
+          if (!match) return json({ error: "Invalid byte range." }, 416, origin);
+          const full = await env.MEDIA_BUCKET.head(key);
+          if (!full) return json({ error: "Media not found." }, 404, origin);
+          const size = full.size;
+          let start = match[1] ? Number(match[1]) : null;
+          let end = match[2] ? Number(match[2]) : null;
+          if (start === null) { const suffix = end; if (!suffix || suffix <= 0) return json({ error: "Invalid byte range." }, 416, origin); start = Math.max(0, size - suffix); end = size - 1; }
+          else if (end === null || end >= size) end = size - 1;
+          if (start < 0 || start >= size || end < start) return json({ error: "Range not satisfiable." }, 416, origin);
+          object = await env.MEDIA_BUCKET.get(key, { range: { offset: start, length: end - start + 1 } });
+          status = 206;
+        } else {
+          object = await env.MEDIA_BUCKET.get(key);
+        }
         if (!object) return json({ error: "Media not found." }, 404, origin);
         const headers = new Headers(corsHeaders(origin));
         object.writeHttpMetadata(headers);
         headers.set("ETag", object.httpEtag);
         headers.set("Cache-Control", "public, max-age=31536000, immutable");
         headers.set("Accept-Ranges", "bytes");
-        return new Response(object.body, { headers });
+        if (status === 206) {
+          const start = Number(rangeHeader.match(/^bytes=(\\d*)-(\\d*)$/)[1] || 0);
+          const full = await env.MEDIA_BUCKET.head(key);
+          const end = start + object.size - 1;
+          headers.set("Content-Range", "bytes " + start + "-" + end + "/" + full.size);
+          headers.set("Content-Length", String(object.size));
+        }
+        return new Response(object.body, { status, headers });
       }
       return json({ error: "Not found." }, 404, origin);
     } catch (error) {
