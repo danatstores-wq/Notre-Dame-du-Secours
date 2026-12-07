@@ -36,6 +36,7 @@ The workflow deploys the Worker and maps the existing `VITE_FIREBASE_API_KEY` Gi
 - Existing ImageKit media is never deleted by this Worker.
 - This is an explicit orphan-cleanup endpoint, not an automatic retention scheduler. Category-based expiry (announcements 30 days after expiry, events 30 days after event, temporary notices 7 days) is not enabled by this endpoint.
 - Existing ImageKit media is not deleted by this Worker.
+- New uploads may include a validated `contentDate` snapshot in R2 custom metadata. Announcement voice notes label this snapshot `expiresOn`; other dated parish media labels it `contentDate`. The snapshot is advisory only: it can become stale if an editor changes the Firestore date later, so it must never authorize deletion by itself. Firestore remains the source of truth, and no automatic retention/deletion is enabled.
 - The Worker uses the same existing R2 bucket, so uploaded test objects are real objects in that bucket.
 - This Worker has a separate `.workers.dev` name. The current production Worker remains untouched.
 
