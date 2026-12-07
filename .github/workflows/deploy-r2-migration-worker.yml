@@ -34,7 +34,12 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$FIREBASE_WEB_API_KEY"
-          # Deploy code and the Firebase secret together as one Worker version.
+          # Build an isolated browser preview from the migration branch only.
+          # The production GitHub Pages site is not deployed or modified.
+          mkdir -p cloudflare/media-worker/site-preview
+          cp index.html privacy.html terms.html delete-account.html cloudflare/media-worker/site-preview/
+          cp -R assets src cloudflare/media-worker/site-preview/
+          # Deploy code, preview assets, and the Firebase secret together.
           # This avoids a second secret-only deployment racing Wrangler's version activation.
           printf '{"FIREBASE_WEB_API_KEY":"%s"}' "$FIREBASE_WEB_API_KEY" > .r2-worker-secrets.json
           npx --yes wrangler@4 deploy --config cloudflare/media-worker/wrangler.toml --secrets-file .r2-worker-secrets.json
