@@ -132,7 +132,7 @@ test('native photo and video downloads expose visible percentage progress', () =
 test('R2 delete queue deduplicates repeated file references and requires Worker confirmation', () => {
   const helper = html.slice(html.indexOf('async function deleteUnreferencedImageKitFiles()'), html.indexOf('const prayerAdminLabels'));
   assert.match(helper, /const uniqueR2Files=new Map\(\)/);
-  assert.match(helper, /if\(!uniqueR2Files\.has\(identity\)\)uniqueR2Files\.set\(identity,file\)/);
+  assert.match(helper, /if\(identity&&!uniqueR2Files\.has\(identity\)\)uniqueR2Files\.set\(identity,file\)/);
   assert.match(helper, /!response\.ok\|\|result\.deleted!==true/);
   assert.match(helper, /response\.status===404&&result\.reason===\"not_found\"/);
   assert.match(helper, /pendingImageKitDeletes=Array\.from\(uniqueR2Files\.values\(\)\)/);
