@@ -90,15 +90,18 @@ async function upload(request, env) {
   return { url: "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/media/" + key, fileId: key, name: file.name, type: kind, mimeType: file.type || "" };
 }
 async function deleteMedia(request, env) {
-  const { token } = await verifyPriest(request, env);
-  const body = await request.json().catch(() => ({}));
-  const key = mediaKeyFromInput(body.fileId, body.url);
-  if (await isReferenced(key, token)) return json({ deleted: false, referenced: true, fileId: key, message: "The media is still referenced by published church content and was retained." }, 409, request.headers.get("Origin") || "");
-  const object = await env.MEDIA_BUCKET.head(key);
-  if (!object) return json({ deleted: true, alreadyMissing: true, fileId: key }, 200, request.headers.get("Origin") || "");
-  await env.MEDIA_BUCKET.delete(key);
-  return json({ deleted: true, fileId: key }, 200, request.headers.get("Origin") || "");
+  // Deletion is intentionally disabled during migration. The current reference scan
+  // does not cover every Firestore media location, so deleting based on a partial scan
+  // could remove media that is still used elsewhere in the parish app.
+  await verifyPriest(request, env);
+  return json({
+    deleted: false,
+    retained: true,
+    deletionDisabled: true,
+    message: "Media deletion is temporarily disabled until every parish media reference is covered."
+  }, 409, request.headers.get("Origin") || "");
 }
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
