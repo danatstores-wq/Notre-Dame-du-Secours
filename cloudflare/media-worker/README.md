@@ -27,8 +27,14 @@ The workflow deploys the Worker and maps the existing `VITE_FIREBASE_API_KEY` Gi
 ## Safety behavior
 
 - Upload and delete require a valid Firebase ID token for the verified, enabled parish priest account.
-- Delete is deliberately disabled and always retains the object, even for the verified priest.
-- The earlier reference scan covered only `siteContent/announcements` and `siteContent/parishLife`; that is not sufficient proof that media is unused across the whole app. Deletion must remain disabled until every media-bearing Firestore location is audited.
+- Delete requires the verified, enabled parish priest and validates that any supplied URL matches the exact R2 object key.
+- Before deleting, the Worker paginates and scans every document in the app's audited top-level collections: `siteContent`, `prayerRequests`, and `users`. This includes all CMS documents (announcements, parish life, mass schedule, prayer library, faith content, and future `siteContent` entries), not just two named documents.
+- It also scans every document in each user's `notificationInbox` and `devices` subcollections. These are the user subcollections currently defined by the app.
+- If any reference is found, the Worker returns HTTP 409 and retains the object. If any Firestore request, page, or permission check fails, it fails closed and retains the object.
+- The reference scan runs twice immediately before deletion to reduce the chance of a concurrent CMS save racing the delete.
+- Prayer/prayer-library media sections are protected from deletion even when no current reference is found.
+- Existing ImageKit media is never deleted by this Worker.
+- This is an explicit orphan-cleanup endpoint, not an automatic retention scheduler. Category-based expiry (announcements 30 days after expiry, events 30 days after event, temporary notices 7 days) is not enabled by this endpoint.
 - Existing ImageKit media is not deleted by this Worker.
 - The Worker uses the same existing R2 bucket, so uploaded test objects are real objects in that bucket.
 - This Worker has a separate `.workers.dev` name. The current production Worker remains untouched.
