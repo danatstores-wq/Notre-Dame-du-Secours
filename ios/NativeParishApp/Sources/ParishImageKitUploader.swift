@@ -49,7 +49,7 @@ enum ParishImageKitUploader {
         guard mimeType != "application/octet-stream" else { throw ParishImageKitError.unsupportedFileType(kind.label) }
 
         let idToken = try await user.getIDToken(forcingRefresh: true)
-        let boundary = "ParishR2-\\(UUID().uuidString)"
+        let boundary = "ParishR2-\(UUID().uuidString)"
         var body = Data()
         appendField("kind", kind.label, boundary: boundary, to: &body)
         appendField("section", section, boundary: boundary, to: &body)
@@ -57,22 +57,22 @@ enum ParishImageKitUploader {
         let safeName = fileURL.lastPathComponent.unicodeScalars.map { scalar -> Character in
             CharacterSet.alphanumerics.contains(scalar) || "._-".unicodeScalars.contains(scalar) ? Character(scalar) : "_"
         }
-        let uploadName = "\\(Int(Date().timeIntervalSince1970 * 1000))-\\(String(safeName))"
-        body.append("--\\(boundary)\\r\\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\\"file\\"; filename=\\"\\(uploadName)\\"\\r\\n".data(using: .utf8)!)
-        body.append("Content-Type: \\(mimeType)\\r\\n\\r\\n".data(using: .utf8)!)
+        let uploadName = "\(Int(Date().timeIntervalSince1970 * 1000))-\(String(safeName))"
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(uploadName)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
         body.append(try Data(contentsOf: fileURL))
-        body.append("\\r\\n--\\(boundary)--\\r\\n".data(using: .utf8)!)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
 
         var request = URLRequest(url: mediaAPI)
         request.httpMethod = "POST"
-        request.setValue("Bearer \\(idToken)", forHTTPHeaderField: "Authorization")
-        request.setValue("multipart/form-data; boundary=\\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(idToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         let (responseData, response) = try await URLSession.shared.upload(for: request, from: body)
         guard let http = response as? HTTPURLResponse else { throw ParishImageKitError.invalidUploadResponse }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONSerialization.jsonObject(with: responseData) as? [String: Any])?["error"] as? String
-            throw ParishImageKitError.server(message ?? "R2 media upload failed (HTTP \\(http.statusCode)).")
+            throw ParishImageKitError.server(message ?? "R2 media upload failed (HTTP \(http.statusCode)).")
         }
         guard var result = try JSONSerialization.jsonObject(with: responseData) as? [String: Any],
               result["url"] as? String != nil, result["fileId"] as? String != nil else {
@@ -84,10 +84,10 @@ enum ParishImageKitUploader {
     }
 
     private static func appendField(_ name: String, _ value: String, boundary: String, to data: inout Data) {
-        data.append("--\\(boundary)\\r\\n".data(using: .utf8)!)
-        data.append("Content-Disposition: form-data; name=\\"\\(name)\\"\\r\\n\\r\\n".data(using: .utf8)!)
+        data.append("--\(boundary)\r\n".data(using: .utf8)!)
+        data.append("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n".data(using: .utf8)!)
         data.append(value.data(using: .utf8)!)
-        data.append("\\r\\n".data(using: .utf8)!)
+        data.append("\r\n".data(using: .utf8)!)
     }
 
     private static func mimeTypeFor(_ url: URL, kind: ParishMediaKind) -> String {
