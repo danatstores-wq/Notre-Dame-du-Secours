@@ -123,10 +123,19 @@ async function upload(request, env) {
   if (kind === "audio" && !file.type.startsWith("audio/")) throw new Error("The selected file is not audio.");
   if (kind === "video" && !file.type.startsWith("video/")) throw new Error("The selected file is not a video.");
   const section = safeSection(form.get("section"));
+  const contentDate = String(form.get("contentDate") || "").trim();
+  if (contentDate && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(contentDate) || Number.isNaN(Date.parse(contentDate)) || new Date(contentDate + "T00:00:00Z").toISOString().slice(0, 10) !== contentDate)) {
+    throw new Error("Invalid content date.");
+  }
   const key = section + "/" + crypto.randomUUID() + "-" + safeName(file.name);
+  const customMetadata = { originalName: safeName(file.name), kind, uploadedBy: user.email };
+  if (contentDate) {
+    customMetadata.contentDate = contentDate;
+    customMetadata.contentDateField = section.toLowerCase() === "announcements" ? "expiresOn" : "contentDate";
+  }
   await env.MEDIA_BUCKET.put(key, file.stream(), {
     httpMetadata: { contentType: file.type || "application/octet-stream", cacheControl: "public, max-age=31536000, immutable" },
-    customMetadata: { originalName: safeName(file.name), kind, uploadedBy: user.email }
+    customMetadata
   });
   return { url: "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/media/" + key, fileId: key, name: file.name, type: kind, mimeType: file.type || "" };
 }
