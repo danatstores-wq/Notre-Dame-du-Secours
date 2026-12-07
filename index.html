@@ -3107,7 +3107,7 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
 async function deleteUnreferencedImageKitFiles(){
  if(!pendingImageKitDeletes.length||!isAdmin(currentUser))return;
  const idToken=await currentUser.getIdToken(true),queue=pendingImageKitDeletes.slice();
- const isR2File=file=>{try{return ["notre-dame-media-api.notredamedusecours5.workers.dev","notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev"].includes(new URL(file.url||"").hostname);}catch{return false;}};
+ const isR2File=file=>{try{return new URL(file.url||"").hostname==="notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev";}catch{return false;}};
  pendingImageKitDeletes=queue.filter(isR2File);
  for(const file of pendingImageKitDeletes.slice()){
   const response=await fetch("https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/delete",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify(file)});
