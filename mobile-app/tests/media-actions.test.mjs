@@ -97,7 +97,8 @@ test('native photo handlers call gallery-save and file-share APIs', () => {
 test('native video handler validates the URL, downloads a non-empty file, and checks HTTP status', () => {
   assert.match(app, /parsed\.protocol !== 'https:'/);
   const videoHandler = app.slice(app.indexOf('const handleParishVideo'), app.indexOf('const saveParishPhoto'));
-  assert.ok(videoHandler.includes(String.raw`!/(^|\.)imagekit\.io$/.test(parsed.hostname)`), 'video URL validation accepts ImageKit hostnames');
+  assert.ok(videoHandler.includes("parsed.hostname === 'notre-dame-media-api.notredamedusecours5.workers.dev'") && videoHandler.includes(String.raw`/(^|\.)imagekit\.io$/.test(parsed.hostname)`), 'video URL validation accepts R2 and legacy ImageKit hostnames');
+  assert.ok((app.match(/parsed\.hostname === 'notre-dame-media-api\.notredamedusecours5\.workers\.dev'/g) || []).length === 4, 'notification voice, video, photo save and photo share accept the R2 host');
   assert.ok(videoHandler.includes(String.raw`parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)`), 'video extension detection uses a literal dot');
   assert.match(app, /downloadMediaWithProgress\(url, fileUri, 'Downloading parish video/);
   assert.match(app, /download\.status < 200 \|\| download\.status >= 300/);
