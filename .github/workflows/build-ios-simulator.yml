@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - migration/cloudflare-r2-media
   workflow_dispatch:
 
 concurrency:
@@ -17,10 +18,10 @@ jobs:
   build-ios:
     runs-on: macos-15
     steps:
-      - name: Checkout main branch
+      - name: Check out selected branch
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref }}
 
       - name: Prepare Firebase configuration securely
         working-directory: ios/NativeParishApp
