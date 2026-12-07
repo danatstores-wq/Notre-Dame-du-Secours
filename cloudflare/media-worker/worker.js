@@ -219,6 +219,7 @@ export default {
         }
         return new Response(object.body, { status, headers });
       }
+      if (env.ASSETS) return await env.ASSETS.fetch(request);
       return json({ error: "Not found." }, 404, origin);
     } catch (error) {
       const message = String(error?.message || "Request failed.");
