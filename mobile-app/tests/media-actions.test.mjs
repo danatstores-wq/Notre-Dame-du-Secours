@@ -144,3 +144,20 @@ test('changing a legacy parish image URL clears its stale fileId while preservin
   assert.match(fieldHandler, /else if\(input\.value!==previousValue\)entry\.fileId=""/);
   assert.match(fieldHandler, /if\(Array\.isArray\(entry\.images\)\)entry\.fileId=entry\.images\[0\]\?\.fileId\|\|""/);
 });
+
+test('replacing parish voice notes and videos queues the old R2 objects for safe deletion', () => {
+  assert.match(html, /entry\.voiceNote\?\.fileId&&entry\.voiceNote\.fileId!==uploaded\.fileId\)pendingImageKitDeletes\.push/);
+  assert.match(html, /entry\.video\?\.fileId&&entry\.video\.fileId!==uploaded\.fileId\)pendingImageKitDeletes\.push/);
+});
+
+test('replacing an announcement voice note queues its old R2 object for safe deletion', () => {
+  assert.match(html, /p\.announcements\[idx\]\.voiceNote\?\.fileId&&p\.announcements\[idx\]\.voiceNote\.fileId!==uploaded\.fileId\)pendingImageKitDeletes\.push/);
+  const deletion = html.slice(html.indexOf('panel.querySelectorAll("[data-ann-delete]")'), html.indexOf('panel.querySelector("#announcement-admin-add")'));
+  assert.match(deletion, /removed\?\.voiceNote\?\.fileId/);
+});
+
+test('safe-delete queue sends only migration R2 URLs and never deletes legacy ImageKit objects', () => {
+  const helper = html.slice(html.indexOf('async function deleteUnreferencedImageKitFiles()'), html.indexOf('const prayerAdminLabels'));
+  assert.match(helper, /parsed\.hostname==="notre-dame-media-api-r2-migration\.notredamedusecours5\.workers\.dev"/);
+  assert.doesNotMatch(helper, /imagekit\.io.*\/delete|imagekit\.io.*delete/);
+});
