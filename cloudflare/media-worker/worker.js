@@ -4,7 +4,7 @@ const PRIEST_EMAIL = "notredamedusecours5@gmail.com";
 const MAX_FILE_SIZE = { image: 8 * 1024 * 1024, audio: 20 * 1024 * 1024, video: 100 * 1024 * 1024 };
 // Complete Firestore media-bearing data map audited from index.html and firestore.rules.
 const ROOT_COLLECTIONS = ["siteContent", "prayerRequests", "users"];
-const USER_SUBCOLLECTIONS = ["notificationInbox", "devices"];
+const USER_SUBCOLLECTIONS = ["devices"];
 const PERMANENT_MEDIA_SECTIONS = new Set(["prayer", "prayers", "prayerlibrary", "prayer-library", "library"]);
 
 function corsHeaders(origin) {
@@ -95,8 +95,9 @@ async function isReferenced(key, token) {
       if (documentContainsMediaKey(document, key)) return true;
     }
   }
-  // The app's user subcollections are notificationInbox and devices. Scan every page
-  // for every user; any unreadable collection aborts deletion (fail closed).
+  // Scan every page of each user's devices subcollection. The notificationInbox is
+  // intentionally excluded: its enforced schema contains notification metadata only,
+  // and Firestore rules do not grant the priest access to other users' inboxes.
   for (const userDocument of docsByCollection.get("users")) {
     const match = String(userDocument.name || "").match(/\/documents\/users\/([^/]+)$/);
     if (!match) throw new Error("Firestore returned an unexpected user document path. File was retained.");
