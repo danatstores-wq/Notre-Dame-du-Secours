@@ -158,6 +158,6 @@ test('replacing an announcement voice note queues its old R2 object for safe del
 
 test('safe-delete queue sends only migration R2 URLs and never deletes legacy ImageKit objects', () => {
   const helper = html.slice(html.indexOf('async function deleteUnreferencedImageKitFiles()'), html.indexOf('const prayerAdminLabels'));
-  assert.match(helper, /parsed\.hostname==="notre-dame-media-api-r2-migration\.notredamedusecours5\.workers\.dev"/);
+  assert.match(helper, /new URL\(file\.url\|\|""\)\.hostname==="notre-dame-media-api-r2-migration\.notredamedusecours5\.workers\.dev"/);
   assert.doesNotMatch(helper, /imagekit\.io.*\/delete|imagekit\.io.*delete/);
 });
