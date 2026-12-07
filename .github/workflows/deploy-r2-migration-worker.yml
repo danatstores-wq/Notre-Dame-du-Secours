@@ -1,7 +1,12 @@
 name: Deploy R2 migration media Worker
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - migration/cloudflare-r2-media
+    paths:
+      - "cloudflare/media-worker/**"
+      - ".github/workflows/deploy-r2-migration-worker.yml"
 
 permissions:
   contents: read
