@@ -10,6 +10,7 @@ const root = path.resolve(here, '../..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'mobile-app/App.js'), 'utf8');
 const iosUploader = fs.readFileSync(path.join(root, 'ios/NativeParishApp/Sources/ParishImageKitUploader.swift'), 'utf8');
+const r2Worker = fs.readFileSync(path.join(root, 'cloudflare/media-worker/worker.js'), 'utf8');
 
 function getParishMediaClickHandler() {
   const marker = "document.addEventListener('click',async function(event){";
@@ -173,4 +174,19 @@ test('removing a legacy single parish photo first converts it to the tracked ima
 test('iOS announcement audio sends expiry date in the R2 contentDate field', () => {
   assert.match(iosUploader, /appendField\("contentDate",\s*expiryDate,\s*boundary:\s*boundary,\s*to:\s*&body\)/);
   assert.doesNotMatch(iosUploader, /appendField\("expiryDate"/);
+});
+
+test('R2 safe deletion scans every configured media-bearing Firestore collection and device subcollection', () => {
+  assert.match(r2Worker, /ROOT_COLLECTIONS\s*=\s*\["siteContent",\s*"prayerRequests",\s*"users"\]/);
+  assert.match(r2Worker, /USER_SUBCOLLECTIONS\s*=\s*\["devices"\]/);
+  assert.match(r2Worker, /PERMANENT_MEDIA_SECTIONS\.has\(section\)/);
+  assert.match(r2Worker, /if\s*\(await isReferenced\(key, token\)\)/);
+  assert.match(r2Worker, /Could not complete the Firestore media-reference scan/);
+});
+
+test('R2 safe deletion requires verified priest identity and fails closed on Firestore scan errors', () => {
+  assert.match(r2Worker, /user\.email !== PRIEST_EMAIL \|\| user\.emailVerified !== true \|\| user\.disabled === true/);
+  assert.match(r2Worker, /if \(!response\.ok\) throw new Error\("Could not complete the Firestore media-reference scan/);
+  assert.match(r2Worker, /await env\.MEDIA_BUCKET\.delete\(key\)/);
+  assert.match(r2Worker, /if \(await isReferenced\(key, token\)\)/);
 });
