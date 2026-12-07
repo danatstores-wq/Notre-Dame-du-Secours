@@ -137,3 +137,10 @@ test('R2 delete queue deduplicates repeated file references and requires Worker 
   assert.match(helper, /response\.status===404&&result\.reason===\"not_found\"/);
   assert.match(helper, /pendingImageKitDeletes=Array\.from\(uniqueR2Files\.values\(\)\)/);
 });
+
+test('changing a legacy parish image URL clears its stale fileId while preserving unchanged IDs', () => {
+  const fieldHandler = html.slice(html.indexOf('panel.querySelectorAll("[data-life-field]")'), html.indexOf('const del=panel.querySelector("#life-admin-delete")'));
+  assert.match(fieldHandler, /const previousValue=entry\[field\]/);
+  assert.match(fieldHandler, /else if\(input\.value!==previousValue\)entry\.fileId=""/);
+  assert.match(fieldHandler, /if\(Array\.isArray\(entry\.images\)\)entry\.fileId=entry\.images\[0\]\?\.fileId\|\|""/);
+});
