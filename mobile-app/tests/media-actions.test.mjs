@@ -161,3 +161,10 @@ test('safe-delete queue sends only migration R2 URLs and never deletes legacy Im
   assert.match(helper, /new URL\(file\.url\|\|""\)\.hostname==="notre-dame-media-api-r2-migration\.notredamedusecours5\.workers\.dev"/);
   assert.doesNotMatch(helper, /imagekit\.io.*\/delete|imagekit\.io.*delete/);
 });
+
+test('removing a legacy single parish photo first converts it to the tracked images array', () => {
+  const removal = html.slice(html.indexOf('panel.querySelectorAll("[data-life-image-delete]")'), html.indexOf('panel.querySelectorAll("[data-life-field]")'));
+  assert.match(removal, /if\(!Array\.isArray\(entry\.images\)\)entry\.images=\(entry\.image\|\|entry\.photo\)/);
+  assert.match(removal, /fileId:entry\.fileId\|\|""/);
+  assert.match(removal, /entry\.fileId=entry\.images\[0\]\?\.fileId\|\|""/);
+});
