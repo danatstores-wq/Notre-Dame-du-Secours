@@ -75,6 +75,12 @@ test('Share photo button sends the native share message and URL', async () => {
   assert.equal(button.disabled, false, 'button is re-enabled after dispatch');
 });
 
+test('removing a parish photo clears or updates the legacy fileId reference', () => {
+  const removal = html.slice(html.indexOf('panel.querySelectorAll("[data-life-image-delete]")'), html.indexOf('panel.querySelectorAll("[data-life-field]")'));
+  assert.match(removal, /entry\.fileId=entry\.images\[0\]\?\.fileId\|\|""/);
+  assert.match(html, /pendingImageKitDeletes\.push\(\{fileId:removed\.fileId,url:removed\.url\|\|""\}\)/);
+});
+
 test('Android native bridge accepts bundled-site messages and routes both video actions', () => {
   assert.match(app, /!webViewReady\.current\s*\|\|\s*\(Platform\.OS !== 'android' && !isTrustedParishUrl\(messageSource\)\)/);
   assert.match(app, /message\.type === 'DOWNLOAD_PARISH_VIDEO' \|\| message\.type === 'SHARE_PARISH_VIDEO'/);
