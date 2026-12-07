@@ -24,7 +24,7 @@ enum ParishMediaKind: Equatable {
 }
 
 enum ParishImageKitUploader {
-    private static let mediaAPI = URL(string: "https://notre-dame-media-api.notredamedusecours5.workers.dev/upload")!
+    private static let mediaAPI = URL(string: "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/upload")!
 
     static func uploadAnnouncementAudio(fileURL: URL, expiryDate: String) async throws -> [String: Any] {
         try await upload(fileURL: fileURL, kind: .audio, section: "announcements", expiryDate: expiryDate)
