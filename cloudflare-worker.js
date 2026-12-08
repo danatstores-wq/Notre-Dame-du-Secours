@@ -591,6 +591,14 @@ async function notifyContentUpdate(request, env, origin) {
     return device.token && notificationPreferenceEnabled(userPreferences, device.preferences, categories[key]);
   });
   const latestAnnouncement = key === "announcements" ? entries[0] : null;
+  const candidateVoiceUrl = latestAnnouncement?.voiceNote?.url;
+  let voiceNoteUrl = "";
+  if (typeof candidateVoiceUrl === "string") {
+    try {
+      const parsedVoiceUrl = new URL(candidateVoiceUrl);
+      if (parsedVoiceUrl.protocol === "https:") voiceNoteUrl = parsedVoiceUrl.href;
+    } catch {}
+  }
 
   const voiceBodies = {
     ar: "\u0646\u0634\u0631 \u0643\u0627\u0647\u0646 \u0627\u0644\u0631\u0639\u064A\u0629 \u0625\u0639\u0644\u0627\u0646\u0627\u064B \u062C\u062F\u064A\u062F\u0627\u064B \u064A\u062A\u0636\u0645\u0646 \u062A\u0633\u062C\u064A\u0644\u0627\u064B \u0635\u0648\u062A\u064A\u0627\u064B. \u0627\u0636\u063A\u0637 \u0644\u0644\u0627\u0633\u062A\u0645\u0627\u0639.",
