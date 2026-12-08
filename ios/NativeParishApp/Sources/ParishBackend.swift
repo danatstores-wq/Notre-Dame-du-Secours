@@ -352,18 +352,18 @@ final class ParishBackend: ObservableObject {
               JSONSerialization.isValidJSONObject(payload) else {
             throw ParishBackendError.invalidSiteContent
         }
-        try await Firestore.firestore()
-            .collection("siteContent")
-            .document(key)
-            .setData([
-                "payload": payload,
-                "updatedAt": FieldValue.serverTimestamp(),
-                "updatedBy": user.uid
-            ], merge: true)
+        let contentRef = Firestore.firestore().collection("siteContent").document(key)
+        let oldSnapshot = try await contentRef.getDocument()
+        let oldPayload = oldSnapshot.data()?["payload"] as? [String: Any] ?? [:]
+        let hasNewContent = Self.hasNewNotificationContent(previous: oldPayload, next: payload)
+        try await contentRef.setData([
+            "payload": payload,
+            "updatedAt": FieldValue.serverTimestamp(),
+            "updatedBy": user.uid
+        ], merge: true)
 
-        // Match the website: save first, then make one notification-service call
-        // for the entire content update (not one call per Mass entry/date).
-        guard ["announcements", "parishLife", "massSchedule"].contains(key) else {
+        // Notify only when content/media is newly added; edits and deletions stay silent.
+        guard ["announcements", "parishLife", "massSchedule"].contains(key), hasNewContent else {
             return .notRequired
         }
         do {
@@ -389,6 +389,24 @@ final class ParishBackend: ObservableObject {
             // Content is already saved. Do not retry automatically: that could duplicate pushes.
             return .unavailable
         }
+    }
+
+
+    private static func hasNewNotificationContent(previous: [String: Any], next: [String: Any]) -> Bool {
+        func collect(_ value: Any, into tokens: inout Set<String>) {
+            if let array = value as? [Any] { array.forEach { collect($0, into: &tokens) }; return }
+            if let object = value as? [String: Any] {
+                for (key, child) in object {
+                    if ["id", "fileId", "fileID", "url", "downloadURL", "path", "storagePath"].contains(key),
+                       let string = child as? String, !string.isEmpty { tokens.insert(key + ":" + string) }
+                    collect(child, into: &tokens)
+                }
+            }
+        }
+        var oldTokens = Set<String>(), newTokens = Set<String>()
+        collect(previous, into: &oldTokens)
+        collect(next, into: &newTokens)
+        return !newTokens.subtracting(oldTokens).isEmpty
     }
 
     func loadMyPrayerRequests() async throws -> String {
