@@ -204,8 +204,19 @@ export class R2StorageGuard {
     } while (cursor);
     return total;
   }
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    // Serialize requests in this isolate without holding the Durable Object
+    // startup/concurrency gate across slow R2 list operations.
+    this.requestQueue = Promise.resolve();
+  }
   async fetch(request) {
-    return this.state.blockConcurrencyWhile(async () => {
+    const task = this.requestQueue.then(() => this.handle(request));
+    this.requestQueue = task.then(() => undefined, () => undefined);
+    return task;
+  }
+  async handle(request) {
       try {
         if (request.method === "GET" && new URL(request.url).pathname === "/usage") {
           const usedBytes = await this.totalBytes();
@@ -267,7 +278,6 @@ export class R2StorageGuard {
       } catch (error) {
         return Response.json({ error: String(error?.message || "Storage check failed.") }, { status: 500 });
       }
-    });
   }
 }
 
