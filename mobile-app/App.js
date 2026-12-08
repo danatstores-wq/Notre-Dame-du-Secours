@@ -242,7 +242,10 @@ export default function App() {
           setSupportMultipleWindows={false}
           allowFileAccess={Platform.OS === 'android'}
           allowFileAccessFromFileURLs={Platform.OS === 'android'}
-          allowUniversalAccessFromFileURLs={false}
+          // Android serves the trusted bundled parish site from file://. Permit its
+          // CSP-restricted HTTPS API calls (including the authenticated R2 upload).
+          // The R2 Worker independently verifies the priest's Firebase ID token.
+          allowUniversalAccessFromFileURLs={Platform.OS === 'android'}
           mixedContentMode="never"
           cacheEnabled
           onShouldStartLoadWithRequest={handleNavigation}
