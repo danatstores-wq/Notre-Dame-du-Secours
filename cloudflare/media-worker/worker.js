@@ -416,6 +416,10 @@ export class R2StorageGuard {
 
 export default {
   async scheduled(controller, env, ctx) {
+    if (env.ENABLE_30_DAY_CLEANUP !== "true") {
+      console.log("Scheduled 30-day cleanup is paused. Set ENABLE_30_DAY_CLEANUP=true only after dry-run verification and explicit approval.");
+      return;
+    }
     ctx.waitUntil(runScheduledCleanup(env).then(result => {
       console.log("Scheduled 30-day cleanup completed", JSON.stringify(result));
     }).catch(error => {
