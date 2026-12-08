@@ -3235,6 +3235,44 @@ onAuthStateChanged(auth,user=>{currentUser=user;profileShell();window.parishNoti
 window.parishAuth={renderProfile:profileShell};
 if(window.__parishAuthWaitTimer){clearTimeout(window.__parishAuthWaitTimer);window.__parishAuthWaitTimer=null;}
 window.dispatchEvent(new Event("parish-auth-ready"));
+
+/* Temporary priest-only, non-destructive R2 cleanup verification. */
+onAuthStateChanged(auth, user => {
+  document.getElementById("r2-cleanup-verify-control")?.remove();
+  document.getElementById("r2-cleanup-verify-result")?.remove();
+  if (!user || user.email !== ADMIN_EMAIL || !user.emailVerified) return;
+  const button = document.createElement("button");
+  button.id = "r2-cleanup-verify-control";
+  button.type = "button";
+  button.textContent = "Verify 30-day cleanup access";
+  button.style.cssText = "position:fixed;z-index:99999;right:12px;bottom:82px;padding:11px 14px;border:1px solid #e5b657;border-radius:10px;background:#102a52;color:#fff;font:600 13px system-ui;box-shadow:0 3px 12px #0008";
+  const result = document.createElement("pre");
+  result.id = "r2-cleanup-verify-result";
+  result.style.cssText = "display:none;position:fixed;z-index:99999;left:12px;right:12px;bottom:132px;max-height:42vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #e5b657;border-radius:10px;background:#07152c;color:#fff;font:12px/1.6 monospace";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Checking…";
+    result.style.display = "block";
+    result.textContent = "Checking Firebase authentication, Firestore read access and R2 listing. No files will be deleted.";
+    try {
+      const token = await user.getIdToken(true);
+      const response = await fetch("https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/cleanup-check", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + token }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || payload.message || ("HTTP " + response.status));
+      result.textContent = JSON.stringify(payload, null, 2);
+      button.textContent = "Verification complete";
+    } catch (error) {
+      result.textContent = "Verification failed: " + (error?.message || String(error)) + "\\nNo deletion was performed.";
+      button.textContent = "Retry cleanup verification";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.body.append(button, result);
+});
 window.addEventListener("load",()=>{parishReminderRestoreBrowser();});
 window.parishCms={
  async load(key){try{const snap=await getDoc(doc(db,"siteContent",key));return snap.exists()?snap.data().payload:null;}catch(e){console.warn("Cloud content unavailable",e);return null;}}
