@@ -19,3 +19,6 @@ class_name = "R2StorageGuard"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["R2StorageGuard"]
+
+[triggers]
+crons = ["0 3 * * *"]
