@@ -21,6 +21,7 @@ struct ParishLifeAdminView: View {
     @State private var recordingURL: URL?
     @State private var recordingItemID: String?
     @State private var uploadingVoice = false
+    @State private var editingLanguage = "en"
 
     private let keys = ["groups", "activities", "galleries", "videos"]
     private var key: String { keys[tab] }
@@ -47,15 +48,16 @@ struct ParishLifeAdminView: View {
             else {
                 ForEach(items.indices, id: \.self) { index in
                     Section {
-                        TextField("\(words["name"] ?? "Title") — AR", text: localizedField(index, parent: "title", language: "ar"))
-                        TextField("\(words["name"] ?? "Title") — FR", text: localizedField(index, parent: "title", language: "fr"))
-                        TextField("\(words["name"] ?? "Title") — IT", text: localizedField(index, parent: "title", language: "it"))
-                        TextField("\(words["name"] ?? "Title") — EN", text: localizedField(index, parent: "title", language: "en"))
-                        ForEach(["AR","FR","IT","EN"], id: \.self) { code in
-                            VStack(alignment: .leading) {
-                                Text("\(words["description"] ?? "Description") — \(code)").font(.caption).foregroundStyle(.secondary)
-                                TextEditor(text: localizedField(index, parent: "description", language: code.lowercased())).frame(minHeight: 65)
-                            }
+                        Picker("Language", selection: $editingLanguage) {
+                            Text("العربية").tag("ar")
+                            Text("Français").tag("fr")
+                            Text("Italiano").tag("it")
+                            Text("English").tag("en")
+                        }
+                        TextField(words["name"] ?? "Title", text: localizedField(index, parent: "title", language: editingLanguage))
+                        VStack(alignment: .leading) {
+                            Text(words["description"] ?? "Description").font(.caption).foregroundStyle(.secondary)
+                            TextEditor(text: localizedField(index, parent: "description", language: editingLanguage)).frame(minHeight: 65)
                         }
                         if tab == 1 { TextField(words["date"] ?? "Date", text: field(index, "date")) }
                         if tab != 3 {
@@ -112,7 +114,7 @@ struct ParishLifeAdminView: View {
         .onDisappear { cancelVoiceRecording() }
         .fileImporter(isPresented: $showMediaImporter,
                       allowedContentTypes: mediaImportTarget.allowedTypes,
-                      allowsMultipleSelection: mediaImportTarget == .images) { result in
+                      allowsMultipleSelection: true) { result in
             switch result {
             case .success(let urls):
                 Task { await uploadSelectedMedia(urls) }
@@ -163,9 +165,18 @@ struct ParishLifeAdminView: View {
                         items[currentIndex]["photo"] = firstURL
                     }
                 case .video:
-                    items[currentIndex]["video"] = metadata
-                    items[currentIndex]["videoURL"] = metadata["url"] as? String ?? ""
+                    if successful == 0 {
+                        items[currentIndex]["video"] = metadata
+                        items[currentIndex]["videoURL"] = metadata["url"] as? String ?? ""
+                    } else {
+                        var newItem: [String: Any] = ["id":"parish-videos-\(UUID().uuidString)", "title":["ar":url.deletingPathExtension().lastPathComponent,"fr":url.deletingPathExtension().lastPathComponent,"it":url.deletingPathExtension().lastPathComponent,"en":url.deletingPathExtension().lastPathComponent], "description":["ar":"","fr":"","it":"","en":""], "video":metadata, "videoURL":metadata["url"] as? String ?? ""]
+                        items.append(newItem)
+                    }
                 case .audio:
+                    var voiceNotes = items[currentIndex]["voiceNotes"] as? [[String: Any]] ?? []
+                    if let legacy = items[currentIndex]["voiceNote"] as? [String: Any], voiceNotes.isEmpty { voiceNotes.append(legacy) }
+                    voiceNotes.append(metadata)
+                    items[currentIndex]["voiceNotes"] = voiceNotes
                     items[currentIndex]["voiceNote"] = metadata
                     items[currentIndex]["voiceURL"] = metadata["url"] as? String ?? ""
                 }
@@ -249,6 +260,10 @@ struct ParishLifeAdminView: View {
             guard let currentIndex = items.firstIndex(where: { ($0["id"] as? String) == itemID }) else {
                 throw ParishBackendError.invalidSiteContent
             }
+            var voiceNotes = items[currentIndex]["voiceNotes"] as? [[String: Any]] ?? []
+            if let legacy = items[currentIndex]["voiceNote"] as? [String: Any], voiceNotes.isEmpty { voiceNotes.append(legacy) }
+            voiceNotes.append(metadata)
+            items[currentIndex]["voiceNotes"] = voiceNotes
             items[currentIndex]["voiceNote"] = metadata
             items[currentIndex]["voiceURL"] = metadata["url"] as? String ?? ""
             status = words["uploaded"] ?? "Media uploaded successfully."
