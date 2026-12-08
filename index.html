@@ -2579,7 +2579,7 @@ function renderParishLifeAdmin(){
  });
  const voiceButton=panel.querySelector("#life-voice-record");
  if(voiceButton)voiceButton.addEventListener("click",async()=>{
-  try{await recordAndUploadVoiceNote(voiceButton,adminParishLifeSection,item?.date||item?.startDate||"",uploaded=>{const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error(({ar:"عنصر الرعية المحدد لم يعد موجوداً.",en:"The selected parish item no longer exists.",fr:"L’élément paroissial sélectionné n’existe plus.",it:"L’elemento parrocchiale selezionato non esiste più."})[document.documentElement.lang]||"The selected parish item no longer exists.");if(entry.voiceNote?.fileId&&entry.voiceNote.fileId!==uploaded.fileId)pendingImageKitDeletes.push({fileId:entry.voiceNote.fileId,url:entry.voiceNote.url||""});entry.voiceNote=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();});}catch(err){status(err.message||authError(err),true);}
+  try{await recordAndUploadVoiceNote(voiceButton,adminParishLifeSection,item?.date||item?.startDate||"",uploaded=>{const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error(({ar:"عنصر الرعية المحدد لم يعد موجوداً.",en:"The selected parish item no longer exists.",fr:"L’élément paroissial sélectionné n’existe plus.",it:"L’elemento parrocchiale selezionato non esiste più."})[document.documentElement.lang]||"The selected parish item no longer exists.");if(!Array.isArray(entry.voiceNotes))entry.voiceNotes=entry.voiceNote?[entry.voiceNote]:[];entry.voiceNotes.push(uploaded);editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();});}catch(err){status(err.message||authError(err),true);}
  });
  const audioPicker=panel.querySelector("#life-audio-file"),audioPickButton=panel.querySelector("#life-audio-pick");
  if(audioPickButton&&audioPicker)audioPickButton.addEventListener("click",()=>audioPicker.click());
@@ -2648,7 +2648,7 @@ function renderParishLifeAdmin(){
   const data=JSON.parse(editor.value||"{}"),removed=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);
   (removed?.images||[]).forEach(im=>{if(im?.fileId)pendingImageKitDeletes.push({fileId:im.fileId,url:im.url||""});});
   if(removed?.fileId)pendingImageKitDeletes.push({fileId:removed.fileId,url:removed.image||removed.photo||""});
-  if(removed?.voiceNote?.fileId)pendingImageKitDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingImageKitDeletes.push({fileId:a.fileId,url:a.url||""});});
+  if(removed?.voiceNote?.fileId)pendingImageKitDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingImageKitDeletes.push({fileId:a.fileId,url:a.url||""});});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingImageKitDeletes.push({fileId:a.fileId,url:a.url||""});});
   if(removed?.video?.fileId)pendingImageKitDeletes.push({fileId:removed.video.fileId,url:removed.video.url||""});
   data[adminParishLifeSection]=(data[adminParishLifeSection]||[]).filter(x=>x.id!==adminParishLifeId);adminParishLifeId=null;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();
  });
@@ -2674,7 +2674,7 @@ function renderAnnouncementsAdmin(){
    html+="<label>"+labels.title+" ("+labels[language]+")<input data-ann-row='"+i+"' data-ann-field='title"+code+"' value='"+safe(item["title"+code]||"")+"' style='width:100%;padding:9px'></label>";
    html+="<label>"+labels.body+" ("+labels[language]+")<textarea data-ann-row='"+i+"' data-ann-field='body"+code+"' rows='3' style='width:100%;padding:9px'>"+safe(item["body"+code]||"")+"</textarea></label>";
   });
-  html+=(item.voiceNote?.url?'<audio controls preload="none" src="'+safe(item.voiceNote.url)+'" style="display:block;width:100%;margin:8px 0"></audio>':'<p>'+labels.noVoiceNote+'</p>')+'<button type="button" class="feature-tab" data-ann-voice-record="'+i+'">'+labels.recordVoice+'</button><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="feature-tab" data-ann-audio-pick="'+i+'">'+labels.chooseAudio+'</button><span data-ann-audio-name="'+i+'" aria-live="polite">'+labels.noFile+'</span><input type="file" accept="audio/*" multiple data-ann-audio-file="'+i+'" hidden></div>';
+  html+=((Array.isArray(item.voiceNotes)&&item.voiceNotes.length?item.voiceNotes:item.voiceNote?[item.voiceNote]:[]).map(a=>a?.url?'<audio controls preload="none" src="'+safe(a.url)+'" style="display:block;width:100%;margin:8px 0"></audio>':'').join('')||'<p>'+labels.noVoiceNote+'</p>')+'<button type="button" class="feature-tab" data-ann-voice-record="'+i+'">'+labels.recordVoice+'</button><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="feature-tab" data-ann-audio-pick="'+i+'">'+labels.chooseAudio+'</button><span data-ann-audio-name="'+i+'" aria-live="polite">'+labels.noFile+'</span><input type="file" accept="audio/*" multiple data-ann-audio-file="'+i+'" hidden></div>';
   html+="<button class='feature-tab' type='button' data-ann-delete='"+i+"'>"+labels.remove+"</button></section>";
  });
  html+="<button class='feature-tab' type='button' id='announcement-admin-add'>"+labels.add+"</button>";
@@ -2685,7 +2685,7 @@ function renderAnnouncementsAdmin(){
  }));
  panel.querySelectorAll("[data-ann-voice-record]").forEach(button=>button.addEventListener("click",async()=>{
   const idx=Number(button.dataset.annVoiceRecord),entry=payload.announcements[idx];if(!entry)return;
-  try{await recordAndUploadVoiceNote(button,"announcements",entry.expiresOn||"",uploaded=>{const p=JSON.parse(editor.value||"{}");if(p.announcements[idx].voiceNote?.fileId&&p.announcements[idx].voiceNote.fileId!==uploaded.fileId)pendingImageKitDeletes.push({fileId:p.announcements[idx].voiceNote.fileId,url:p.announcements[idx].voiceNote.url||""});p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();});}catch(err){status(err.message||authError(err),true);}
+  try{await recordAndUploadVoiceNote(button,"announcements",entry.expiresOn||"",uploaded=>{const p=JSON.parse(editor.value||"{}");if(!Array.isArray(p.announcements[idx].voiceNotes))p.announcements[idx].voiceNotes=p.announcements[idx].voiceNote?[p.announcements[idx].voiceNote]:[];p.announcements[idx].voiceNotes.push(uploaded);editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();});}catch(err){status(err.message||authError(err),true);}
  }));
  panel.querySelectorAll("[data-ann-audio-pick]").forEach(button=>button.addEventListener("click",()=>panel.querySelector('[data-ann-audio-file="'+button.dataset.annAudioPick+'"]')?.click()));
  panel.querySelectorAll("[data-ann-audio-file]").forEach(input=>input.addEventListener("change",async e=>{
