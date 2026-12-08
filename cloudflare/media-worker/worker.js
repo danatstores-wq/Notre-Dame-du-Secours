@@ -219,6 +219,67 @@ function firestoreTimestamp(document,field) {
   if(value?.stringValue && /^\d{4}-\d{2}-\d{2}$/.test(value.stringValue)) return Date.parse(value.stringValue+"T00:00:00Z");
   return null;
 }
+
+function firestoreMapField(value,field) {
+  return value?.mapValue?.fields?.[field] || null;
+}
+function firestoreStringField(value,field) {
+  const item=firestoreMapField(value,field);
+  return item?.stringValue || "";
+}
+function dateIsPastRetention(value,now) {
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const timestamp=Date.parse(value+"T00:00:00Z");
+  return Number.isFinite(timestamp) && timestamp+RETENTION_MS<=now;
+}
+async function pruneExpiredPublishedContent(token,now) {
+  const docs=await listAllDocuments("siteContent",token);
+  let announcementsRemoved=0,parishEventsRemoved=0;
+  for(const document of docs) {
+    const docId=String(document.name||"").split("/").pop();
+    const payload=document.fields?.payload;
+    const fields=payload?.mapValue?.fields;
+    if(!fields) continue;
+    let changed=false;
+    if(docId==="announcements") {
+      const array=fields.announcements?.arrayValue;
+      if(Array.isArray(array?.values)) {
+        const kept=array.values.filter(item=>!dateIsPastRetention(firestoreStringField(item,"expiresOn"),now));
+        announcementsRemoved+=array.values.length-kept.length;
+        if(kept.length!==array.values.length) {
+          fields.announcements.arrayValue.values=kept;
+          changed=true;
+        }
+      }
+    }
+    if(docId==="parishLife") {
+      for(const section of ["activities","galleries","videos"]) {
+        const array=fields[section]?.arrayValue;
+        if(!Array.isArray(array?.values)) continue;
+        const kept=array.values.filter(item=>{
+          const eventDate=firestoreStringField(item,"date")||firestoreStringField(item,"startDate");
+          return !dateIsPastRetention(eventDate,now);
+        });
+        parishEventsRemoved+=array.values.length-kept.length;
+        if(kept.length!==array.values.length) {
+          fields[section].arrayValue.values=kept;
+          changed=true;
+        }
+      }
+    }
+    if(changed) {
+      const url="https://firestore.googleapis.com/v1/"+document.name+"?updateMask.fieldPaths=payload";
+      const response=await fetch(url,{
+        method:"PATCH",
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+        body:JSON.stringify({fields:{payload}})
+      });
+      if(!response.ok) throw new Error("Could not prune expired published content (HTTP "+response.status+"). Media cleanup stopped safely.");
+    }
+  }
+  return {announcementsRemoved,parishEventsRemoved};
+}
+
 async function deleteExpiredPrayerRequests(token,now) {
   const docs=await listAllDocuments("prayerRequests",token);
   let deleted=0;
@@ -254,9 +315,10 @@ async function cleanupExpiredR2Media(bucket,token,now) {
 }
 async function runScheduledCleanup(env) {
   const token=await firebaseAdminAccessToken(env),now=Date.now();
+  const publishedContent=await pruneExpiredPublishedContent(token,now);
   const prayerRequestsDeleted=await deleteExpiredPrayerRequests(token,now);
   const media=await cleanupExpiredR2Media(env.MEDIA_BUCKET,token,now);
-  return {prayerRequestsDeleted,media};
+  return {publishedContent,prayerRequestsDeleted,media};
 }
 
 const STORAGE_LIMIT_BYTES = 9_000_000_000;
