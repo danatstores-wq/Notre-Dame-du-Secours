@@ -228,7 +228,7 @@ function firestoreStringField(value,field) {
   return item?.stringValue || "";
 }
 function dateIsPastRetention(value,now) {
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const timestamp=Date.parse(value+"T00:00:00Z");
   return Number.isFinite(timestamp) && timestamp+RETENTION_MS<=now;
 }
