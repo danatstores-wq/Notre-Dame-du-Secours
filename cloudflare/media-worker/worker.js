@@ -296,8 +296,9 @@ async function deleteExpiredPrayerRequests(token,now) {
   return deleted;
 }
 async function cleanupExpiredR2Media(bucket,token,now) {
-  // Reuse one Firestore reference snapshot for every expired object in this run.
-  const referenceSnapshot = await loadMediaReferenceSnapshot(token);
+  // Load Firestore references lazily, only if an object is actually past retention.
+  // Reuse that single snapshot for every eligible object in this cleanup run.
+  let referenceSnapshot = null;
   let cursor;
   let scanned=0,deleted=0,retainedReferenced=0,retainedUndated=0;
   do {
@@ -310,6 +311,7 @@ async function cleanupExpiredR2Media(bucket,token,now) {
       if(!dateText || !/^\d{4}-\d{2}-\d{2}$/.test(dateText)){retainedUndated++;continue;}
       const baseDate=Date.parse(dateText+"T00:00:00Z");
       if(!Number.isFinite(baseDate) || baseDate+RETENTION_MS>now) continue;
+      if(!referenceSnapshot) referenceSnapshot=await loadMediaReferenceSnapshot(token);
       if(await isReferenced(key,token,referenceSnapshot)){retainedReferenced++;continue;}
       await bucket.delete(key);
       deleted++;
