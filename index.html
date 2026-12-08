@@ -2589,7 +2589,7 @@ function renderParishLifeAdmin(){
  if(audioPicker)audioPicker.addEventListener("change",async e=>{
   const files=Array.from(e.target.files||[]);if(!files.length)return;
   try{const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error("The selected parish item no longer exists.");if(!Array.isArray(entry.voiceNotes))entry.voiceNotes=entry.voiceNote?[entry.voiceNote]:[];
-   for(let n=0;n<files.length;n++){panel.querySelector("#life-audio-name").textContent=files[n].name+" ("+(n+1)+"/"+files.length+")";status("Uploading audio "+(n+1)+" of "+files.length+"…");entry.voiceNotes.push(await uploadMediaToImageKit(files[n],adminParishLifeSection,entry.date||entry.startDate||"","audio"));}
+   for(let n=0;n<files.length;n++){panel.querySelector("#life-audio-name").textContent=files[n].name+" ("+(n+1)+"/"+files.length+")";status("Uploading audio "+(n+1)+" of "+files.length+"…");entry.voiceNotes.push(await uploadParishMedia(files[n],adminParishLifeSection,entry.date||entry.startDate||"","audio"));}
    editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status("All audio files uploaded. Select Save Changes to publish them.");
   }catch(err){status(err.message||authError(err),true);}finally{e.target.value="";}
  });
@@ -2603,9 +2603,9 @@ function renderParishLifeAdmin(){
    for(let n=0;n<files.length;n++){
     const state=uploadList?.querySelector('[data-video-upload-state="'+n+'"]');if(state)state.textContent="Uploading…";
     status("Uploading video "+(n+1)+" of "+files.length+"…");
-    const uploaded=await uploadMediaToImageKit(files[n],"videos",base.date||base.startDate||"","video");
+    const uploaded=await uploadParishMedia(files[n],"videos",base.date||base.startDate||"","video");
     const entry=n===0?base:{...base,id:"parish-video-"+Date.now()+"-"+n,title:{ar:files[n].name,fr:files[n].name,it:files[n].name,en:files[n].name},description:{ar:"",fr:"",it:"",en:""},video:null};
-    if(entry.video?.fileId&&entry.video.fileId!==uploaded.fileId)pendingImageKitDeletes.push({fileId:entry.video.fileId,url:entry.video.url||""});
+    if(entry.video?.fileId&&entry.video.fileId!==uploaded.fileId)pendingMediaDeletes.push({fileId:entry.video.fileId,url:entry.video.url||""});
     entry.video=uploaded;if(n>0)list.push(entry);if(state)state.textContent="Uploaded ✓";
    }
    data.videos=list;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status("All "+files.length+" videos uploaded as separate entries. Select Save Changes to publish them.");
@@ -2621,7 +2621,7 @@ function renderParishLifeAdmin(){
    if(!Array.isArray(entry.images))entry.images=(entry.image||entry.photo)?[{url:entry.image||entry.photo,fileId:entry.fileId||"",name:"Existing photo"}]:[];
    for(let n=0;n<files.length;n++){
     status(({ar:"جارٍ تحميل الصورة "+(n+1)+" من أصل "+files.length+"…",en:"Uploading photo "+(n+1)+" of "+files.length+"…",fr:"Téléversement de la photo "+(n+1)+" sur "+files.length+"…",it:"Caricamento della foto "+(n+1)+" di "+files.length+"…"})[document.documentElement.lang]||("Uploading photo "+(n+1)+" of "+files.length+"…"));
-    const upload=await uploadImageToImageKit(files[n],adminParishLifeSection,entry.date||entry.startDate||"");
+    const upload=await uploadParishImage(files[n],adminParishLifeSection,entry.date||entry.startDate||"");
     entry.images.push(upload);
    }
    entry.image=entry.images[0]?.url||"";entry.photo=entry.image;
@@ -2635,7 +2635,7 @@ function renderParishLifeAdmin(){
   if(!Array.isArray(entry.images))entry.images=(entry.image||entry.photo)?[{url:entry.image||entry.photo,fileId:entry.fileId||"",name:"Existing photo"}]:[];
   if(!entry.images.length)return;
   const removed=entry.images.splice(Number(button.dataset.lifeImageDelete),1)[0];
-  if(removed?.fileId)pendingImageKitDeletes.push({fileId:removed.fileId,url:removed.url||""});
+  if(removed?.fileId)pendingMediaDeletes.push({fileId:removed.fileId,url:removed.url||""});
   entry.image=entry.images[0]?.url||"";entry.photo=entry.image;entry.fileId=entry.images[0]?.fileId||"";
   editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();
  }));
@@ -2658,10 +2658,10 @@ function renderParishLifeAdmin(){
  const del=panel.querySelector("#life-admin-delete");if(del)del.addEventListener("click",()=>{
   if(!window.confirm(labels.confirm))return;
   const data=JSON.parse(editor.value||"{}"),removed=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);
-  (removed?.images||[]).forEach(im=>{if(im?.fileId)pendingImageKitDeletes.push({fileId:im.fileId,url:im.url||""});});
-  if(removed?.fileId)pendingImageKitDeletes.push({fileId:removed.fileId,url:removed.image||removed.photo||""});
-  if(removed?.voiceNote?.fileId)pendingImageKitDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingImageKitDeletes.push({fileId:a.fileId,url:a.url||""});});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingImageKitDeletes.push({fileId:a.fileId,url:a.url||""});});
-  if(removed?.video?.fileId)pendingImageKitDeletes.push({fileId:removed.video.fileId,url:removed.video.url||""});
+  (removed?.images||[]).forEach(im=>{if(im?.fileId)pendingMediaDeletes.push({fileId:im.fileId,url:im.url||""});});
+  if(removed?.fileId)pendingMediaDeletes.push({fileId:removed.fileId,url:removed.image||removed.photo||""});
+  if(removed?.voiceNote?.fileId)pendingMediaDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingMediaDeletes.push({fileId:a.fileId,url:a.url||""});});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingMediaDeletes.push({fileId:a.fileId,url:a.url||""});});
+  if(removed?.video?.fileId)pendingMediaDeletes.push({fileId:removed.video.fileId,url:removed.video.url||""});
   data[adminParishLifeSection]=(data[adminParishLifeSection]||[]).filter(x=>x.id!==adminParishLifeId);adminParishLifeId=null;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();
  });
 }
@@ -2705,13 +2705,13 @@ function renderAnnouncementsAdmin(){
  panel.querySelectorAll("[data-ann-audio-file]").forEach(input=>input.addEventListener("change",async e=>{
   const idx=Number(input.dataset.annAudioFile),files=Array.from(e.target.files||[]),name=panel.querySelector('[data-ann-audio-name="'+idx+'"]');if(!files.length)return;
   try{const p=JSON.parse(editor.value||"{}"),entry=p.announcements[idx];if(!entry)throw new Error("The selected announcement no longer exists.");if(!Array.isArray(entry.voiceNotes))entry.voiceNotes=entry.voiceNote?[entry.voiceNote]:[];
-   for(let n=0;n<files.length;n++){if(name)name.textContent=files[n].name+" ("+(n+1)+"/"+files.length+")";status("Uploading audio "+(n+1)+" of "+files.length+"…");entry.voiceNotes.push(await uploadMediaToImageKit(files[n],"announcements",entry.expiresOn||"","audio"));}
+   for(let n=0;n<files.length;n++){if(name)name.textContent=files[n].name+" ("+(n+1)+"/"+files.length+")";status("Uploading audio "+(n+1)+" of "+files.length+"…");entry.voiceNotes.push(await uploadParishMedia(files[n],"announcements",entry.expiresOn||"","audio"));}
    editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();status("All audio files uploaded. Select Save Changes to publish them.");
   }catch(err){status(err.message||authError(err),true);}finally{e.target.value="";}
  }));
  panel.querySelectorAll("[data-ann-delete]").forEach(button=>button.addEventListener("click",()=>{
   const p=JSON.parse(editor.value||"{}"),removed=p.announcements[Number(button.dataset.annDelete)];
-  if(removed?.voiceNote?.fileId)pendingImageKitDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingImageKitDeletes.push({fileId:a.fileId,url:a.url||""});});
+  if(removed?.voiceNote?.fileId)pendingMediaDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingMediaDeletes.push({fileId:a.fileId,url:a.url||""});});
   p.announcements.splice(Number(button.dataset.annDelete),1);editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();
  }));
  panel.querySelector("#announcement-admin-add").addEventListener("click",()=>{
@@ -2850,9 +2850,9 @@ async function saveCmsEditor(){
    try{const idToken=await currentUser.getIdToken();const response=await fetch(PARISH_PUSH_API+"/notify-content",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify({key})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||("Notification service returned HTTP "+response.status));if(result.sent>0)status(lang().saved+" "+({ar:"تم إرسال إشعارات الهاتف: ",en:"Phone notifications sent: ",fr:"Notifications envoyées aux téléphones : ",it:"Notifiche inviate ai telefoni: "}[document.documentElement.lang]||"Phone notifications sent: ")+result.sent+(result.failed?({ar:"، وفشل إرسال بعضها.",en:", some failed.",fr:", certaines ont échoué.",it:", alcune non sono riuscite."}[document.documentElement.lang]||", some failed."):"")+(result.pendingApple?({ar:" إعداد إشعارات iPhone لا يزال قيد الانتظار.",en:" iPhone notification setup is still pending.",fr:" La configuration des notifications iPhone est en attente.",it:" La configurazione delle notifiche iPhone è in attesa."}[document.documentElement.lang]||" iPhone setup is pending."):""));else if(result.failed>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة مؤهلة، لكن فشل إرسال الإشعار إلى ",en:"Eligible devices were found, but notification delivery failed for ",fr:"Des appareils éligibles ont été trouvés, mais l’envoi a échoué pour ",it:"Sono stati trovati dispositivi idonei, ma l’invio è fallito per "}[document.documentElement.lang]||"Eligible devices were found, but notification delivery failed for ")+result.failed+ " ("+(result.eligibleDevices||0)+" eligible / "+(result.registeredDevices||0)+" registered)."+(result.deliveryError?(" Error: "+result.deliveryError):""),true);else if(result.pendingApple>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة iPhone، لكن إعداد إرسال إشعارات Apple غير مكتمل.",en:"iPhone devices were found, but Apple push notification setup is incomplete.",fr:"Des iPhone ont été trouvés, mais la configuration des notifications Apple est incomplète.",it:"Sono stati trovati iPhone, ma la configurazione delle notifiche Apple è incompleta."}[document.documentElement.lang]||"iPhone devices were found, but Apple push notification setup is incomplete."));else status(lang().saved+" "+({ar:"الأجهزة المسجلة: ",en:"Registered devices: ",fr:"Appareils enregistrés : ",it:"Dispositivi registrati: "}[document.documentElement.lang]||"Registered devices: ")+(result.registeredDevices||0)+"؛ "+({ar:"الأجهزة المؤهلة: ",en:"eligible: ",fr:"éligibles : ",it:"idonei: "}[document.documentElement.lang]||"eligible: ")+(result.eligibleDevices||0)+". "+({ar:"تحقق من تفعيل فئة هذا الإشعار في إعدادات الهاتف.",en:"Check that this notification category is enabled in the phone settings.",fr:"Vérifiez que cette catégorie de notification est activée sur le téléphone.",it:"Verifica che questa categoria di notifica sia attiva nelle impostazioni del telefono."}[document.documentElement.lang]||"Check that this notification category is enabled in the phone settings."));}
    catch(notificationError){console.error("Parish notification delivery failed:",notificationError);const networkFailure=notificationError instanceof TypeError||/failed to fetch|networkerror|load failed/i.test(String(notificationError?.message||""));const detail=networkFailure?({ar:"تعذّر الاتصال بخدمة الإشعارات (قد يكون السبب اتصال الشبكة أو CORS أو توقف الخادم). المحتوى محفوظ ومنشور؛ لم تتم إعادة محاولة الإرسال لتجنب إشعار مكرر.",en:"Could not reach the notification service (possible network, CORS, or Worker outage). Content is saved and published; no automatic retry was made to avoid duplicate notifications.",fr:"Impossible de joindre le service de notifications (réseau, CORS ou Worker indisponible possible). Le contenu est enregistré et publié; aucune nouvelle tentative automatique pour éviter les doublons.",it:"Impossibile raggiungere il servizio notifiche (possibile rete, CORS o Worker non disponibile). Il contenuto è salvato e pubblicato; nessun nuovo tentativo automatico per evitare duplicati."}[document.documentElement.lang]||"Notification service unreachable (network/CORS/Worker issue possible). Content is saved and published; no automatic retry to avoid duplicates."):String(notificationError?.message||"Unknown notification error").slice(0,220);status(lang().saved+" "+({ar:"تم نشر المحتوى، لكن فشل إرسال الإشعارات: ",en:"Content was published, but notification delivery failed: ",fr:"Le contenu a été publié, mais l’envoi des notifications a échoué : ",it:"Il contenuto è stato pubblicato, ma l’invio delle notifiche non è riuscito: "}[document.documentElement.lang]||"Content was published, but notification delivery failed: ")+detail,true);}
   }
-  if((key==="parishLife"||key==="announcements")&&pendingImageKitDeletes.length){
+  if((key==="parishLife"||key==="announcements")&&pendingMediaDeletes.length){
    try{
-    await deleteUnreferencedImageKitFiles();
+    await deleteUnreferencedR2Media();
     status(lang().saved+" "+({ar:"تم حذف الوسائط غير المستخدمة بأمان.",en:"Unreferenced R2 media was safely deleted.",fr:"Les médias R2 non référencés ont été supprimés en toute sécurité.",it:"I media R2 non referenziati sono stati eliminati in sicurezza."}[document.documentElement.lang]||"Unreferenced R2 media was safely deleted."));
    }catch(deleteErr){
     status(({ar:"تم حفظ المحتوى، لكن تعذّر حذف بعض الملفات بأمان؛ تم الاحتفاظ بها.",en:"Content was saved, but some media could not be safely deleted and was retained.",fr:"Le contenu a été enregistré, mais certains médias n’ont pas pu être supprimés en toute sécurité et ont été conservés.",it:"Il contenuto è stato salvato, ma alcuni media non sono stati eliminati in sicurezza e sono stati conservati."}[document.documentElement.lang]||"Content was saved, but some media could not be safely deleted and was retained."),true);
@@ -2886,8 +2886,8 @@ async function refreshR2StorageStatus(){
  }catch(error){panel.textContent="Storage status unavailable: "+String(error?.message||error);}
 }
 const PARISH_PUSH_API="https://notre-dame-du-secours-api.notredamedusecours5.workers.dev";
-let pendingImageKitDeletes=[];
-async function uploadMediaToImageKit(file,section,dateValue,kind){
+let pendingMediaDeletes=[];
+async function uploadParishMedia(file,section,dateValue,kind){
  const user=auth.currentUser;if(user){await user.reload();currentUser=auth.currentUser;}
  if(!isAdmin(currentUser))throw new Error("Sign in with the verified parish priest account to upload media.");
  const limits={image:8*1024*1024,audio:20*1024*1024,video:100*1024*1024};
@@ -2900,8 +2900,8 @@ async function uploadMediaToImageKit(file,section,dateValue,kind){
  refreshR2StorageStatus();
  return {url:data.url,fileId:data.fileId,name:data.name||file.name,type:data.type||kind,mimeType:data.mimeType||file.type||""};
 }
-async function uploadImageToImageKit(file,section,dateValue){return uploadMediaToImageKit(file,section,dateValue,"image");}
-async function uploadVoiceNoteToImageKit(blob,section,dateValue){const mimeType=blob.type||"audio/webm",extension=mimeType.includes("mp4")?"m4a":mimeType.includes("ogg")?"ogg":"webm";return uploadMediaToImageKit(new File([blob],"voice-note-"+Date.now()+"."+extension,{type:mimeType}),section,dateValue,"audio");}
+async function uploadParishImage(file,section,dateValue){return uploadParishMedia(file,section,dateValue,"image");}
+async function uploadParishVoiceNote(blob,section,dateValue){const mimeType=blob.type||"audio/webm",extension=mimeType.includes("mp4")?"m4a":mimeType.includes("ogg")?"ogg":"webm";return uploadParishMedia(new File([blob],"voice-note-"+Date.now()+"."+extension,{type:mimeType}),section,dateValue,"audio");}
 async function ensureNativeMicrophonePermission(){
  if(!window.ReactNativeWebView)return true;
  const requestId="mic-"+Date.now()+"-"+Math.random().toString(36).slice(2);
@@ -3145,7 +3145,7 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
    try{
     const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
     if(!blob.size)throw new Error(voiceUiText("empty"));
-    const uploaded=await uploadVoiceNoteToImageKit(blob,section,dateValue);
+    const uploaded=await uploadParishVoiceNote(blob,section,dateValue);
     await onUploaded(uploaded);
     button.textContent=voiceUiText("uploaded");
     status(voiceUiText("uploaded"));
@@ -3173,28 +3173,28 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
   throw error;
  }
 }
-async function deleteUnreferencedImageKitFiles(){
- if(!pendingImageKitDeletes.length||!isAdmin(currentUser))return;
- const idToken=await currentUser.getIdToken(true),queue=pendingImageKitDeletes.slice();
+async function deleteUnreferencedR2Media(){
+ if(!pendingMediaDeletes.length||!isAdmin(currentUser))return;
+ const idToken=await currentUser.getIdToken(true),queue=pendingMediaDeletes.slice();
  const isR2File=file=>{try{return new URL(file.url||"").hostname==="notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev";}catch{return false;}};
- // Keep legacy ImageKit objects untouched and collapse duplicate references to one R2 delete.
+ // Deduplicate R2 objects before issuing safe deletes.
  const uniqueR2Files=new Map();
  for(const file of queue){
   if(!isR2File(file))continue;
   const identity=String(file.fileId||file.url||"");
   if(identity&&!uniqueR2Files.has(identity))uniqueR2Files.set(identity,file);
  }
- pendingImageKitDeletes=Array.from(uniqueR2Files.values());
- for(const file of pendingImageKitDeletes.slice()){
+ pendingMediaDeletes=Array.from(uniqueR2Files.values());
+ for(const file of pendingMediaDeletes.slice()){
   const response=await fetch("https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/delete",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify(file)});
   const result=await response.json().catch(()=>({}));
   // A prior duplicate/attempt may already have removed the object; that is an idempotent success.
   if(response.status===404&&result.reason==="not_found"){
-   pendingImageKitDeletes=pendingImageKitDeletes.filter(x=>x.fileId!==file.fileId);
+   pendingMediaDeletes=pendingMediaDeletes.filter(x=>x.fileId!==file.fileId);
    continue;
   }
   if(!response.ok||result.deleted!==true)throw new Error(result.message||result.error||"R2 safe deletion was not confirmed ("+response.status+").");
-  pendingImageKitDeletes=pendingImageKitDeletes.filter(x=>x.fileId!==file.fileId);
+  pendingMediaDeletes=pendingMediaDeletes.filter(x=>x.fileId!==file.fileId);
  }
 }
 
