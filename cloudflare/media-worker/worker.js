@@ -438,14 +438,6 @@ export class R2StorageGuard {
 
 export default {
   async scheduled(controller, env, ctx) {
-    if (env.ENABLE_30_DAY_CLEANUP !== "true") {
-      ctx.waitUntil(verifyCleanupAccess(env).then(result => {
-        console.log("R2 cleanup access verification passed; deletion remains disabled", JSON.stringify(result));
-      }).catch(error => {
-        console.error("R2 cleanup access verification failed; deletion remains disabled", String(error?.message || error));
-      }));
-      return;
-    }
     ctx.waitUntil(runScheduledCleanup(env).then(result => {
       console.log("Scheduled 30-day cleanup completed", JSON.stringify(result));
     }).catch(error => {
