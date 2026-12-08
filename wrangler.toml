@@ -10,5 +10,3 @@ class_name = "NotificationBadgeCounter"
 tag = "v1"
 new_sqlite_classes = ["NotificationBadgeCounter"]
 
-[triggers]
-crons = ["0 3 * * *"]

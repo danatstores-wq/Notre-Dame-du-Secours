@@ -97,7 +97,7 @@ async function isReferenced(key, token) {
   // Scan every page of each user's devices subcollection. notificationInbox is
   // intentionally excluded because Firestore rules allow owners, not the priest, to read
   // other users' inboxes. The current notification Worker writes only routing fields and
-  // (for legacy announcements) ImageKit voice-note URLs there, never R2 object keys.
+  // notificationInbox stores routing data, never R2 object keys.
   for (const userDocument of docsByCollection.get("users")) {
     const match = String(userDocument.name || "").match(/\/documents\/users\/([^/]+)$/);
     if (!match) throw new Error("Firestore returned an unexpected user document path. File was retained.");
