@@ -193,6 +193,8 @@ export class R2StorageGuard {
   constructor(state, env) {
     this.state = state;
     this.env = env;
+    // Serialize requests without holding the DO startup gate across R2 scans.
+    this.requestQueue = Promise.resolve();
   }
   async totalBytes() {
     let total = 0;
@@ -203,13 +205,6 @@ export class R2StorageGuard {
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
     return total;
-  }
-  constructor(state, env) {
-    this.state = state;
-    this.env = env;
-    // Serialize requests in this isolate without holding the Durable Object
-    // startup/concurrency gate across slow R2 list operations.
-    this.requestQueue = Promise.resolve();
   }
   async fetch(request) {
     const task = this.requestQueue.then(() => this.handle(request));
