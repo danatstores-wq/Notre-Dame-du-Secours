@@ -3,7 +3,6 @@ const PROJECT_ID = "notre-dame-du-secours";
 const PRIEST_EMAIL = "notredamedusecours5@gmail.com";
 // Complete Firestore media-bearing data map audited from index.html and firestore.rules.
 const ROOT_COLLECTIONS = ["siteContent", "prayerRequests", "users"];
-const USER_SUBCOLLECTIONS = ["devices"];
 const PERMANENT_MEDIA_SECTIONS = new Set(["prayer", "prayers", "prayerlibrary", "prayer-library", "library"]);
 
 function corsHeaders(origin) {
@@ -94,21 +93,10 @@ async function isReferenced(key, token) {
       if (documentContainsMediaKey(document, key)) return true;
     }
   }
-  // Scan every page of each user's devices subcollection. notificationInbox is
-  // intentionally excluded because Firestore rules allow owners, not the priest, to read
-  // other users' inboxes. The current notification Worker writes only routing fields and
-  // (for legacy announcements) ImageKit voice-note URLs there, never R2 object keys.
-  for (const userDocument of docsByCollection.get("users")) {
-    const match = String(userDocument.name || "").match(/\/documents\/users\/([^/]+)$/);
-    if (!match) throw new Error("Firestore returned an unexpected user document path. File was retained.");
-    const uid = match[1];
-    for (const subcollection of USER_SUBCOLLECTIONS) {
-      const nested = await listAllDocuments("users/" + encodeURIComponent(uid) + "/" + subcollection, token);
-      for (const document of nested) {
-        if (documentContainsMediaKey(document, key)) return true;
-      }
-    }
-  }
+  // User device documents contain push-registration data, not R2 media references.
+  // The notification Worker stores routing fields and legacy ImageKit voice-note URLs
+  // in notification inboxes; neither device records nor inbox records contain R2 object keys.
+  // Excluding those subcollections avoids one Firestore collection scan per user per media check.
   return false;
 }
 async function upload(request, env) {
@@ -160,8 +148,9 @@ async function deleteMedia(request, env) {
   }
   const object = await env.MEDIA_BUCKET.head(key);
   if (!object) return json({ deleted: false, retained: true, reason: "not_found", message: "Media object was not found; nothing was deleted." }, 404, request.headers.get("Origin") || "");
-  // Require a complete scan of all configured media-bearing collections and users'
-  // devices subcollections. Any Firestore error aborts deletion.
+  // Require a complete scan of all configured media-bearing root collections.
+  // Device subcollections are excluded because they do not store R2 media references.
+  // Any Firestore error aborts deletion.
   if (await isReferenced(key, token)) {
     return json({ deleted: false, retained: true, reason: "referenced", message: "This media is still referenced by parish content and was retained." }, 409, request.headers.get("Origin") || "");
   }
