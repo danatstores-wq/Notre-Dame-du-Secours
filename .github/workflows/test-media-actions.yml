@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - fix/android-media-actions
+      - migration/cloudflare-r2-media
     paths:
       - "index.html"
       - "mobile-app/App.js"

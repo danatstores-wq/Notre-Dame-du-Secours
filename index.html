@@ -6,7 +6,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://danatstores-wq.github.io https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com https://raw.githubusercontent.com https://litcal.johnromanodorazio.com https://olm.org.lb https://notre-dame-du-secours-api.notredamedusecours5.workers.dev https://falling-mountain-620d.notredamedusecours5.workers.dev https://upload.imagekit.io; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://danatstores-wq.github.io https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com https://raw.githubusercontent.com https://litcal.johnromanodorazio.com https://olm.org.lb https://notre-dame-du-secours-api.notredamedusecours5.workers.dev https://falling-mountain-620d.notredamedusecours5.workers.dev https://notre-dame-media-api.notredamedusecours5.workers.dev https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <script>
     (function () {
       var ua = navigator.userAgent || "";
@@ -2579,19 +2579,19 @@ function renderParishLifeAdmin(){
  });
  const voiceButton=panel.querySelector("#life-voice-record");
  if(voiceButton)voiceButton.addEventListener("click",async()=>{
-  try{await recordAndUploadVoiceNote(voiceButton,adminParishLifeSection,item?.date||item?.startDate||"",uploaded=>{const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error(({ar:"عنصر الرعية المحدد لم يعد موجوداً.",en:"The selected parish item no longer exists.",fr:"L’élément paroissial sélectionné n’existe plus.",it:"L’elemento parrocchiale selezionato non esiste più."})[document.documentElement.lang]||"The selected parish item no longer exists.");entry.voiceNote=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();});}catch(err){status(err.message||authError(err),true);}
+  try{await recordAndUploadVoiceNote(voiceButton,adminParishLifeSection,item?.date||item?.startDate||"",uploaded=>{const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error(({ar:"عنصر الرعية المحدد لم يعد موجوداً.",en:"The selected parish item no longer exists.",fr:"L’élément paroissial sélectionné n’existe plus.",it:"L’elemento parrocchiale selezionato non esiste più."})[document.documentElement.lang]||"The selected parish item no longer exists.");if(entry.voiceNote?.fileId&&entry.voiceNote.fileId!==uploaded.fileId)pendingImageKitDeletes.push({fileId:entry.voiceNote.fileId,url:entry.voiceNote.url||""});entry.voiceNote=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();});}catch(err){status(err.message||authError(err),true);}
  });
  const audioPicker=panel.querySelector("#life-audio-file"),audioPickButton=panel.querySelector("#life-audio-pick");
  if(audioPickButton&&audioPicker)audioPickButton.addEventListener("click",()=>audioPicker.click());
  if(audioPicker)audioPicker.addEventListener("change",async e=>{
   const f=e.target.files?.[0];panel.querySelector("#life-audio-name").textContent=f?.name||labels.noFile;if(!f)return;
-  try{const uploaded=await uploadMediaToImageKit(f,adminParishLifeSection,item?.date||item?.startDate||"","audio");const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error(({ar:"عنصر الرعية المحدد لم يعد موجوداً.",en:"The selected parish item no longer exists.",fr:"L’élément paroissial sélectionné n’existe plus.",it:"L’elemento parrocchiale selezionato non esiste più."})[document.documentElement.lang]||"The selected parish item no longer exists.");entry.voiceNote=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status(voiceUiText("uploaded"));}catch(err){status(err.message||authError(err),true);}
+  try{const uploaded=await uploadMediaToImageKit(f,adminParishLifeSection,item?.date||item?.startDate||"","audio");const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error(({ar:"عنصر الرعية المحدد لم يعد موجوداً.",en:"The selected parish item no longer exists.",fr:"L’élément paroissial sélectionné n’existe plus.",it:"L’elemento parrocchiale selezionato non esiste più."})[document.documentElement.lang]||"The selected parish item no longer exists.");if(entry.voiceNote?.fileId&&entry.voiceNote.fileId!==uploaded.fileId)pendingImageKitDeletes.push({fileId:entry.voiceNote.fileId,url:entry.voiceNote.url||""});entry.voiceNote=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status(voiceUiText("uploaded"));}catch(err){status(err.message||authError(err),true);}
  });
  const videoPicker=panel.querySelector("#life-video-file"),videoPickButton=panel.querySelector("#life-video-pick");
  if(videoPickButton&&videoPicker)videoPickButton.addEventListener("click",()=>videoPicker.click());
  if(videoPicker)videoPicker.addEventListener("change",async e=>{
   const f=e.target.files?.[0];panel.querySelector("#life-video-name").textContent=f?.name||labels.noFile;if(!f)return;
-  try{status(({ar:"جارٍ تحميل الفيديو…",en:"Uploading video…",fr:"Téléversement de la vidéo…",it:"Caricamento del video…"})[document.documentElement.lang]||"Uploading video…");const uploaded=await uploadMediaToImageKit(f,"videos",item?.date||item?.startDate||"","video");const data=JSON.parse(editor.value||"{}"),entry=(data.videos||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error(({ar:"عنصر الفيديو المحدد لم يعد موجوداً.",en:"The selected video item no longer exists.",fr:"L’élément vidéo sélectionné n’existe plus.",it:"L’elemento video selezionato non esiste più."})[document.documentElement.lang]||"The selected video item no longer exists.");entry.video=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status(({ar:"تم تحميل الفيديو. اضغط «حفظ التغييرات» لنشره.",en:"Video uploaded. Select Save Changes to publish it.",fr:"Vidéo téléversée. Sélectionnez « Enregistrer les modifications » pour la publier.",it:"Video caricato. Seleziona « Salva modifiche » per pubblicarlo."})[document.documentElement.lang]||"Video uploaded. Select Save Changes to publish it.");}catch(err){status(err.message||authError(err),true);}
+  try{status(({ar:"جارٍ تحميل الفيديو…",en:"Uploading video…",fr:"Téléversement de la vidéo…",it:"Caricamento del video…"})[document.documentElement.lang]||"Uploading video…");const uploaded=await uploadMediaToImageKit(f,"videos",item?.date||item?.startDate||"","video");const data=JSON.parse(editor.value||"{}"),entry=(data.videos||[]).find(x=>x.id===adminParishLifeId);if(!entry)throw new Error(({ar:"عنصر الفيديو المحدد لم يعد موجوداً.",en:"The selected video item no longer exists.",fr:"L’élément vidéo sélectionné n’existe plus.",it:"L’elemento video selezionato non esiste più."})[document.documentElement.lang]||"The selected video item no longer exists.");if(entry.video?.fileId&&entry.video.fileId!==uploaded.fileId)pendingImageKitDeletes.push({fileId:entry.video.fileId,url:entry.video.url||""});entry.video=uploaded;editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();status(({ar:"تم تحميل الفيديو. اضغط «حفظ التغييرات» لنشره.",en:"Video uploaded. Select Save Changes to publish it.",fr:"Vidéo téléversée. Sélectionnez « Enregistrer les modifications » pour la publier.",it:"Video caricato. Seleziona « Salva modifiche » per pubblicarlo."})[document.documentElement.lang]||"Video uploaded. Select Save Changes to publish it.");}catch(err){status(err.message||authError(err),true);}
  });
  const imagePicker=panel.querySelector("#life-image-file");
  if(imagePicker)imagePicker.addEventListener("change",async e=>{
@@ -2613,10 +2613,12 @@ function renderParishLifeAdmin(){
  });
  panel.querySelectorAll("[data-life-image-delete]").forEach(button=>button.addEventListener("click",()=>{
   const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);
-  if(!entry||!Array.isArray(entry.images))return;
+  if(!entry)return;
+  if(!Array.isArray(entry.images))entry.images=(entry.image||entry.photo)?[{url:entry.image||entry.photo,fileId:entry.fileId||"",name:"Existing photo"}]:[];
+  if(!entry.images.length)return;
   const removed=entry.images.splice(Number(button.dataset.lifeImageDelete),1)[0];
   if(removed?.fileId)pendingImageKitDeletes.push({fileId:removed.fileId,url:removed.url||""});
-  entry.image=entry.images[0]?.url||"";entry.photo=entry.image;
+  entry.image=entry.images[0]?.url||"";entry.photo=entry.image;entry.fileId=entry.images[0]?.fileId||"";
   editor.value=JSON.stringify(data,null,2);renderParishLifeAdmin();
  }));
 
@@ -2624,7 +2626,15 @@ function renderParishLifeAdmin(){
   const data=JSON.parse(editor.value||"{}"),entry=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);if(!entry)return;
   const field=input.dataset.lifeField;
   if(field==="title"||field==="description"){entry[field]=entry[field]&&typeof entry[field]==="object"?entry[field]:{};entry[field][input.dataset.lifeLang]=input.value;}
-  else {entry[field]=input.value;if(field==="image")entry.photo=input.value;}
+  else {
+   const previousValue=entry[field];
+   entry[field]=input.value;
+   if(field==="image"){
+    entry.photo=input.value;
+    if(Array.isArray(entry.images))entry.fileId=entry.images[0]?.fileId||"";
+    else if(input.value!==previousValue)entry.fileId="";
+   }
+  }
   editor.value=JSON.stringify(data,null,2);
  }));
  const del=panel.querySelector("#life-admin-delete");if(del)del.addEventListener("click",()=>{
@@ -2669,12 +2679,12 @@ function renderAnnouncementsAdmin(){
  }));
  panel.querySelectorAll("[data-ann-voice-record]").forEach(button=>button.addEventListener("click",async()=>{
   const idx=Number(button.dataset.annVoiceRecord),entry=payload.announcements[idx];if(!entry)return;
-  try{await recordAndUploadVoiceNote(button,"announcements",entry.expiresOn||"",uploaded=>{const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();});}catch(err){status(err.message||authError(err),true);}
+  try{await recordAndUploadVoiceNote(button,"announcements",entry.expiresOn||"",uploaded=>{const p=JSON.parse(editor.value||"{}");if(p.announcements[idx].voiceNote?.fileId&&p.announcements[idx].voiceNote.fileId!==uploaded.fileId)pendingImageKitDeletes.push({fileId:p.announcements[idx].voiceNote.fileId,url:p.announcements[idx].voiceNote.url||""});p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();});}catch(err){status(err.message||authError(err),true);}
  }));
  panel.querySelectorAll("[data-ann-audio-pick]").forEach(button=>button.addEventListener("click",()=>panel.querySelector('[data-ann-audio-file="'+button.dataset.annAudioPick+'"]')?.click()));
  panel.querySelectorAll("[data-ann-audio-file]").forEach(input=>input.addEventListener("change",async e=>{
   const idx=Number(input.dataset.annAudioFile),f=e.target.files?.[0],name=panel.querySelector('[data-ann-audio-name="'+idx+'"]');if(name)name.textContent=f?.name||labels.noFile;if(!f)return;
-  try{const uploaded=await uploadMediaToImageKit(f,"announcements",payload.announcements[idx]?.expiresOn||"","audio");const p=JSON.parse(editor.value||"{}");p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();status(labels.voiceUploaded);}catch(err){status(err.message||authError(err),true);}
+  try{const uploaded=await uploadMediaToImageKit(f,"announcements",payload.announcements[idx]?.expiresOn||"","audio");const p=JSON.parse(editor.value||"{}");if(p.announcements[idx].voiceNote?.fileId&&p.announcements[idx].voiceNote.fileId!==uploaded.fileId)pendingImageKitDeletes.push({fileId:p.announcements[idx].voiceNote.fileId,url:p.announcements[idx].voiceNote.url||""});p.announcements[idx].voiceNote=uploaded;editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();status(labels.voiceUploaded);}catch(err){status(err.message||authError(err),true);}
  }));
  panel.querySelectorAll("[data-ann-delete]").forEach(button=>button.addEventListener("click",()=>{
   const p=JSON.parse(editor.value||"{}"),removed=p.announcements[Number(button.dataset.annDelete)];
@@ -2796,7 +2806,14 @@ async function saveCmsEditor(){
    try{const idToken=await currentUser.getIdToken();const response=await fetch(PARISH_PUSH_API+"/notify-content",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify({key})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||("Notification service returned HTTP "+response.status));if(result.sent>0)status(lang().saved+" "+({ar:"تم إرسال إشعارات الهاتف: ",en:"Phone notifications sent: ",fr:"Notifications envoyées aux téléphones : ",it:"Notifiche inviate ai telefoni: "}[document.documentElement.lang]||"Phone notifications sent: ")+result.sent+(result.failed?({ar:"، وفشل إرسال بعضها.",en:", some failed.",fr:", certaines ont échoué.",it:", alcune non sono riuscite."}[document.documentElement.lang]||", some failed."):"")+(result.pendingApple?({ar:" إعداد إشعارات iPhone لا يزال قيد الانتظار.",en:" iPhone notification setup is still pending.",fr:" La configuration des notifications iPhone est en attente.",it:" La configurazione delle notifiche iPhone è in attesa."}[document.documentElement.lang]||" iPhone setup is pending."):""));else if(result.failed>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة مؤهلة، لكن فشل إرسال الإشعار إلى ",en:"Eligible devices were found, but notification delivery failed for ",fr:"Des appareils éligibles ont été trouvés, mais l’envoi a échoué pour ",it:"Sono stati trovati dispositivi idonei, ma l’invio è fallito per "}[document.documentElement.lang]||"Eligible devices were found, but notification delivery failed for ")+result.failed+ " ("+(result.eligibleDevices||0)+" eligible / "+(result.registeredDevices||0)+" registered)."+(result.deliveryError?(" Error: "+result.deliveryError):""),true);else if(result.pendingApple>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة iPhone، لكن إعداد إرسال إشعارات Apple غير مكتمل.",en:"iPhone devices were found, but Apple push notification setup is incomplete.",fr:"Des iPhone ont été trouvés, mais la configuration des notifications Apple est incomplète.",it:"Sono stati trovati iPhone, ma la configurazione delle notifiche Apple è incompleta."}[document.documentElement.lang]||"iPhone devices were found, but Apple push notification setup is incomplete."));else status(lang().saved+" "+({ar:"الأجهزة المسجلة: ",en:"Registered devices: ",fr:"Appareils enregistrés : ",it:"Dispositivi registrati: "}[document.documentElement.lang]||"Registered devices: ")+(result.registeredDevices||0)+"؛ "+({ar:"الأجهزة المؤهلة: ",en:"eligible: ",fr:"éligibles : ",it:"idonei: "}[document.documentElement.lang]||"eligible: ")+(result.eligibleDevices||0)+". "+({ar:"تحقق من تفعيل فئة هذا الإشعار في إعدادات الهاتف.",en:"Check that this notification category is enabled in the phone settings.",fr:"Vérifiez que cette catégorie de notification est activée sur le téléphone.",it:"Verifica che questa categoria di notifica sia attiva nelle impostazioni del telefono."}[document.documentElement.lang]||"Check that this notification category is enabled in the phone settings."));}
    catch(notificationError){console.error("Parish notification delivery failed:",notificationError);const networkFailure=notificationError instanceof TypeError||/failed to fetch|networkerror|load failed/i.test(String(notificationError?.message||""));const detail=networkFailure?({ar:"تعذّر الاتصال بخدمة الإشعارات (قد يكون السبب اتصال الشبكة أو CORS أو توقف الخادم). المحتوى محفوظ ومنشور؛ لم تتم إعادة محاولة الإرسال لتجنب إشعار مكرر.",en:"Could not reach the notification service (possible network, CORS, or Worker outage). Content is saved and published; no automatic retry was made to avoid duplicate notifications.",fr:"Impossible de joindre le service de notifications (réseau, CORS ou Worker indisponible possible). Le contenu est enregistré et publié; aucune nouvelle tentative automatique pour éviter les doublons.",it:"Impossibile raggiungere il servizio notifiche (possibile rete, CORS o Worker non disponibile). Il contenuto è salvato e pubblicato; nessun nuovo tentativo automatico per evitare duplicati."}[document.documentElement.lang]||"Notification service unreachable (network/CORS/Worker issue possible). Content is saved and published; no automatic retry to avoid duplicates."):String(notificationError?.message||"Unknown notification error").slice(0,220);status(lang().saved+" "+({ar:"تم نشر المحتوى، لكن فشل إرسال الإشعارات: ",en:"Content was published, but notification delivery failed: ",fr:"Le contenu a été publié, mais l’envoi des notifications a échoué : ",it:"Il contenuto è stato pubblicato, ma l’invio delle notifiche non è riuscito: "}[document.documentElement.lang]||"Content was published, but notification delivery failed: ")+detail,true);}
   }
-  if((key==="parishLife"||key==="announcements")&&pendingImageKitDeletes.length){try{await deleteUnreferencedImageKitFiles();status(lang().saved+" "+({ar:"تم حذف الوسائط التي لم تعد مستخدمة.",en:"Removed media that was no longer referenced.",fr:"Les médias qui n’étaient plus utilisés ont été supprimés.",it:"Sono stati rimossi i contenuti multimediali non più utilizzati."}[document.documentElement.lang]||"Removed media that was no longer referenced."));}catch(deleteErr){status(({ar:"تم حفظ المحتوى، لكن تعذّر التأكد بأمان من حذف بعض الصور.",en:"Content was saved, but some photos were kept because their safe deletion could not be confirmed.",fr:"Le contenu a été enregistré, mais certaines photos ont été conservées car leur suppression sécurisée n’a pas pu être confirmée.",it:"Il contenuto è stato salvato, ma alcune foto sono state conservate perché non è stato possibile confermarne l’eliminazione sicura."}[document.documentElement.lang]||"Content was saved, but some photos were kept because their safe deletion could not be confirmed."),true);}}
+  if((key==="parishLife"||key==="announcements")&&pendingImageKitDeletes.length){
+   try{
+    await deleteUnreferencedImageKitFiles();
+    status(lang().saved+" "+({ar:"تم حذف الوسائط غير المستخدمة بأمان.",en:"Unreferenced R2 media was safely deleted.",fr:"Les médias R2 non référencés ont été supprimés en toute sécurité.",it:"I media R2 non referenziati sono stati eliminati in sicurezza."}[document.documentElement.lang]||"Unreferenced R2 media was safely deleted."));
+   }catch(deleteErr){
+    status(({ar:"تم حفظ المحتوى، لكن تعذّر حذف بعض الملفات بأمان؛ تم الاحتفاظ بها.",en:"Content was saved, but some media could not be safely deleted and was retained.",fr:"Le contenu a été enregistré, mais certains médias n’ont pas pu être supprimés en toute sécurité et ont été conservés.",it:"Il contenuto è stato salvato, ma alcuni media non sono stati eliminati in sicurezza e sono stati conservati."}[document.documentElement.lang]||"Content was saved, but some media could not be safely deleted and was retained."),true);
+   }
+  }
  }catch(err){
   if(err?.code==="permission-denied"){
    const messages={
@@ -2809,59 +2826,23 @@ async function saveCmsEditor(){
   }else status(err instanceof SyntaxError?(document.documentElement.lang==="ar"?"تعذّر حفظ الإعلان لأن بيانات المحرر ليست JSON صالحة. أعد تحميل الإعلانات ثم عدّلها من الحقول الظاهرة فقط.":document.documentElement.lang==="fr"?"Impossible d’enregistrer : les données de l’éditeur ne sont pas un JSON valide. Rechargez les annonces et modifiez uniquement les champs affichés.":document.documentElement.lang==="it"?"Impossibile salvare: i dati dell’editor non sono JSON validi. Ricarica gli avvisi e modifica solo i campi visualizzati.":"Could not save: the editor data is not valid JSON. Reload Announcements and edit only the visible fields."):authError(err),true);
  }
 }
-const IMAGEKIT_UPLOAD_AUTH_URL="https://falling-mountain-620d.notredamedusecours5.workers.dev/upload-auth";
-const IMAGEKIT_DELETE_URL="https://falling-mountain-620d.notredamedusecours5.workers.dev/delete-file";
+const R2_MEDIA_API="https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev";
 const PARISH_PUSH_API="https://notre-dame-du-secours-api.notredamedusecours5.workers.dev";
 let pendingImageKitDeletes=[];
 async function uploadMediaToImageKit(file,section,dateValue,kind){
- const user=auth.currentUser;
- if(user){await user.reload();currentUser=auth.currentUser;}
- if(!isAdmin(currentUser))throw new Error(({ar:"يجب تسجيل الدخول بحساب كاهن الرعية المؤكّد لتحميل الوسائط. سجّل الخروج ثم الدخول مجدداً إذا استمرت المشكلة.",en:"Sign in with the verified parish priest account to upload media. Sign out and sign in again if this continues.",fr:"Connectez-vous avec le compte vérifié du curé pour téléverser des fichiers. Déconnectez-vous puis reconnectez-vous si le problème persiste.",it:"Accedi con l’account verificato del parroco per caricare i file. Esci e accedi di nuovo se il problema persiste."})[document.documentElement.lang]||"Sign in with the verified parish priest account to upload media.");
+ const user=auth.currentUser;if(user){await user.reload();currentUser=auth.currentUser;}
+ if(!isAdmin(currentUser))throw new Error("Sign in with the verified parish priest account to upload media.");
  const limits={image:8*1024*1024,audio:20*1024*1024,video:100*1024*1024};
  const valid=kind==="image"?file?.type?.startsWith("image/"):kind==="audio"?file?.type?.startsWith("audio/"):kind==="video"?file?.type?.startsWith("video/"):false;
- if(!file||!valid||file.size>limits[kind])throw new Error(({ar:{image:"يجب ألا يتجاوز حجم الصورة 8 ميغابايت، وأن تكون بصيغة صورة.",audio:"يجب ألا يتجاوز حجم التسجيل الصوتي 20 ميغابايت.",video:"يجب ألا يتجاوز حجم الفيديو 100 ميغابايت."},en:{image:"Each photo must be an image no larger than 8 MB.",audio:"Each voice note must be an audio file no larger than 20 MB.",video:"Each video must be a video file no larger than 100 MB."},fr:{image:"Chaque photo doit être une image de 8 Mo maximum.",audio:"Chaque note vocale doit être un fichier audio de 20 Mo maximum.",video:"Chaque vidéo doit être un fichier vidéo de 100 Mo maximum."},it:{image:"Ogni foto deve essere un’immagine di massimo 8 MB.",audio:"Ogni nota vocale deve essere un file audio di massimo 20 MB.",video:"Ogni video deve essere un file video di massimo 100 MB."}}[document.documentElement.lang]||{image:"Each photo must be an image no larger than 8 MB.",audio:"Each voice note must be an audio file no larger than 20 MB.",video:"Each video must be a video file no larger than 100 MB."})[kind]);
- const idToken=await currentUser.getIdToken(true);
- let authResponse;
- try{
-  authResponse=await fetch(IMAGEKIT_UPLOAD_AUTH_URL,{method:"POST",headers:{Authorization:"Bearer "+idToken}});
- }catch(error){
-  const detail=String(error?.message||"Network or CORS error").slice(0,180);
-  throw new Error("Could not connect to the ImageKit authorization service. Check the ImageKit Worker, CORS/Origin handling, and network connection. Details: "+detail);
- }
- const authData=await authResponse.json().catch(()=>({}));
- if(!authResponse.ok)throw new Error(authData.error||authData.message||"Image upload authorization failed ("+authResponse.status+").");
- if(!authData.token||!authData.expire||!authData.signature||!authData.publicKey)throw new Error("The upload authorization response is incomplete.");
- const form=new FormData(),safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
- form.append("file",file);form.append("fileName",Date.now()+"-"+safeName);
- form.append("folder","/parish-media");form.append("useUniqueFileName","true");
- const tags=[];
- const retentionDays=section==="announcements"?30:(section==="activities"||section==="videos"?30:0);
- if(retentionDays&&/^\d{4}-\d{2}-\d{2}$/.test(dateValue||"")){
-  const d=new Date(dateValue+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+retentionDays);
-  tags.push("parish_delete_after_"+d.toISOString().slice(0,10).replace(/-/g,""));
- }
- form.append("tags",JSON.stringify(tags));
- form.append("token",authData.token);form.append("expire",String(authData.expire));
- form.append("signature",authData.signature);form.append("publicKey",authData.publicKey);
- let uploadResponse;
- try{
-  uploadResponse=await fetch("https://upload.imagekit.io/api/v1/files/upload",{method:"POST",body:form});
- }catch(error){
-  const detail=String(error?.message||"Network or CORS error").slice(0,180);
-  throw new Error("ImageKit authorization succeeded, but the file upload request could not reach ImageKit. Check ImageKit connectivity/CORS and network access. Details: "+detail);
- }
- const uploadData=await uploadResponse.json().catch(()=>({}));
- if(!uploadResponse.ok)throw new Error(uploadData.message||uploadData.help||"ImageKit upload failed ("+uploadResponse.status+").");
- if(!uploadData.url||!uploadData.fileId)throw new Error("ImageKit did not return the media URL and file ID.");
- return {url:uploadData.url,fileId:uploadData.fileId,name:uploadData.name||file.name,type:uploadData.fileType||kind,mimeType:file.type||""};
+ if(!file||!valid||file.size>limits[kind])throw new Error("Invalid or oversized media file.");
+ const idToken=await currentUser.getIdToken(true),form=new FormData();form.append("file",file);form.append("kind",kind);form.append("section",String(section||"parish"));if(/^\d{4}-\d{2}-\d{2}$/.test(String(dateValue||"")))form.append("contentDate",String(dateValue));
+ let response;try{response=await fetch(R2_MEDIA_API+"/upload",{method:"POST",headers:{Authorization:"Bearer "+idToken},body:form});}catch(error){throw new Error("Could not connect to the parish R2 media service: "+String(error?.message||"Network error").slice(0,180));}
+ const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||"R2 media upload failed ("+response.status+").");
+ if(!data.url||!data.fileId)throw new Error("R2 did not return a media URL and file ID.");
+ return {url:data.url,fileId:data.fileId,name:data.name||file.name,type:data.type||kind,mimeType:data.mimeType||file.type||""};
 }
 async function uploadImageToImageKit(file,section,dateValue){return uploadMediaToImageKit(file,section,dateValue,"image");}
-async function uploadVoiceNoteToImageKit(blob,section,dateValue){
- const mimeType=blob.type||"audio/webm";
- const extension=mimeType.includes("mp4")?"m4a":mimeType.includes("ogg")?"ogg":"webm";
- const file=new File([blob],"voice-note-"+Date.now()+"."+extension,{type:mimeType});
- return uploadMediaToImageKit(file,section,dateValue,"audio");
-}
+async function uploadVoiceNoteToImageKit(blob,section,dateValue){const mimeType=blob.type||"audio/webm",extension=mimeType.includes("mp4")?"m4a":mimeType.includes("ogg")?"ogg":"webm";return uploadMediaToImageKit(new File([blob],"voice-note-"+Date.now()+"."+extension,{type:mimeType}),section,dateValue,"audio");}
 async function ensureNativeMicrophonePermission(){
  if(!window.ReactNativeWebView)return true;
  const requestId="mic-"+Date.now()+"-"+Math.random().toString(36).slice(2);
@@ -3136,10 +3117,24 @@ async function recordAndUploadVoiceNote(button,section,dateValue,onUploaded){
 async function deleteUnreferencedImageKitFiles(){
  if(!pendingImageKitDeletes.length||!isAdmin(currentUser))return;
  const idToken=await currentUser.getIdToken(true),queue=pendingImageKitDeletes.slice();
+ const isR2File=file=>{try{return new URL(file.url||"").hostname==="notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev";}catch{return false;}};
+ // Keep legacy ImageKit objects untouched and collapse duplicate references to one R2 delete.
+ const uniqueR2Files=new Map();
  for(const file of queue){
-  const response=await fetch(IMAGEKIT_DELETE_URL,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify(file)});
+  if(!isR2File(file))continue;
+  const identity=String(file.fileId||file.url||"");
+  if(identity&&!uniqueR2Files.has(identity))uniqueR2Files.set(identity,file);
+ }
+ pendingImageKitDeletes=Array.from(uniqueR2Files.values());
+ for(const file of pendingImageKitDeletes.slice()){
+  const response=await fetch("https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/delete",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify(file)});
   const result=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(result.error||"ImageKit deletion check failed ("+response.status+").");
+  // A prior duplicate/attempt may already have removed the object; that is an idempotent success.
+  if(response.status===404&&result.reason==="not_found"){
+   pendingImageKitDeletes=pendingImageKitDeletes.filter(x=>x.fileId!==file.fileId);
+   continue;
+  }
+  if(!response.ok||result.deleted!==true)throw new Error(result.message||result.error||"R2 safe deletion was not confirmed ("+response.status+").");
   pendingImageKitDeletes=pendingImageKitDeletes.filter(x=>x.fileId!==file.fileId);
  }
 }

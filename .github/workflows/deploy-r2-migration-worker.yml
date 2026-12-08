@@ -1,0 +1,55 @@
+name: Deploy R2 migration media Worker
+
+on:
+  push:
+    branches:
+      - migration/cloudflare-r2-media
+    paths:
+      - "cloudflare/media-worker/**"
+      - ".github/workflows/deploy-r2-migration-worker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: migration/cloudflare-r2-media
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Deploy isolated Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FIREBASE_WEB_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$FIREBASE_WEB_API_KEY"
+          # Build an isolated browser preview from the migration branch only.
+          # The production GitHub Pages site is not deployed or modified.
+          mkdir -p cloudflare/media-worker/site-preview
+          cp index.html privacy.html terms.html delete-account.html cloudflare/media-worker/site-preview/
+          cp -R assets src cloudflare/media-worker/site-preview/
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path("cloudflare/media-worker/site-preview/index.html")
+          html = path.read_text(encoding="utf-8")
+          if "__FIREBASE_API_KEY__" not in html:
+              raise SystemExit("Firebase API key placeholder was not found in preview index.html.")
+          path.write_text(html.replace("__FIREBASE_API_KEY__", os.environ["FIREBASE_WEB_API_KEY"]), encoding="utf-8")
+          PY
+          # Deploy code, preview assets, and the Firebase secret together.
+          # This avoids a second secret-only deployment racing Wrangler's version activation.
+          printf '{"FIREBASE_WEB_API_KEY":"%s"}' "$FIREBASE_WEB_API_KEY" > .r2-worker-secrets.json
+          npx --yes wrangler@4 deploy --config cloudflare/media-worker/wrangler.toml --secrets-file .r2-worker-secrets.json
+          rm -f .r2-worker-secrets.json
