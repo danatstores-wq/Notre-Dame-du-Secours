@@ -2697,7 +2697,7 @@ function renderAnnouncementsAdmin(){
  }));
  panel.querySelectorAll("[data-ann-delete]").forEach(button=>button.addEventListener("click",()=>{
   const p=JSON.parse(editor.value||"{}"),removed=p.announcements[Number(button.dataset.annDelete)];
-  if(removed?.voiceNote?.fileId)pendingImageKitDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});
+  if(removed?.voiceNote?.fileId)pendingImageKitDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingImageKitDeletes.push({fileId:a.fileId,url:a.url||""});});
   p.announcements.splice(Number(button.dataset.annDelete),1);editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();
  }));
  panel.querySelector("#announcement-admin-add").addEventListener("click",()=>{
