@@ -183,6 +183,82 @@ function testPage(env) {
 }
 
 
+
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+async function firebaseAdminAccessToken(env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) throw new Error("Automatic cleanup is paused: FIREBASE_SERVICE_ACCOUNT_JSON is not configured.");
+  const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if (!account.client_email || !account.private_key) throw new Error("Firebase service-account secret is incomplete.");
+  const b64url = bytes => {
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  };
+  const text64 = value => b64url(new TextEncoder().encode(value));
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = text64(JSON.stringify({alg:"RS256",typ:"JWT"})) + "." + text64(JSON.stringify({
+    iss:account.client_email,scope:"https://www.googleapis.com/auth/datastore",
+    aud:account.token_uri || "https://oauth2.googleapis.com/token",iat:now,exp:now+3600
+  }));
+  const pem = account.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const keyBytes = Uint8Array.from(atob(pem), ch => ch.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8",keyBytes,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,new TextEncoder().encode(unsigned));
+  const assertion = unsigned + "." + b64url(new Uint8Array(signature));
+  const tokenResponse = await fetch(account.token_uri || "https://oauth2.googleapis.com/token",{
+    method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion})
+  });
+  const tokenBody = await tokenResponse.json().catch(()=>({}));
+  if(!tokenResponse.ok || !tokenBody.access_token) throw new Error("Firebase service-account OAuth failed (HTTP "+tokenResponse.status+").");
+  return tokenBody.access_token;
+}
+function firestoreTimestamp(document,field) {
+  const value=document?.fields?.[field];
+  if(value?.timestampValue) return Date.parse(value.timestampValue);
+  if(value?.stringValue && /^\d{4}-\d{2}-\d{2}$/.test(value.stringValue)) return Date.parse(value.stringValue+"T00:00:00Z");
+  return null;
+}
+async function deleteExpiredPrayerRequests(token,now) {
+  const docs=await listAllDocuments("prayerRequests",token);
+  let deleted=0;
+  for(const document of docs) {
+    const createdAt=firestoreTimestamp(document,"createdAt");
+    if(!Number.isFinite(createdAt) || createdAt+RETENTION_MS>now) continue;
+    const response=await fetch("https://firestore.googleapis.com/v1/"+document.name,{method:"DELETE",headers:{Authorization:"Bearer "+token}});
+    if(!response.ok && response.status!==404) throw new Error("Could not delete an expired prayer request (HTTP "+response.status+"). Cleanup stopped safely.");
+    deleted++;
+  }
+  return deleted;
+}
+async function cleanupExpiredR2Media(bucket,token,now) {
+  let cursor;
+  let scanned=0,deleted=0,retainedReferenced=0,retainedUndated=0;
+  do {
+    const page=await bucket.list({limit:1000,cursor,include:["customMetadata"]});
+    for(const object of page.objects||[]) {
+      scanned++;
+      const key=object.key||"",section=key.split("/")[0].toLowerCase();
+      if(!key || PERMANENT_MEDIA_SECTIONS.has(section)) continue;
+      const dateText=object.customMetadata?.contentDate;
+      if(!dateText || !/^\d{4}-\d{2}-\d{2}$/.test(dateText)){retainedUndated++;continue;}
+      const baseDate=Date.parse(dateText+"T00:00:00Z");
+      if(!Number.isFinite(baseDate) || baseDate+RETENTION_MS>now) continue;
+      if(await isReferenced(key,token)){retainedReferenced++;continue;}
+      await bucket.delete(key);
+      deleted++;
+    }
+    cursor=page.truncated?page.cursor:undefined;
+  } while(cursor);
+  return {scanned,deleted,retainedReferenced,retainedUndated};
+}
+async function runScheduledCleanup(env) {
+  const token=await firebaseAdminAccessToken(env),now=Date.now();
+  const prayerRequestsDeleted=await deleteExpiredPrayerRequests(token,now);
+  const media=await cleanupExpiredR2Media(env.MEDIA_BUCKET,token,now);
+  return {prayerRequestsDeleted,media};
+}
+
 const STORAGE_LIMIT_BYTES = 9_000_000_000;
 
 // One Durable Object serializes all uploads while it measures and reserves R2
@@ -277,6 +353,13 @@ export class R2StorageGuard {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runScheduledCleanup(env).then(result => {
+      console.log("Scheduled 30-day cleanup completed", JSON.stringify(result));
+    }).catch(error => {
+      console.error("Scheduled 30-day cleanup stopped safely", String(error?.message || error));
+    }));
+  },
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
