@@ -1,7 +1,6 @@
 const ALLOWED_ORIGINS = new Set(["https://danatstores-wq.github.io", "null"]);
 const PROJECT_ID = "notre-dame-du-secours";
 const PRIEST_EMAIL = "notredamedusecours5@gmail.com";
-const MAX_FILE_SIZE = { image: 8 * 1024 * 1024, audio: 20 * 1024 * 1024, video: 100 * 1024 * 1024 };
 // Complete Firestore media-bearing data map audited from index.html and firestore.rules.
 const ROOT_COLLECTIONS = ["siteContent", "prayerRequests", "users"];
 const USER_SUBCOLLECTIONS = ["devices"];
@@ -118,7 +117,7 @@ async function upload(request, env) {
   const file = form.get("file");
   const kind = String(form.get("kind") || "");
   if (!(file instanceof File) || !Object.hasOwn(MAX_FILE_SIZE, kind)) throw new Error("Invalid upload request.");
-  if (file.size <= 0 || file.size > MAX_FILE_SIZE[kind]) throw new Error("File is empty or exceeds the size limit.");
+  if (file.size <= 0) throw new Error("The selected file is empty.");
   if (kind === "image" && !file.type.startsWith("image/")) throw new Error("The selected file is not an image.");
   if (kind === "audio" && !file.type.startsWith("audio/")) throw new Error("The selected file is not audio.");
   if (kind === "video" && !file.type.startsWith("video/")) throw new Error("The selected file is not a video.");
