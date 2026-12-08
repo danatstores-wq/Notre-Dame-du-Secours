@@ -3240,6 +3240,7 @@ async function sendPrayerReply(requestId){
  if(button)button.disabled=true;
  try{
   await updateDoc(doc(db,"prayerRequests",requestId),{reply,repliedAt:serverTimestamp(),repliedBy:currentUser.uid,status:"replied"});
+  prayerReplyCache.clear();
   if(status)status.textContent="✓ "+l.replySaved;
   try{
    const idToken=await currentUser.getIdToken();
@@ -3255,11 +3256,24 @@ async function deletePrayerRequest(requestId){
  try{await deleteDoc(doc(db,"prayerRequests",requestId));await loadPrayerAdmin();}
  catch(err){const target=document.getElementById("prayer-admin-list");if(target)target.insertAdjacentHTML("afterbegin",'<p style="color:#ffb8b8">'+safe(err.message)+'</p>');}
 }
+const prayerReplyCache=new Map();
+const prayerReplyPending=new Map();
+async function getCachedPrayerRequests(uid){
+ const cached=prayerReplyCache.get(uid);
+ if(cached&&cached.expiresAt>Date.now())return cached.snapshot;
+ if(prayerReplyPending.has(uid))return prayerReplyPending.get(uid);
+ const request=getDocs(query(collection(db,"prayerRequests"),where("userId","==",uid))).then(snapshot=>{
+  prayerReplyCache.set(uid,{snapshot,expiresAt:Date.now()+30000});
+  return snapshot;
+ }).finally(()=>prayerReplyPending.delete(uid));
+ prayerReplyPending.set(uid,request);
+ return request;
+}
 async function loadMyPrayerReplies(host,l){
  if(!currentUser||!host)return;
  host.innerHTML='<p class="empty-state">…</p>';
  try{
-  const snap=await getDocs(query(collection(db,"prayerRequests"),where("userId","==",currentUser.uid)));
+  const snap=await getCachedPrayerRequests(currentUser.uid);
   const replied=snap.docs.map(x=>({data:x.data()})).filter(x=>typeof x.data.reply==="string"&&x.data.reply.trim()).sort((a,b)=>(b.data.repliedAt?.toMillis?.()||0)-(a.data.repliedAt?.toMillis?.()||0));
   if(!replied.length){host.innerHTML='<p class="prayer-audio-note">'+l.noReplies+'</p>';return;}
   host.innerHTML='<h3 style="color:var(--gold-light);margin:8px 0">'+l.myRequests+'</h3>'+replied.map(x=>'<article class="schedule-entry" style="border:1px solid rgba(229,182,87,.35);border-radius:12px;padding:12px;margin:9px 0"><p style="white-space:pre-wrap;line-height:1.7">'+safe(x.data.message||"")+'</p><strong style="display:block;color:var(--gold-light);margin-top:10px">'+l.replyLabel+'</strong><p style="white-space:pre-wrap;line-height:1.7;margin-top:5px">'+safe(x.data.reply)+'</p></article>').join("");
