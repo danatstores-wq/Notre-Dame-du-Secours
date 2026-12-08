@@ -296,9 +296,8 @@ async function deleteExpiredPrayerRequests(token,now) {
   return deleted;
 }
 async function cleanupExpiredR2Media(bucket,token,now) {
-  // Load Firestore references lazily, only if an object is actually past retention.
-  // Reuse that single snapshot for every eligible object in this cleanup run.
-  let referenceSnapshot = null;
+  // Reuse one reference snapshot per R2 listing page. This cuts repeated
+  // Firestore scans while limiting how long a snapshot can become stale.
   let cursor;
   let scanned=0,deleted=0,retainedReferenced=0,retainedUndated=0;
   do {
