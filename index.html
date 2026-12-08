@@ -2535,7 +2535,7 @@ function renderPrayerAdmin(){
   c.prayers=(c.prayers||[]).filter(x=>x.id!==adminPrayerId);adminPrayerId=null;editor.value=JSON.stringify(p,null,2);renderPrayerAdmin();
  });
 }
-let adminParishLifeSection="groups",adminParishLifeId=null;
+let adminParishLifeSection="groups",adminParishLifeId=null,adminParishLifeLanguage="en";
 function renderParishLifeAdmin(){
  const panel=document.getElementById("mass-admin-panel"),editor=document.getElementById("parish-cms-editor"),lc=document.documentElement.lang||"en";
  if(!panel||!editor)return;
@@ -2551,18 +2551,15 @@ function renderParishLifeAdmin(){
  if(!list.some(x=>x.id===adminParishLifeId))adminParishLifeId=list[0]?.id||null;
  const item=list.find(x=>x.id===adminParishLifeId);
  let html="<h3 style='color:var(--gold-light)'>"+labels.heading+"</h3><p>"+labels.hint+"</p>";
- html+='<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0">'+sections.map(s=>'<button type="button" class="feature-tab '+(s===adminParishLifeSection?'active':'')+'" data-life-section="'+s+'">'+labels[s]+'</button>').join("")+'</div>';
- html+='<label style="display:block;margin:10px 0">'+labels.choose+'<select id="life-admin-choice" style="display:block;width:100%;padding:10px;margin-top:5px"><option value="">—</option>'+list.map(x=>'<option value="'+safe(x.id||"")+'" '+(x.id===adminParishLifeId?'selected':'')+'>'+safe(x.title?.[lc]||x.title?.en||x.name?.[lc]||x.name?.en||x.title||x.name||x.id||"")+'</option>').join("")+'</select></label>';
- html+='<button type="button" class="feature-tab" id="life-admin-add">'+labels.add+'</button>';
- if(adminParishLifeSection==="videos"&&list.length){
-  html+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0">'+list.map((v,n)=>'<button type="button" data-life-video-open="'+safe(v.id||"")+'" style="display:block;text-align:start;padding:9px;border:1px solid '+(v.id===adminParishLifeId?'var(--gold-light)':'rgba(229,182,87,.3)')+';border-radius:10px;background:transparent;color:inherit;min-width:0">'+(v.video?.url?'<video preload="metadata" src="'+safe(v.video.url)+'" style="display:block;width:100%;max-height:130px;object-fit:cover;border-radius:7px"></video>':'<div style="padding:28px 8px;text-align:center">No video uploaded</div>')+'<span style="display:block;margin-top:7px;overflow-wrap:anywhere">'+safe(v.title?.[lc]||v.title?.en||v.title||v.id||("Video "+(n+1)))+'</span></button>').join("")+'</div>';
- }
+ html+='<label style="display:block;margin:12px 0">Section<select id="life-section-select" style="display:block;width:100%;padding:11px;margin-top:5px;border-radius:9px;background:#07152c;color:#fff"><option value="groups" '+(adminParishLifeSection==="groups"?"selected":"")+'>'+labels.groups+'</option><option value="activities" '+(adminParishLifeSection==="activities"?"selected":"")+'>'+labels.activities+'</option><option value="galleries" '+(adminParishLifeSection==="galleries"?"selected":"")+'>'+labels.galleries+'</option><option value="videos" '+(adminParishLifeSection==="videos"?"selected":"")+'>'+labels.videos+'</option></select></label>';
+ html+='<button type="button" class="feature-tab" id="life-admin-add" style="width:100%;margin:4px 0 12px">'+(adminParishLifeSection==="videos"?(lc==="ar"?"إضافة فيديو جديد":lc==="fr"?"Ajouter une vidéo":lc==="it"?"Aggiungi video":"Add new video"):(adminParishLifeSection==="galleries"?(lc==="ar"?"إضافة معرض صور جديد":lc==="fr"?"Ajouter une galerie":lc==="it"?"Aggiungi galleria":"Add new gallery"):labels.add))+'</button>';
+ html+='<label style="display:block;margin:10px 0">'+labels.choose+'<select id="life-admin-choice" style="display:block;width:100%;padding:10px;margin-top:5px;border-radius:9px;background:#07152c;color:#fff"><option value="">—</option>'+list.map((x,n)=>'<option value="'+safe(x.id||"")+'" '+(x.id===adminParishLifeId?'selected':'')+'>'+safe(x.title?.[lc]||x.title?.en||x.name?.[lc]||x.name?.en||x.title||x.name||("Item "+(n+1)))+'</option>').join("")+'</select></label>';
  if(item){
   html+='<div style="margin-top:14px">';
-  ["ar","fr","it","en"].forEach(code=>{
-   html+='<label style="display:block;margin:10px 0">'+labels.title+' — '+labels.langs[code]+'<input data-life-field="title" data-life-lang="'+code+'" value="'+safe(item.title?.[code]||item.name?.[code]||((typeof item.title==="string"&&code===lc)?item.title:""))+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label>';
-   html+='<label style="display:block;margin:10px 0">'+labels.description+' — '+labels.langs[code]+'<textarea data-life-field="description" data-life-lang="'+code+'" rows="3" style="display:block;width:100%;padding:10px;margin-top:5px">'+safe(item.description?.[code]||((typeof item.description==="string"&&code===lc)?item.description:""))+'</textarea></label>';
-  });
+  html+='<label style="display:block;margin:10px 0">Language<select id="life-language-select" style="display:block;width:100%;padding:11px;margin-top:5px;border-radius:9px;background:#07152c;color:#fff"><option value="ar" '+(adminParishLifeLanguage==="ar"?"selected":"")+'>'+labels.langs.ar+'</option><option value="fr" '+(adminParishLifeLanguage==="fr"?"selected":"")+'>'+labels.langs.fr+'</option><option value="it" '+(adminParishLifeLanguage==="it"?"selected":"")+'>'+labels.langs.it+'</option><option value="en" '+(adminParishLifeLanguage==="en"?"selected":"")+'>'+labels.langs.en+'</option></select></label>';
+  const code=adminParishLifeLanguage;
+  html+='<label style="display:block;margin:10px 0">'+labels.title+' — '+labels.langs[code]+'<input data-life-field="title" data-life-lang="'+code+'" value="'+safe(item.title?.[code]||item.name?.[code]||((typeof item.title==="string"&&code===lc)?item.title:""))+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label>';
+  html+='<label style="display:block;margin:10px 0">'+labels.description+' — '+labels.langs[code]+'<textarea data-life-field="description" data-life-lang="'+code+'" rows="3" style="display:block;width:100%;padding:10px;margin-top:5px">'+safe(item.description?.[code]||((typeof item.description==="string"&&code===lc)?item.description:""))+'</textarea></label>';
   html+='<label style="display:block;margin:10px 0">'+labels.date+'<input type="date" data-life-field="date" value="'+safe(item.date||item.startDate||"")+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label>';
   if(adminParishLifeSection!=="videos"){
    html+='<label style="display:block;margin:10px 0">'+labels.image+'<input data-life-field="image" value="'+safe(item.image||item.photo||"")+'" style="display:block;width:100%;padding:10px;margin-top:5px"></label><label style="display:block;margin:10px 0">'+labels.choosePhotos+'<input id="life-image-file" type="file" accept="image/*" multiple style="display:block;width:100%;padding:8px;margin-top:5px"></label><div style="display:grid;gap:7px;margin:8px 0">'+(Array.isArray(item.images)?item.images:((item.image||item.photo)?[{url:item.image||item.photo,fileId:item.fileId||"",name:({ar:"صورة موجودة",en:"Existing photo",fr:"Photo existante",it:"Foto esistente"}[lc]||"Existing photo")}]:[])).map((im,n)=>'<div style="display:flex;align-items:center;gap:8px"><img src="'+safe(im.url||im)+'" style="width:54px;height:54px;object-fit:cover;border-radius:8px"><span style="flex:1;overflow-wrap:anywhere">'+safe(im.name||(({ar:"الصورة ",en:"Photo ",fr:"Photo ",it:"Foto "}[lc]||"Photo ")+(n+1)))+'</span><button type="button" class="feature-tab" data-life-image-delete="'+n+'">'+({ar:"حذف",en:"Remove",fr:"Supprimer",it:"Rimuovi"}[lc]||"Remove")+'</button></div>').join("")+'</div>';
@@ -2573,9 +2570,9 @@ function renderParishLifeAdmin(){
   html+='<button type="button" class="feature-tab" id="life-admin-delete">'+labels.remove+'</button></div>';
  }else html+='<p class="empty-state">'+labels.empty+'</p>';
  panel.innerHTML=html;panel.style.display="block";editor.style.display="none";
- panel.querySelectorAll("[data-life-section]").forEach(b=>b.addEventListener("click",()=>{adminParishLifeSection=b.dataset.lifeSection;adminParishLifeId=null;renderParishLifeAdmin();}));
+ panel.querySelector("#life-section-select").addEventListener("change",e=>{adminParishLifeSection=e.target.value;adminParishLifeId=null;renderParishLifeAdmin();});
  panel.querySelector("#life-admin-choice").addEventListener("change",e=>{adminParishLifeId=e.target.value||null;renderParishLifeAdmin();});
- panel.querySelectorAll("[data-life-video-open]").forEach(b=>b.addEventListener("click",()=>{adminParishLifeId=b.dataset.lifeVideoOpen||null;renderParishLifeAdmin();}));
+ const languageSelect=panel.querySelector("#life-language-select");if(languageSelect)languageSelect.addEventListener("change",e=>{adminParishLifeLanguage=e.target.value;renderParishLifeAdmin();});
  panel.querySelector("#life-admin-add").addEventListener("click",()=>{
   const data=JSON.parse(editor.value||"{}");if(!Array.isArray(data[adminParishLifeSection]))data[adminParishLifeSection]=[];
   const id="parish-life-"+Date.now();data[adminParishLifeSection].push({id,title:{ar:"",fr:"",it:"",en:""},description:{ar:"",fr:"",it:"",en:""},date:"",image:"",...(adminParishLifeSection==="videos"?{video:null}:{})});
