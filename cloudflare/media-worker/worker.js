@@ -313,6 +313,28 @@ async function cleanupExpiredR2Media(bucket,token,now) {
   } while(cursor);
   return {scanned,deleted,retainedReferenced,retainedUndated};
 }
+
+async function verifyCleanupAccess(env) {
+  const token = await firebaseAdminAccessToken(env);
+  const siteDocs = await listAllDocuments("siteContent", token);
+  const prayerDocs = await listAllDocuments("prayerRequests", token);
+  let objectsScanned = 0;
+  let cursor;
+  do {
+    const page = await env.MEDIA_BUCKET.list({limit:1000,cursor});
+    objectsScanned += (page.objects || []).length;
+    cursor = page.truncated ? page.cursor : undefined;
+  } while(cursor);
+  return {
+    authentication: "success",
+    firestoreRead: "success",
+    siteContentDocuments: siteDocs.length,
+    prayerRequestDocuments: prayerDocs.length,
+    r2Listing: "success",
+    r2ObjectsScanned: objectsScanned,
+    deletionsPerformed: 0
+  };
+}
 async function runScheduledCleanup(env) {
   const token=await firebaseAdminAccessToken(env),now=Date.now();
   const publishedContent=await pruneExpiredPublishedContent(token,now);
@@ -431,6 +453,11 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
     const url = new URL(request.url);
     try {
+      if (request.method === "GET" && url.pathname === "/cleanup-check") {
+        await verifyPriest(request, env);
+        const result = await verifyCleanupAccess(env);
+        return json(result, 200, origin);
+      }
       if (request.method === "GET" && url.pathname === "/test") return testPage(env);
       if (request.method === "POST" && url.pathname === "/upload") {
         const result = await upload(request, env);
