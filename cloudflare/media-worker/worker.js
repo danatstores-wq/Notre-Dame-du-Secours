@@ -132,11 +132,23 @@ async function upload(request, env) {
     customMetadata.contentDate = contentDate;
     customMetadata.contentDateField = section.toLowerCase() === "announcements" ? "expiresOn" : "contentDate";
   }
-  await env.MEDIA_BUCKET.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type || "application/octet-stream", cacheControl: "public, max-age=31536000, immutable" },
-    customMetadata
+  const guard = env.STORAGE_GUARD.get(env.STORAGE_GUARD.idFromName("parish-media-capacity"));
+  const guardHeaders = {
+    "X-Media-Key": key,
+    "X-Media-Size": String(file.size),
+    "X-Media-Type": file.type || "application/octet-stream",
+    "X-Media-Name": safeName(file.name),
+    "X-Media-Kind": kind,
+    "X-Media-Uploaded-By": String(user.email || ""),
+    "X-Media-Content-Date": contentDate,
+    "X-Media-Content-Date-Field": contentDate ? (section.toLowerCase() === "announcements" ? "expiresOn" : "contentDate") : ""
+  };
+  const stored = await guard.fetch("https://storage-guard/upload", {
+    method: "POST", headers: guardHeaders, body: file.stream()
   });
-  return { url: "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/media/" + key, fileId: key, name: file.name, type: kind, mimeType: file.type || "" };
+  const storedResult = await stored.json().catch(() => ({}));
+  if (!stored.ok) throw new Error(storedResult.error || "R2 storage limit check failed.");
+  return { url: "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/media/" + key, fileId: key, name: file.name, type: kind, mimeType: file.type || "", storage: storedResult.storage };
 }
 async function deleteMedia(request, env) {
   const { token } = await verifyPriest(request, env);
@@ -170,18 +182,291 @@ function testPage(env) {
   }});
 }
 
+
+
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+async function firebaseAdminAccessToken(env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) throw new Error("Automatic cleanup is paused: FIREBASE_SERVICE_ACCOUNT_JSON is not configured.");
+  const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if (!account.client_email || !account.private_key) throw new Error("Firebase service-account secret is incomplete.");
+  const b64url = bytes => {
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  };
+  const text64 = value => b64url(new TextEncoder().encode(value));
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = text64(JSON.stringify({alg:"RS256",typ:"JWT"})) + "." + text64(JSON.stringify({
+    iss:account.client_email,scope:"https://www.googleapis.com/auth/datastore",
+    aud:account.token_uri || "https://oauth2.googleapis.com/token",iat:now,exp:now+3600
+  }));
+  const pem = account.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const keyBytes = Uint8Array.from(atob(pem), ch => ch.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8",keyBytes,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,new TextEncoder().encode(unsigned));
+  const assertion = unsigned + "." + b64url(new Uint8Array(signature));
+  const tokenResponse = await fetch(account.token_uri || "https://oauth2.googleapis.com/token",{
+    method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion})
+  });
+  const tokenBody = await tokenResponse.json().catch(()=>({}));
+  if(!tokenResponse.ok || !tokenBody.access_token) throw new Error("Firebase service-account OAuth failed (HTTP "+tokenResponse.status+").");
+  return tokenBody.access_token;
+}
+function firestoreTimestamp(document,field) {
+  const value=document?.fields?.[field];
+  if(value?.timestampValue) return Date.parse(value.timestampValue);
+  if(value?.stringValue && /^\d{4}-\d{2}-\d{2}$/.test(value.stringValue)) return Date.parse(value.stringValue+"T00:00:00Z");
+  return null;
+}
+
+function firestoreMapField(value,field) {
+  return value?.mapValue?.fields?.[field] || null;
+}
+function firestoreStringField(value,field) {
+  const item=firestoreMapField(value,field);
+  return item?.stringValue || "";
+}
+function dateIsPastRetention(value,now) {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const timestamp=Date.parse(value+"T00:00:00Z");
+  return Number.isFinite(timestamp) && timestamp+RETENTION_MS<=now;
+}
+async function pruneExpiredPublishedContent(token,now) {
+  const docs=await listAllDocuments("siteContent",token);
+  let announcementsRemoved=0,parishEventsRemoved=0;
+  for(const document of docs) {
+    const docId=String(document.name||"").split("/").pop();
+    const payload=document.fields?.payload;
+    const fields=payload?.mapValue?.fields;
+    if(!fields) continue;
+    let changed=false;
+    if(docId==="announcements") {
+      const array=fields.announcements?.arrayValue;
+      if(Array.isArray(array?.values)) {
+        const kept=array.values.filter(item=>!dateIsPastRetention(firestoreStringField(item,"expiresOn"),now));
+        announcementsRemoved+=array.values.length-kept.length;
+        if(kept.length!==array.values.length) {
+          fields.announcements.arrayValue.values=kept;
+          changed=true;
+        }
+      }
+    }
+    if(docId==="parishLife") {
+      for(const section of ["activities","galleries","videos"]) {
+        const array=fields[section]?.arrayValue;
+        if(!Array.isArray(array?.values)) continue;
+        const kept=array.values.filter(item=>{
+          const eventDate=firestoreStringField(item,"date")||firestoreStringField(item,"startDate");
+          return !dateIsPastRetention(eventDate,now);
+        });
+        parishEventsRemoved+=array.values.length-kept.length;
+        if(kept.length!==array.values.length) {
+          fields[section].arrayValue.values=kept;
+          changed=true;
+        }
+      }
+    }
+    if(changed) {
+      const url="https://firestore.googleapis.com/v1/"+document.name+"?updateMask.fieldPaths=payload";
+      const response=await fetch(url,{
+        method:"PATCH",
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+        body:JSON.stringify({fields:{payload}})
+      });
+      if(!response.ok) throw new Error("Could not prune expired published content (HTTP "+response.status+"). Media cleanup stopped safely.");
+    }
+  }
+  return {announcementsRemoved,parishEventsRemoved};
+}
+
+async function deleteExpiredPrayerRequests(token,now) {
+  const docs=await listAllDocuments("prayerRequests",token);
+  let deleted=0;
+  for(const document of docs) {
+    const createdAt=firestoreTimestamp(document,"createdAt");
+    if(!Number.isFinite(createdAt) || createdAt+RETENTION_MS>now) continue;
+    const response=await fetch("https://firestore.googleapis.com/v1/"+document.name,{method:"DELETE",headers:{Authorization:"Bearer "+token}});
+    if(!response.ok && response.status!==404) throw new Error("Could not delete an expired prayer request (HTTP "+response.status+"). Cleanup stopped safely.");
+    deleted++;
+  }
+  return deleted;
+}
+async function cleanupExpiredR2Media(bucket,token,now) {
+  let cursor;
+  let scanned=0,deleted=0,retainedReferenced=0,retainedUndated=0;
+  do {
+    const page=await bucket.list({limit:1000,cursor,include:["customMetadata"]});
+    for(const object of page.objects||[]) {
+      scanned++;
+      const key=object.key||"",section=key.split("/")[0].toLowerCase();
+      if(!key || PERMANENT_MEDIA_SECTIONS.has(section)) continue;
+      const dateText=object.customMetadata?.contentDate;
+      if(!dateText || !/^\d{4}-\d{2}-\d{2}$/.test(dateText)){retainedUndated++;continue;}
+      const baseDate=Date.parse(dateText+"T00:00:00Z");
+      if(!Number.isFinite(baseDate) || baseDate+RETENTION_MS>now) continue;
+      if(await isReferenced(key,token)){retainedReferenced++;continue;}
+      await bucket.delete(key);
+      deleted++;
+    }
+    cursor=page.truncated?page.cursor:undefined;
+  } while(cursor);
+  return {scanned,deleted,retainedReferenced,retainedUndated};
+}
+
+async function verifyCleanupAccess(env) {
+  const token = await firebaseAdminAccessToken(env);
+  const siteDocs = await listAllDocuments("siteContent", token);
+  const prayerDocs = await listAllDocuments("prayerRequests", token);
+  let objectsScanned = 0;
+  let cursor;
+  do {
+    const page = await env.MEDIA_BUCKET.list({limit:1000,cursor});
+    objectsScanned += (page.objects || []).length;
+    cursor = page.truncated ? page.cursor : undefined;
+  } while(cursor);
+  return {
+    authentication: "success",
+    firestoreRead: "success",
+    siteContentDocuments: siteDocs.length,
+    prayerRequestDocuments: prayerDocs.length,
+    r2Listing: "success",
+    r2ObjectsScanned: objectsScanned,
+    deletionsPerformed: 0
+  };
+}
+async function runScheduledCleanup(env) {
+  const token=await firebaseAdminAccessToken(env),now=Date.now();
+  const publishedContent=await pruneExpiredPublishedContent(token,now);
+  const prayerRequestsDeleted=await deleteExpiredPrayerRequests(token,now);
+  const media=await cleanupExpiredR2Media(env.MEDIA_BUCKET,token,now);
+  return {publishedContent,prayerRequestsDeleted,media};
+}
+
+const STORAGE_LIMIT_BYTES = 9_000_000_000;
+
+// One Durable Object serializes all uploads while it measures and reserves R2
+// capacity. This prevents simultaneous uploads from both spending the same
+// remaining space. Deletions immediately free capacity because usage is
+// recalculated from the bucket before each upload and on the status endpoint.
+export class R2StorageGuard {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    // Serialize requests without holding the DO startup gate across R2 scans.
+    this.requestQueue = Promise.resolve();
+  }
+  async totalBytes() {
+    let total = 0;
+    let cursor;
+    do {
+      const page = await this.env.MEDIA_BUCKET.list({ limit: 1000, cursor });
+      for (const object of page.objects || []) total += Number(object.size || 0);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    return total;
+  }
+  async fetch(request) {
+    const task = this.requestQueue.then(() => this.handle(request));
+    this.requestQueue = task.then(() => undefined, () => undefined);
+    return task;
+  }
+  async handle(request) {
+      try {
+        if (request.method === "GET" && new URL(request.url).pathname === "/usage") {
+          const usedBytes = await this.totalBytes();
+          return Response.json({
+            usedBytes,
+            limitBytes: STORAGE_LIMIT_BYTES,
+            remainingBytes: Math.max(0, STORAGE_LIMIT_BYTES - usedBytes),
+            usedPercent: Math.min(100, Math.round(usedBytes / STORAGE_LIMIT_BYTES * 10000) / 100),
+            limitLabel: "9 GB"
+          });
+        }
+        if (request.method !== "POST" || new URL(request.url).pathname !== "/upload") {
+          return Response.json({ error: "Not found." }, { status: 404 });
+        }
+        const size = Number(request.headers.get("X-Media-Size") || 0);
+        const key = request.headers.get("X-Media-Key") || "";
+        if (!Number.isSafeInteger(size) || size <= 0 || !/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/.test(key) || !request.body) {
+          return Response.json({ error: "Invalid storage reservation request." }, { status: 400 });
+        }
+        const usedBytes = await this.totalBytes();
+        if (usedBytes + size > STORAGE_LIMIT_BYTES) {
+          const remainingBytes = Math.max(0, STORAGE_LIMIT_BYTES - usedBytes);
+          return Response.json({
+            error: "The parish R2 storage limit of 9 GB would be exceeded. Delete older media before uploading more.",
+            reason: "storage_limit_reached",
+            usedBytes,
+            limitBytes: STORAGE_LIMIT_BYTES,
+            remainingBytes
+          }, { status: 413 });
+        }
+        const customMetadata = {
+          originalName: request.headers.get("X-Media-Name") || "upload",
+          kind: request.headers.get("X-Media-Kind") || "media",
+          uploadedBy: request.headers.get("X-Media-Uploaded-By") || ""
+        };
+        const contentDate = request.headers.get("X-Media-Content-Date") || "";
+        if (contentDate) {
+          customMetadata.contentDate = contentDate;
+          customMetadata.contentDateField = request.headers.get("X-Media-Content-Date-Field") || "contentDate";
+        }
+        await this.env.MEDIA_BUCKET.put(key, request.body, {
+          httpMetadata: {
+            contentType: request.headers.get("X-Media-Type") || "application/octet-stream",
+            cacheControl: "public, max-age=31536000, immutable"
+          },
+          customMetadata
+        });
+        const newUsedBytes = usedBytes + size;
+        return Response.json({
+          stored: true,
+          storage: {
+            usedBytes: newUsedBytes,
+            limitBytes: STORAGE_LIMIT_BYTES,
+            remainingBytes: Math.max(0, STORAGE_LIMIT_BYTES - newUsedBytes),
+            usedPercent: Math.min(100, Math.round(newUsedBytes / STORAGE_LIMIT_BYTES * 10000) / 100),
+            limitLabel: "9 GB"
+          }
+        });
+      } catch (error) {
+        return Response.json({ error: String(error?.message || "Storage check failed.") }, { status: 500 });
+      }
+  }
+}
+
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runScheduledCleanup(env).then(result => {
+      console.log("Scheduled 30-day cleanup completed", JSON.stringify(result));
+    }).catch(error => {
+      console.error("Scheduled 30-day cleanup stopped safely", String(error?.message || error));
+    }));
+  },
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(origin) });
     const url = new URL(request.url);
     try {
+      if (request.method === "GET" && url.pathname === "/cleanup-check") {
+        await verifyPriest(request, env);
+        const result = await verifyCleanupAccess(env);
+        return json(result, 200, origin);
+      }
       if (request.method === "GET" && url.pathname === "/test") return testPage(env);
       if (request.method === "POST" && url.pathname === "/upload") {
         const result = await upload(request, env);
         return json(result, 200, origin);
       }
       if (request.method === "POST" && url.pathname === "/delete") return await deleteMedia(request, env);
+      if (request.method === "GET" && url.pathname === "/storage") {
+        await verifyPriest(request, env);
+        const guard = env.STORAGE_GUARD.get(env.STORAGE_GUARD.idFromName("parish-media-capacity"));
+        const usage = await guard.fetch("https://storage-guard/usage");
+        const result = await usage.json();
+        return json(result, usage.status, origin);
+      }
       if (request.method === "GET" && url.pathname.startsWith("/media/")) {
         const key = decodeURIComponent(url.pathname.slice("/media/".length));
         if (!key || key.includes("..") || key.includes("\\")) return json({ error: "Invalid media path." }, 400, origin);
@@ -222,7 +507,7 @@ export default {
       return json({ error: "Not found." }, 404, origin);
     } catch (error) {
       const message = String(error?.message || "Request failed.");
-      const status = /Authentication required|Invalid or expired|Only the verified/.test(message) ? 401 : /missing FIREBASE_WEB_API_KEY/.test(message) ? 503 : 400;
+      const status = /Authentication required|Invalid or expired|Only the verified/.test(message) ? 401 : /missing FIREBASE_WEB_API_KEY/.test(message) ? 503 : /storage limit|9 GB|would exceed/i.test(message) ? 413 : 400;
       return json({ error: message }, status, origin);
     }
   }

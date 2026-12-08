@@ -11,3 +11,14 @@ bucket_name = "notre-dame-media"
 directory = "./site-preview"
 binding = "ASSETS"
 run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "STORAGE_GUARD"
+class_name = "R2StorageGuard"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["R2StorageGuard"]
+
+[triggers]
+crons = ["0 3 * * *"]
