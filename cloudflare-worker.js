@@ -694,6 +694,7 @@ async function handleRequest(request, env) {
   const adminLimit = await enforceRateLimit(env, "user:" + priestCheck.uid, "admin-actions", 20, 6e4);
   if (!adminLimit.allowed)
     return json({ error: "Too many administrative requests. Please wait and try again." }, 429, origin);
+  return json({ error: "Not found" }, 404, origin);
 }
 __name(handleRequest, "handleRequest");
 var cloudflare_worker_default = {
