@@ -302,6 +302,7 @@ async function cleanupExpiredR2Media(bucket,token,now) {
   let scanned=0,deleted=0,retainedReferenced=0,retainedUndated=0;
   do {
     const page=await bucket.list({limit:1000,cursor,include:["customMetadata"]});
+    let referenceSnapshot = null;
     for(const object of page.objects||[]) {
       scanned++;
       const key=object.key||"",section=key.split("/")[0].toLowerCase();
