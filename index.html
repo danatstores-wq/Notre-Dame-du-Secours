@@ -193,7 +193,6 @@
     .feature-screen{display:none;padding:18px 16px 24px;min-height:55vh}
     .bible-language-grid{display:grid;grid-template-columns:1fr;gap:9px;margin:12px 0 18px}
     .bible-language{width:100%;padding:14px;border:1px solid var(--gold);border-radius:13px;background:linear-gradient(145deg,rgba(16,42,82,.94),rgba(7,20,43,.96));color:var(--gold-light);font:inherit;font-weight:700;text-align:start}
-    .bible-language small{display:block;margin-top:5px;color:#e5d8bd;font-size:.78rem;font-weight:400;line-height:1.5}
     .bible-reader{margin-top:12px}.bible-controls{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin:12px 0}
     .bible-controls select{min-width:0;width:100%;padding:11px;border-radius:10px;border:1px solid var(--gold);background:#102a52;color:#fff;font:inherit}
     .bible-verses{padding:12px 8px;color:#fff;line-height:1.85}
@@ -1241,14 +1240,14 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
     function renderMaroniteSaints(items,l){if(!items.length)return '<p>'+l.none+'</p>';return items.map(n=>'<p>'+escapeHtml(n)+'</p>').join('');}
 
     const bibleLabels={
-      ar:{title:'الكتاب المقدّس',back:'رجوع',choose:'اختر لغة الكتاب المقدّس',arabic:'العربية — فان دايك الكاثوليكية (73 سفراً)',french:'الفرنسية — كرامبون 1923',italian:'الإيطالية — مارتيني',massBookTitle:'كتاب القداس بحسب طقس الكنيسة الأنطاكية السريانية المارونية',massBookNote:'سيُضاف بعد الحصول على موافقة الكنيسة.'},
-      fr:{title:'La Sainte Bible',back:'Retour',choose:'Choisissez la langue',arabic:'Arabe — Van Dyck catholique (73 livres)',french:'Français — Crampon 1923',italian:'Italien — Martini',massBookTitle:'كتاب القداس بحسب طقس الكنيسة الأنطاكية السريانية المارونية',massBookNote:'Le livre sera ajouté après autorisation de l’Église.',frenchAttribution:'Texte : Bible Augustin Crampon, édition révisée de 1923 (domaine public). Source des données : Sacred Scriptures / FreCrampon.'},
-      it:{title:'La Sacra Bibbia',back:'Indietro',choose:'Scegli la lingua',arabic:'Arabo — Van Dyck cattolica (73 libri)',french:'Francese — Crampon 1923',italian:'Italiano — Martini',massBookTitle:'كتاب القداس بحسب طقس الكنيسة الأنطاكية السريانية المارونية',massBookNote:'Il libro sarà aggiunto dopo l’autorizzazione della Chiesa.', attribution:'Testo: Bibbia Martini (1769–1781), pubblico dominio. Dati: Parola Viva, CC BY 4.0.'}
+      ar:{title:'الكتاب المقدّس',back:'رجوع',choose:'اختر لغة الكتاب المقدّس',arabic:'العربية — فان دايك الكاثوليكية (73 سفراً)',french:'الفرنسية — كرامبون 1923',italian:'الإيطالية — مارتيني'},
+      fr:{title:'La Sainte Bible',back:'Retour',choose:'Choisissez la langue',arabic:'Arabe — Van Dyck catholique (73 livres)',french:'Français — Crampon 1923',italian:'Italien — Martini',frenchAttribution:'Texte : Bible Augustin Crampon, édition révisée de 1923 (domaine public). Source des données : Sacred Scriptures / FreCrampon.'},
+      it:{title:'La Sacra Bibbia',back:'Indietro',choose:'Scegli la lingua',arabic:'Arabo — Van Dyck cattolica (73 libri)',french:'Francese — Crampon 1923',italian:'Italiano — Martini', attribution:'Testo: Bibbia Martini (1769–1781), pubblico dominio. Dati: Parola Viva, CC BY 4.0.'}
     };
     bibleLabels.ar.english='الإنجليزية — دواي رايمز 1899';
     bibleLabels.fr.english='Anglais — Douay-Rheims 1899';
     bibleLabels.it.english='Inglese — Douay-Rheims 1899';
-    bibleLabels.en={title:'The Holy Bible',back:'Back',choose:'Choose a Bible language',arabic:'Arabic — Van Dyck Catholic Bible (73 books)',french:'French — Crampon 1923',italian:'Italian — Martini',english:'English — Douay-Rheims 1899',massBookTitle:'كتاب القداس بحسب طقس الكنيسة الأنطاكية السريانية المارونية',massBookNote:'This book will be added after approval from the Church.',englishAttribution:'Text: Douay-Rheims American Edition (1899), public domain. The complete 73-book Catholic canon is included.'};
+    bibleLabels.en={title:'The Holy Bible',back:'Back',choose:'Choose a Bible language',arabic:'Arabic — Van Dyck Catholic Bible (73 books)',french:'French — Crampon 1923',italian:'Italian — Martini',english:'English — Douay-Rheims 1899',englishAttribution:'Text: Douay-Rheims American Edition (1899), public domain. The complete 73-book Catholic canon is included.'};
     // Android loads this site from file:///android_asset. Fetch can reject
     // local file URLs in some WebView versions, so read bundled JSON with XHR
     // first on file origins, while keeping normal fetch for the hosted website.
@@ -1479,7 +1478,6 @@ function closeNewFeature(){stopCandlePrayer();document.getElementById("candle-sc
         '<button class="bible-language" onclick="openBibleLanguage(\'fr\')">'+l.french+'</button>'+
         '<button class="bible-language" onclick="openBibleLanguage(\'it\')">'+l.italian+'</button>'+
         '<button class="bible-language" onclick="openBibleLanguage(\'en\')">'+l.english+'</button></div>'+
-        '<div class="bible-language" role="note" aria-label="'+l.massBookTitle+'"><span>'+l.massBookTitle+'</span><small>'+l.massBookNote+'</small></div>'+
         '<div id="bible-reader" class="bible-reader"></div>';
       if(bibleCurrentLanguage) openBibleLanguage(bibleCurrentLanguage);
     }
