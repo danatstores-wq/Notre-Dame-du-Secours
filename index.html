@@ -3294,6 +3294,7 @@ async function renderPrayerRequestForm(){
    try{await currentUser.reload();if(!currentUser.emailVerified)throw new Error(l.login);
     const latest=await getDoc(doc(db,"users",currentUser.uid));if(latest.exists()&&latest.data().prayerBlocked===true)throw new Error(l.blocked);
     await addDoc(collection(db,"prayerRequests"),{userId:currentUser.uid,email:currentUser.email,name:currentUser.displayName||"",message,createdAt:serverTimestamp(),status:"new"});
+    prayerReplyCache.delete(currentUser.uid);
     statusNode.textContent=l.success;document.getElementById("prayer-request-message").value="";
    }catch(err){statusNode.textContent=err.message||l.error;}finally{button.disabled=false;}
   });
