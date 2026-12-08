@@ -118,8 +118,8 @@ struct ParishAnnouncementsAdminView: View {
             }
             languageEditor(index: index, code: editingLanguage)
 
-            ForEach(Array((announcements[index]["voiceNotes"] as? [[String: Any]] ?? ((announcements[index]["voiceNote"] as? [String: Any]).map { [$0] } ?? [])).enumerated()), id: \.offset) { _, voice in
-                if let rawURL = voice["url"] as? String, let url = URL(string: rawURL) {
+            ForEach(Array((announcements[index]["voiceNotes"] as? [[String: Any]] ?? ((announcements[index]["voiceNote"] as? [String: Any]).map { [$0] } ?? [])).enumerated()), id: \.offset) { entry in
+                if let rawURL = entry.element["url"] as? String, let url = URL(string: rawURL) {
                     Link(rawURL, destination: url).font(.footnote).lineLimit(2)
                 }
             }
