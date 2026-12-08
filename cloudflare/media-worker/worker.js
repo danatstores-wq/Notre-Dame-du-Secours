@@ -84,30 +84,33 @@ async function listAllDocuments(collectionPath, token) {
 function documentContainsMediaKey(document, key) {
   return JSON.stringify(document).includes(key);
 }
-async function isReferenced(key, token) {
+async function loadMediaReferenceSnapshot(token) {
   const docsByCollection = new Map();
   for (const collectionName of ROOT_COLLECTIONS) {
     docsByCollection.set(collectionName, await listAllDocuments(collectionName, token));
   }
+  // Load each user's device records once per operation, not once per media object.
+  const deviceDocuments = [];
+  for (const userDocument of docsByCollection.get("users")) {
+    const match = String(userDocument.name || "").match(/\\/documents\\/users\\/([^/]+)$/);
+    if (!match) throw new Error("Firestore returned an unexpected user document path. File was retained.");
+    for (const subcollection of USER_SUBCOLLECTIONS) {
+      deviceDocuments.push(...await listAllDocuments("users/" + encodeURIComponent(match[1]) + "/" + subcollection, token));
+    }
+  }
+  return { docsByCollection, deviceDocuments };
+}
+async function isReferenced(key, token, snapshot) {
+  const referenceData = snapshot || await loadMediaReferenceSnapshot(token);
   for (const collectionName of ROOT_COLLECTIONS) {
-    for (const document of docsByCollection.get(collectionName)) {
+    for (const document of referenceData.docsByCollection.get(collectionName)) {
       if (documentContainsMediaKey(document, key)) return true;
     }
   }
-  // Scan every page of each user's devices subcollection. notificationInbox is
-  // intentionally excluded because Firestore rules allow owners, not the priest, to read
-  // other users' inboxes. The current notification Worker writes only routing fields and
-  // notificationInbox stores routing data, never R2 object keys.
-  for (const userDocument of docsByCollection.get("users")) {
-    const match = String(userDocument.name || "").match(/\/documents\/users\/([^/]+)$/);
-    if (!match) throw new Error("Firestore returned an unexpected user document path. File was retained.");
-    const uid = match[1];
-    for (const subcollection of USER_SUBCOLLECTIONS) {
-      const nested = await listAllDocuments("users/" + encodeURIComponent(uid) + "/" + subcollection, token);
-      for (const document of nested) {
-        if (documentContainsMediaKey(document, key)) return true;
-      }
-    }
+  // Device records are checked as part of the same snapshot. notificationInbox
+  // is intentionally excluded: it stores routing fields, never R2 object keys.
+  for (const document of referenceData.deviceDocuments) {
+    if (documentContainsMediaKey(document, key)) return true;
   }
   return false;
 }
@@ -293,6 +296,8 @@ async function deleteExpiredPrayerRequests(token,now) {
   return deleted;
 }
 async function cleanupExpiredR2Media(bucket,token,now) {
+  // Reuse one Firestore reference snapshot for every expired object in this run.
+  const referenceSnapshot = await loadMediaReferenceSnapshot(token);
   let cursor;
   let scanned=0,deleted=0,retainedReferenced=0,retainedUndated=0;
   do {
@@ -305,7 +310,7 @@ async function cleanupExpiredR2Media(bucket,token,now) {
       if(!dateText || !/^\d{4}-\d{2}-\d{2}$/.test(dateText)){retainedUndated++;continue;}
       const baseDate=Date.parse(dateText+"T00:00:00Z");
       if(!Number.isFinite(baseDate) || baseDate+RETENTION_MS>now) continue;
-      if(await isReferenced(key,token)){retainedReferenced++;continue;}
+      if(await isReferenced(key,token,referenceSnapshot)){retainedReferenced++;continue;}
       await bucket.delete(key);
       deleted++;
     }
