@@ -92,7 +92,7 @@ async function loadMediaReferenceSnapshot(token) {
   // Load each user's device records once per operation, not once per media object.
   const deviceDocuments = [];
   for (const userDocument of docsByCollection.get("users")) {
-    const match = String(userDocument.name || "").match(/\\/documents\\/users\\/([^/]+)$/);
+    const match = String(userDocument.name || "").match(/\/documents\/users\/([^/]+)$/);
     if (!match) throw new Error("Firestore returned an unexpected user document path. File was retained.");
     for (const subcollection of USER_SUBCOLLECTIONS) {
       deviceDocuments.push(...await listAllDocuments("users/" + encodeURIComponent(match[1]) + "/" + subcollection, token));
