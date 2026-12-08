@@ -2318,6 +2318,7 @@ function profileShell(){
    <section class="schedule-entry" style="margin-top:16px"><h3 style="color:var(--gold-light);margin-bottom:8px">${({ar:"حذف الحساب",en:"Delete account",fr:"Supprimer le compte",it:"Elimina account"}[currentLang]||"Delete account")}</h3><p style="color:#e8d5a9;font-size:.84rem;line-height:1.7">${({ar:"سيؤدي ذلك إلى حذف حسابك وملفك الشخصي وطلبات الصلاة وسجلات الإشعارات والأجهزة المرتبطة به.",en:"This permanently deletes your account, profile, prayer requests, notification records, and registered devices.",fr:"Cette action supprime définitivement votre compte, votre profil, vos intentions de prière, vos notifications et vos appareils enregistrés.",it:"Questa operazione elimina definitivamente account, profilo, intenzioni di preghiera, notifiche e dispositivi registrati."}[currentLang]||"This permanently deletes your account and associated data.")}</p><input id="parish-delete-password" type="password" autocomplete="current-password" placeholder="${({ar:"أدخل كلمة المرور لتأكيد الحذف",en:"Enter your password to confirm deletion",fr:"Saisissez votre mot de passe pour confirmer",it:"Inserisci la password per confermare"}[currentLang]||"Enter your password")}" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--gold);background:#07152c;color:#fff;font:inherit;margin-top:10px"><button class="feature-tab" id="parish-delete-account-button" type="button" style="width:100%;margin-top:8px;background:#6b2525;border-color:#d98b8b;color:#fff">${({ar:"حذف حسابي نهائياً",en:"Permanently delete my account",fr:"Supprimer définitivement mon compte",it:"Elimina definitivamente il mio account"}[currentLang]||"Permanently delete my account")}</button><p style="font-size:.78rem;color:#d8c99e;margin-top:7px"><a href="delete-account.html">${({ar:"تعذّر الدخول؟ اطلب الحذف من هنا.",en:"Unable to sign in? Request deletion here.",fr:"Impossible de vous connecter ? Demandez la suppression ici.",it:"Non riesci ad accedere? Richiedi qui la cancellazione."}[currentLang]||"Request deletion without signing in")}</a></p></section>
    <button class="feature-tab" id="parish-logout-button" style="width:100%;margin-top:10px">${t.logout}</button>
    ${admin?`<section class="schedule-entry" style="margin-top:18px"><h3 style="color:var(--gold-light)">${t.admin}</h3><p style="color:#e8d5a9;font-size:.85rem;margin:6px 0 12px">${t.adminNote}</p>
+    <div id="r2-storage-status" role="status" aria-live="polite" style="margin:10px 0 14px;padding:12px;border:1px solid rgba(229,182,87,.45);border-radius:10px;background:rgba(7,21,44,.72);color:#fff0b3;font-size:.9rem">Checking parish media storage…</div>
     <label for="parish-cms-type" style="display:block;margin-bottom:6px">${t.content}</label>
     <select id="parish-cms-type" style="width:100%;padding:11px;border-radius:9px;background:#102a52;color:white;border:1px solid var(--gold);font:inherit">
      ${Object.entries(getCmsLabels()).map(([key,label])=>`<option value="${key}" ${key===currentCmsKey?"selected":""}>${safe(label)}</option>`).join("")}
@@ -2415,6 +2416,7 @@ function renderFaithContentAdmin(){
 }
 let cmsLoadSequence=0;
 async function loadCmsEditor(){
+ if(isAdmin(auth.currentUser))refreshR2StorageStatus();
  const t=lang(),selector=document.getElementById("parish-cms-type"),key=selector.value,editor=document.getElementById("parish-cms-editor"),panel=document.getElementById("mass-admin-panel"),requestId=++cmsLoadSequence;currentCmsKey=key;
  const visualEditor=["announcements","prayers","faithContent","parishLife","massSchedule"].includes(key);
  // Clear the previous visual editor immediately. Ignore any older request that finishes later.
@@ -2869,6 +2871,20 @@ async function saveCmsEditor(){
  }
 }
 const R2_MEDIA_API="https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev";
+async function refreshR2StorageStatus(){
+ const panel=document.getElementById("r2-storage-status");if(!panel)return;
+ const user=auth.currentUser;if(!user){panel.textContent="Sign in as the verified parish priest to view storage.";return;}
+ try{
+  const token=await user.getIdToken(true),response=await fetch(R2_MEDIA_API+"/storage",{headers:{Authorization:"Bearer "+token}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Storage status unavailable.");
+  const gb=n=>(Math.max(0,Number(n)||0)/1e9).toFixed(2)+" GB";
+  const used=gb(data.usedBytes),remaining=gb(data.remainingBytes),percent=Math.min(100,Math.max(0,Number(data.usedPercent)||0));
+  const prefix=document.documentElement.lang==="ar"?"المساحة المستخدمة":document.documentElement.lang==="fr"?"Stockage utilisé":document.documentElement.lang==="it"?"Spazio utilizzato":"Storage used";
+  const left=document.documentElement.lang==="ar"?"المتبقي":document.documentElement.lang==="fr"?"Restant":document.documentElement.lang==="it"?"Disponibile":"Remaining";
+  panel.innerHTML='<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong>'+prefix+': '+used+' / 9 GB</strong><strong>'+left+': '+remaining+'</strong></div><div style="height:9px;background:rgba(255,255,255,.16);border-radius:8px;overflow:hidden;margin-top:9px"><div style="height:100%;width:'+percent+'%;background:'+(percent>=90?'#d97706':'#65a77c')+'"></div></div><small style="display:block;margin-top:5px;color:#e8d5a9">'+percent.toFixed(1)+'% of the parish media storage allowance</small>';
+ }catch(error){panel.textContent="Storage status unavailable: "+String(error?.message||error);}
+}
 const PARISH_PUSH_API="https://notre-dame-du-secours-api.notredamedusecours5.workers.dev";
 let pendingImageKitDeletes=[];
 async function uploadMediaToImageKit(file,section,dateValue,kind){
@@ -2881,6 +2897,7 @@ async function uploadMediaToImageKit(file,section,dateValue,kind){
  let response;try{response=await fetch(R2_MEDIA_API+"/upload",{method:"POST",headers:{Authorization:"Bearer "+idToken},body:form});}catch(error){throw new Error("Could not connect to the parish R2 media service: "+String(error?.message||"Network error").slice(0,180));}
  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||"R2 media upload failed ("+response.status+").");
  if(!data.url||!data.fileId)throw new Error("R2 did not return a media URL and file ID.");
+ refreshR2StorageStatus();
  return {url:data.url,fileId:data.fileId,name:data.name||file.name,type:data.type||kind,mimeType:data.mimeType||file.type||""};
 }
 async function uploadImageToImageKit(file,section,dateValue){return uploadMediaToImageKit(file,section,dateValue,"image");}
