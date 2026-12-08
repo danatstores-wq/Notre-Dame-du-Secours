@@ -3240,7 +3240,7 @@ async function sendPrayerReply(requestId){
  if(button)button.disabled=true;
  try{
   await updateDoc(doc(db,"prayerRequests",requestId),{reply,repliedAt:serverTimestamp(),repliedBy:currentUser.uid,status:"replied"});
-  prayerReplyCache.clear();
+  invalidatePrayerReplyCache();
   if(status)status.textContent="✓ "+l.replySaved;
   try{
    const idToken=await currentUser.getIdToken();
@@ -3258,14 +3258,28 @@ async function deletePrayerRequest(requestId){
 }
 const prayerReplyCache=new Map();
 const prayerReplyPending=new Map();
+const prayerReplyVersions=new Map();
+function invalidatePrayerReplyCache(uid){
+ if(uid){
+  prayerReplyVersions.set(uid,(prayerReplyVersions.get(uid)||0)+1);
+  prayerReplyCache.delete(uid);
+  prayerReplyPending.delete(uid);
+ }else{
+  const uids=new Set([...prayerReplyCache.keys(),...prayerReplyPending.keys(),...prayerReplyVersions.keys()]);
+  for(const id of uids)prayerReplyVersions.set(id,(prayerReplyVersions.get(id)||0)+1);
+  prayerReplyCache.clear();prayerReplyPending.clear();
+ }
+}
 async function getCachedPrayerRequests(uid){
  const cached=prayerReplyCache.get(uid);
  if(cached&&cached.expiresAt>Date.now())return cached.snapshot;
  if(prayerReplyPending.has(uid))return prayerReplyPending.get(uid);
- const request=getDocs(query(collection(db,"prayerRequests"),where("userId","==",uid))).then(snapshot=>{
-  prayerReplyCache.set(uid,{snapshot,expiresAt:Date.now()+30000});
+ const version=prayerReplyVersions.get(uid)||0;
+ let request;
+ request=getDocs(query(collection(db,"prayerRequests"),where("userId","==",uid))).then(snapshot=>{
+  if((prayerReplyVersions.get(uid)||0)===version)prayerReplyCache.set(uid,{snapshot,expiresAt:Date.now()+30000});
   return snapshot;
- }).finally(()=>prayerReplyPending.delete(uid));
+ }).finally(()=>{if(prayerReplyPending.get(uid)===request)prayerReplyPending.delete(uid);});
  prayerReplyPending.set(uid,request);
  return request;
 }
@@ -3294,7 +3308,7 @@ async function renderPrayerRequestForm(){
    try{await currentUser.reload();if(!currentUser.emailVerified)throw new Error(l.login);
     const latest=await getDoc(doc(db,"users",currentUser.uid));if(latest.exists()&&latest.data().prayerBlocked===true)throw new Error(l.blocked);
     await addDoc(collection(db,"prayerRequests"),{userId:currentUser.uid,email:currentUser.email,name:currentUser.displayName||"",message,createdAt:serverTimestamp(),status:"new"});
-    prayerReplyCache.delete(currentUser.uid);
+    invalidatePrayerReplyCache(currentUser.uid);
     statusNode.textContent=l.success;document.getElementById("prayer-request-message").value="";
    }catch(err){statusNode.textContent=err.message||l.error;}finally{button.disabled=false;}
   });
@@ -3311,23 +3325,36 @@ window.addEventListener("load",()=>{parishReminderRestoreBrowser();});
 window.parishCms={
  cache:new Map(),
  pending:new Map(),
+ versions:new Map(),
  async load(key){
   const now=Date.now(),cached=this.cache.get(key);
   if(cached&&cached.expiresAt>now)return cached.value;
   if(this.pending.has(key))return this.pending.get(key);
-  const request=(async()=>{
+  const version=this.versions.get(key)||0;
+  let request;
+  request=(async()=>{
    try{
     const snap=await getDoc(doc(db,"siteContent",key));
     const value=snap.exists()?snap.data().payload:null;
-    this.cache.set(key,{value,expiresAt:Date.now()+30000});
+    if((this.versions.get(key)||0)===version)this.cache.set(key,{value,expiresAt:Date.now()+30000});
     return value;
    }catch(e){console.warn("Cloud content unavailable",e);return null;}
-   finally{this.pending.delete(key);}
+   finally{if(this.pending.get(key)===request)this.pending.delete(key);}
   })();
   this.pending.set(key,request);
   return request;
  },
- invalidate(key){if(key)this.cache.delete(key);else this.cache.clear();}
+ invalidate(key){
+  if(key){
+   this.versions.set(key,(this.versions.get(key)||0)+1);
+   this.cache.delete(key);
+   this.pending.delete(key);
+  }else{
+   const keys=new Set([...this.cache.keys(),...this.pending.keys(),...this.versions.keys()]);
+   for(const item of keys)this.versions.set(item,(this.versions.get(item)||0)+1);
+   this.cache.clear();this.pending.clear();
+  }
+ }
 };
 </script>
 </body>
