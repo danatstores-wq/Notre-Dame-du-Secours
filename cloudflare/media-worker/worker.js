@@ -132,11 +132,23 @@ async function upload(request, env) {
     customMetadata.contentDate = contentDate;
     customMetadata.contentDateField = section.toLowerCase() === "announcements" ? "expiresOn" : "contentDate";
   }
-  await env.MEDIA_BUCKET.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type || "application/octet-stream", cacheControl: "public, max-age=31536000, immutable" },
-    customMetadata
+  const guard = env.STORAGE_GUARD.get(env.STORAGE_GUARD.idFromName("parish-media-capacity"));
+  const guardHeaders = {
+    "X-Media-Key": key,
+    "X-Media-Size": String(file.size),
+    "X-Media-Type": file.type || "application/octet-stream",
+    "X-Media-Name": safeName(file.name),
+    "X-Media-Kind": kind,
+    "X-Media-Uploaded-By": String(user.email || ""),
+    "X-Media-Content-Date": contentDate,
+    "X-Media-Content-Date-Field": contentDate ? (section.toLowerCase() === "announcements" ? "expiresOn" : "contentDate") : ""
+  };
+  const stored = await guard.fetch("https://storage-guard/upload", {
+    method: "POST", headers: guardHeaders, body: file.stream()
   });
-  return { url: "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/media/" + key, fileId: key, name: file.name, type: kind, mimeType: file.type || "" };
+  const storedResult = await stored.json().catch(() => ({}));
+  if (!stored.ok) throw new Error(storedResult.error || "R2 storage limit check failed.");
+  return { url: "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/media/" + key, fileId: key, name: file.name, type: kind, mimeType: file.type || "", storage: storedResult.storage };
 }
 async function deleteMedia(request, env) {
   const { token } = await verifyPriest(request, env);
@@ -170,6 +182,95 @@ function testPage(env) {
   }});
 }
 
+
+const STORAGE_LIMIT_BYTES = 9_000_000_000;
+
+// One Durable Object serializes all uploads while it measures and reserves R2
+// capacity. This prevents simultaneous uploads from both spending the same
+// remaining space. Deletions immediately free capacity because usage is
+// recalculated from the bucket before each upload and on the status endpoint.
+export class R2StorageGuard {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+  async totalBytes() {
+    let total = 0;
+    let cursor;
+    do {
+      const page = await this.env.MEDIA_BUCKET.list({ limit: 1000, cursor });
+      for (const object of page.objects || []) total += Number(object.size || 0);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    return total;
+  }
+  async fetch(request) {
+    return this.state.blockConcurrencyWhile(async () => {
+      try {
+        if (request.method === "GET" && new URL(request.url).pathname === "/usage") {
+          const usedBytes = await this.totalBytes();
+          return Response.json({
+            usedBytes,
+            limitBytes: STORAGE_LIMIT_BYTES,
+            remainingBytes: Math.max(0, STORAGE_LIMIT_BYTES - usedBytes),
+            usedPercent: Math.min(100, Math.round(usedBytes / STORAGE_LIMIT_BYTES * 10000) / 100),
+            limitLabel: "9 GB"
+          });
+        }
+        if (request.method !== "POST" || new URL(request.url).pathname !== "/upload") {
+          return Response.json({ error: "Not found." }, { status: 404 });
+        }
+        const size = Number(request.headers.get("X-Media-Size") || 0);
+        const key = request.headers.get("X-Media-Key") || "";
+        if (!Number.isSafeInteger(size) || size <= 0 || !/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9._-]+$/.test(key) || !request.body) {
+          return Response.json({ error: "Invalid storage reservation request." }, { status: 400 });
+        }
+        const usedBytes = await this.totalBytes();
+        if (usedBytes + size > STORAGE_LIMIT_BYTES) {
+          const remainingBytes = Math.max(0, STORAGE_LIMIT_BYTES - usedBytes);
+          return Response.json({
+            error: "The parish R2 storage limit of 9 GB would be exceeded. Delete older media before uploading more.",
+            reason: "storage_limit_reached",
+            usedBytes,
+            limitBytes: STORAGE_LIMIT_BYTES,
+            remainingBytes
+          }, { status: 413 });
+        }
+        const customMetadata = {
+          originalName: request.headers.get("X-Media-Name") || "upload",
+          kind: request.headers.get("X-Media-Kind") || "media",
+          uploadedBy: request.headers.get("X-Media-Uploaded-By") || ""
+        };
+        const contentDate = request.headers.get("X-Media-Content-Date") || "";
+        if (contentDate) {
+          customMetadata.contentDate = contentDate;
+          customMetadata.contentDateField = request.headers.get("X-Media-Content-Date-Field") || "contentDate";
+        }
+        await this.env.MEDIA_BUCKET.put(key, request.body, {
+          httpMetadata: {
+            contentType: request.headers.get("X-Media-Type") || "application/octet-stream",
+            cacheControl: "public, max-age=31536000, immutable"
+          },
+          customMetadata
+        });
+        const newUsedBytes = usedBytes + size;
+        return Response.json({
+          stored: true,
+          storage: {
+            usedBytes: newUsedBytes,
+            limitBytes: STORAGE_LIMIT_BYTES,
+            remainingBytes: Math.max(0, STORAGE_LIMIT_BYTES - newUsedBytes),
+            usedPercent: Math.min(100, Math.round(newUsedBytes / STORAGE_LIMIT_BYTES * 10000) / 100),
+            limitLabel: "9 GB"
+          }
+        });
+      } catch (error) {
+        return Response.json({ error: String(error?.message || "Storage check failed.") }, { status: 500 });
+      }
+    });
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -182,6 +283,13 @@ export default {
         return json(result, 200, origin);
       }
       if (request.method === "POST" && url.pathname === "/delete") return await deleteMedia(request, env);
+      if (request.method === "GET" && url.pathname === "/storage") {
+        await verifyPriest(request, env);
+        const guard = env.STORAGE_GUARD.get(env.STORAGE_GUARD.idFromName("parish-media-capacity"));
+        const usage = await guard.fetch("https://storage-guard/usage");
+        const result = await usage.json();
+        return json(result, usage.status, origin);
+      }
       if (request.method === "GET" && url.pathname.startsWith("/media/")) {
         const key = decodeURIComponent(url.pathname.slice("/media/".length));
         if (!key || key.includes("..") || key.includes("\\")) return json({ error: "Invalid media path." }, 400, origin);
@@ -222,7 +330,7 @@ export default {
       return json({ error: "Not found." }, 404, origin);
     } catch (error) {
       const message = String(error?.message || "Request failed.");
-      const status = /Authentication required|Invalid or expired|Only the verified/.test(message) ? 401 : /missing FIREBASE_WEB_API_KEY/.test(message) ? 503 : 400;
+      const status = /Authentication required|Invalid or expired|Only the verified/.test(message) ? 401 : /missing FIREBASE_WEB_API_KEY/.test(message) ? 503 : /storage limit|9 GB|would exceed/i.test(message) ? 413 : 400;
       return json({ error: message }, status, origin);
     }
   }
