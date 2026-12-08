@@ -17,6 +17,7 @@ struct ParishAnnouncementsAdminView: View {
     @State private var uploadingIndex: Int?
     @State private var showAudioImporter = false
     @State private var audioImportIndex: Int?
+    @State private var editingLanguage = "EN"
 
     private var words: [String: String] {
         switch language {
@@ -80,20 +81,11 @@ struct ParishAnnouncementsAdminView: View {
         .navigationTitle(words["title"] ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
-        .fileImporter(isPresented: $showAudioImporter, allowedContentTypes: [.audio], allowsMultipleSelection: false) { result in
+        .fileImporter(isPresented: $showAudioImporter, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
             switch result {
             case .success(let urls):
-                guard let source = urls.first, let index = audioImportIndex else { return }
-                let hasAccess = source.startAccessingSecurityScopedResource()
-                defer { if hasAccess { source.stopAccessingSecurityScopedResource() } }
-                do {
-                    let copy = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("parish-audio-\(UUID().uuidString).\(source.pathExtension.isEmpty ? "m4a" : source.pathExtension)")
-                    try FileManager.default.copyItem(at: source, to: copy)
-                    Task { await uploadAudio(fileURL: copy, for: index) }
-                } catch {
-                    status = error.localizedDescription
-                }
+                guard let index = audioImportIndex else { return }
+                Task { await uploadAudioFiles(urls, for: index) }
             case .failure(let error):
                 status = error.localizedDescription
             }
@@ -118,23 +110,21 @@ struct ParishAnnouncementsAdminView: View {
                 DatePicker(words["expiry"] ?? "", selection: dateBinding(index: index, key: "expiresOn"), displayedComponents: .date)
             }
 
-            languageEditor(index: index, code: "AR")
-            languageEditor(index: index, code: "EN")
-            languageEditor(index: index, code: "FR")
-            languageEditor(index: index, code: "IT")
+            Picker("Language", selection: $editingLanguage) {
+                Text(words["ar"] ?? "Arabic").tag("AR")
+                Text(words["en"] ?? "English").tag("EN")
+                Text(words["fr"] ?? "French").tag("FR")
+                Text(words["it"] ?? "Italian").tag("IT")
+            }
+            languageEditor(index: index, code: editingLanguage)
 
-            if let voice = announcements[index]["voiceNote"] as? [String: Any],
-               let rawURL = voice["url"] as? String,
-               let url = URL(string: rawURL) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(words["voice"] ?? "").font(.caption).foregroundStyle(.secondary)
-                    Link(rawURL, destination: url)
-                        .font(.footnote)
-                        .lineLimit(2)
-                    Text(words["voicePreserved"] ?? "")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+            ForEach(Array((announcements[index]["voiceNotes"] as? [[String: Any]] ?? ((announcements[index]["voiceNote"] as? [String: Any]).map { [$0] } ?? [])).enumerated()), id: \.offset) { _, voice in
+                if let rawURL = voice["url"] as? String, let url = URL(string: rawURL) {
+                    Link(rawURL, destination: url).font(.footnote).lineLimit(2)
                 }
+            }
+            if announcements[index]["voiceNotes"] != nil {
+                Text(words["voicePreserved"] ?? "").font(.caption2).foregroundStyle(.secondary)
             }
 
             HStack {
@@ -299,6 +289,23 @@ struct ParishAnnouncementsAdminView: View {
     }
 
     @MainActor
+    private func uploadAudioFiles(_ urls: [URL], for index: Int) async {
+        guard backend.isPriest, announcements.indices.contains(index) else { return }
+        var uploadedCount = 0
+        for source in urls {
+            let hasAccess = source.startAccessingSecurityScopedResource()
+            defer { if hasAccess { source.stopAccessingSecurityScopedResource() } }
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("parish-audio-\(UUID().uuidString).\(source.pathExtension.isEmpty ? "m4a" : source.pathExtension)")
+            do {
+                try FileManager.default.copyItem(at: source, to: copy)
+                await uploadAudio(fileURL: copy, for: index)
+                if status == (words["uploadedAudio"] ?? "Voice note uploaded.") { uploadedCount += 1 }
+            } catch { status = error.localizedDescription; break }
+        }
+        if uploadedCount > 1 { status = "Uploaded \(uploadedCount) audio files. Save changes to publish them." }
+    }
+
+    @MainActor
     private func uploadAudio(fileURL: URL, for index: Int) async {
         guard backend.isPriest, announcements.indices.contains(index) else { return }
         uploadingIndex = index
@@ -311,6 +318,10 @@ struct ParishAnnouncementsAdminView: View {
             let expiry = announcements[index]["expiresOn"] as? String ?? ""
             let uploaded = try await ParishImageKitUploader.uploadAnnouncementAudio(fileURL: fileURL, expiryDate: expiry)
             guard announcements.indices.contains(index) else { return }
+            var voiceNotes = announcements[index]["voiceNotes"] as? [[String: Any]] ?? []
+            if let legacy = announcements[index]["voiceNote"] as? [String: Any], voiceNotes.isEmpty { voiceNotes.append(legacy) }
+            voiceNotes.append(uploaded)
+            announcements[index]["voiceNotes"] = voiceNotes
             announcements[index]["voiceNote"] = uploaded
             status = words["uploadedAudio"] ?? "Voice note uploaded."
         } catch {
