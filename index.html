@@ -2845,6 +2845,7 @@ async function saveCmsEditor(){
   const previousPayload=previousSnapshot?.exists()?previousSnapshot.data().payload||{}:{};
   const hasNewContent=notifyEligible&&hasNewNotificationContent(previousPayload,payload);
   await setDoc(doc(db,"siteContent",key),{payload,updatedAt:serverTimestamp(),updatedBy:currentUser.email});
+  window.parishCms?.invalidate(key);
   status(lang().saved);
   if(hasNewContent){
    try{const idToken=await currentUser.getIdToken();const response=await fetch(PARISH_PUSH_API+"/notify-content",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},body:JSON.stringify({key})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||("Notification service returned HTTP "+response.status));if(result.sent>0)status(lang().saved+" "+({ar:"تم إرسال إشعارات الهاتف: ",en:"Phone notifications sent: ",fr:"Notifications envoyées aux téléphones : ",it:"Notifiche inviate ai telefoni: "}[document.documentElement.lang]||"Phone notifications sent: ")+result.sent+(result.failed?({ar:"، وفشل إرسال بعضها.",en:", some failed.",fr:", certaines ont échoué.",it:", alcune non sono riuscite."}[document.documentElement.lang]||", some failed."):"")+(result.pendingApple?({ar:" إعداد إشعارات iPhone لا يزال قيد الانتظار.",en:" iPhone notification setup is still pending.",fr:" La configuration des notifications iPhone est en attente.",it:" La configurazione delle notifiche iPhone è in attesa."}[document.documentElement.lang]||" iPhone setup is pending."):""));else if(result.failed>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة مؤهلة، لكن فشل إرسال الإشعار إلى ",en:"Eligible devices were found, but notification delivery failed for ",fr:"Des appareils éligibles ont été trouvés, mais l’envoi a échoué pour ",it:"Sono stati trovati dispositivi idonei, ma l’invio è fallito per "}[document.documentElement.lang]||"Eligible devices were found, but notification delivery failed for ")+result.failed+ " ("+(result.eligibleDevices||0)+" eligible / "+(result.registeredDevices||0)+" registered)."+(result.deliveryError?(" Error: "+result.deliveryError):""),true);else if(result.pendingApple>0)status(lang().saved+" "+({ar:"تم العثور على أجهزة iPhone، لكن إعداد إرسال إشعارات Apple غير مكتمل.",en:"iPhone devices were found, but Apple push notification setup is incomplete.",fr:"Des iPhone ont été trouvés, mais la configuration des notifications Apple est incomplète.",it:"Sono stati trovati iPhone, ma la configurazione delle notifiche Apple è incompleta."}[document.documentElement.lang]||"iPhone devices were found, but Apple push notification setup is incomplete."));else status(lang().saved+" "+({ar:"الأجهزة المسجلة: ",en:"Registered devices: ",fr:"Appareils enregistrés : ",it:"Dispositivi registrati: "}[document.documentElement.lang]||"Registered devices: ")+(result.registeredDevices||0)+"؛ "+({ar:"الأجهزة المؤهلة: ",en:"eligible: ",fr:"éligibles : ",it:"idonei: "}[document.documentElement.lang]||"eligible: ")+(result.eligibleDevices||0)+". "+({ar:"تحقق من تفعيل فئة هذا الإشعار في إعدادات الهاتف.",en:"Check that this notification category is enabled in the phone settings.",fr:"Vérifiez que cette catégorie de notification est activée sur le téléphone.",it:"Verifica che questa categoria di notifica sia attiva nelle impostazioni del telefono."}[document.documentElement.lang]||"Check that this notification category is enabled in the phone settings."));}
@@ -3293,7 +3294,25 @@ window.dispatchEvent(new Event("parish-auth-ready"));
 
 window.addEventListener("load",()=>{parishReminderRestoreBrowser();});
 window.parishCms={
- async load(key){try{const snap=await getDoc(doc(db,"siteContent",key));return snap.exists()?snap.data().payload:null;}catch(e){console.warn("Cloud content unavailable",e);return null;}}
+ cache:new Map(),
+ pending:new Map(),
+ async load(key){
+  const now=Date.now(),cached=this.cache.get(key);
+  if(cached&&cached.expiresAt>now)return cached.value;
+  if(this.pending.has(key))return this.pending.get(key);
+  const request=(async()=>{
+   try{
+    const snap=await getDoc(doc(db,"siteContent",key));
+    const value=snap.exists()?snap.data().payload:null;
+    this.cache.set(key,{value,expiresAt:Date.now()+30000});
+    return value;
+   }catch(e){console.warn("Cloud content unavailable",e);return null;}
+   finally{this.pending.delete(key);}
+  })();
+  this.pending.set(key,request);
+  return request;
+ },
+ invalidate(key){if(key)this.cache.delete(key);else this.cache.clear();}
 };
 </script>
 </body>
