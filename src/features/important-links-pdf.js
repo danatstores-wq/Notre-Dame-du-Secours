@@ -79,6 +79,7 @@ window.addEventListener("load", () => {
     const nav = document.getElementById("bottom-nav"); if (nav) nav.style.display = "none";
     const screen = ensureScreen();
     screen.classList.add("visible");
+    screen.querySelector("#important-links-back").textContent = t().back;
     screen.querySelector("#important-links-title").textContent = t().title;
     const box = screen.querySelector("#important-links-content");
     box.innerHTML = '<p class="empty-state">…</p>';
