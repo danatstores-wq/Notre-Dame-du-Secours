@@ -118,8 +118,8 @@ test('native video handler validates the URL, downloads a non-empty file, and ch
 test('native video share and gallery-save paths call their platform APIs', () => {
   assert.match(app, /Sharing\.isAvailableAsync\(\)/);
   assert.match(app, /Sharing\.shareAsync\(download\.uri/);
-  assert.match(app, /MediaLibrary\.requestPermissionsAsync\(false, \['video'\]\)/);
-  assert.match(app, /MediaLibrary\.createAssetAsync\(download\.uri\)/);
+  assert.doesNotMatch(app, /MediaLibrary\.requestPermissionsAsync\(false, \['video'\]\)/);
+  assert.match(app, /MediaLibrary\.saveToLibraryAsync\(download\.uri\)/);
 });
 
 test('native photo and video downloads expose visible percentage progress', () => {
