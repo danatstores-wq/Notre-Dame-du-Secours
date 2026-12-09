@@ -2235,7 +2235,7 @@ const profileText = {
 };
 const getCmsLabels = () => {
  const p=profileText[document.documentElement.lang]||profileText.en;
- return {massSchedule:p.cmsMass,announcements:p.cmsAnnouncements,parishLife:p.cmsLife,prayers:p.cmsPrayers,faithContent:p.cmsFaith};
+ return {massSchedule:p.cmsMass,announcements:p.cmsAnnouncements,parishLife:p.cmsLife,prayers:p.cmsPrayers,faithContent:p.cmsFaith,importantLinks:({ar:"الروابط المهمة",fr:"Liens importants",it:"Link importanti",en:"Important Links"}[document.documentElement.lang]||"Important Links")};
 };
 const lang = () => profileText[document.documentElement.lang] || profileText.en;
 const isAdmin = user => !!user && user.emailVerified && (user.email||"").toLowerCase()===ADMIN_EMAIL;
@@ -2350,7 +2350,7 @@ function profileShell(){
    try{await updateProfile(currentUser,{displayName:name});await currentUser.reload();currentUser=auth.currentUser;profileShell();status(t.profileUpdated);}catch(err){status(authError(err),true);}
   });
   if(admin){
-   const cmsType=document.getElementById("parish-cms-type"),massEditorButton=document.getElementById("mass-admin-open");const syncMassEditorButton=()=>{const show=cmsType.value==="massSchedule",visual=show||cmsType.value==="announcements"||cmsType.value==="prayers"||cmsType.value==="faithContent"||cmsType.value==="parishLife";massEditorButton.style.display="none";const panel=document.getElementById("mass-admin-panel"),editor=document.getElementById("parish-cms-editor");if(visual){editor.style.display="none";panel.style.display="block";panel.innerHTML="<p style='color:var(--gold-light);padding:14px'>"+lang().working+"</p>";}else{panel.style.display="none";panel.innerHTML="";editor.style.display="none";}};cmsType.addEventListener("change",e=>{currentCmsKey=e.target.value;syncMassEditorButton();if(currentCmsKey==="announcements"||currentCmsKey==="prayers"||currentCmsKey==="faithContent"||currentCmsKey==="parishLife"||currentCmsKey==="massSchedule")loadCmsEditor();});syncMassEditorButton();if(["announcements","prayers","faithContent","parishLife","massSchedule"].includes(currentCmsKey))loadCmsEditor();document.getElementById("parish-cms-load").addEventListener("click",loadCmsEditor);massEditorButton.addEventListener("click",loadCmsEditor);
+   const cmsType=document.getElementById("parish-cms-type"),massEditorButton=document.getElementById("mass-admin-open");const syncMassEditorButton=()=>{const show=cmsType.value==="massSchedule",visual=show||cmsType.value==="announcements"||cmsType.value==="prayers"||cmsType.value==="faithContent"||cmsType.value==="parishLife"||cmsType.value==="importantLinks";massEditorButton.style.display="none";const panel=document.getElementById("mass-admin-panel"),editor=document.getElementById("parish-cms-editor");if(visual){editor.style.display="none";panel.style.display="block";panel.innerHTML="<p style='color:var(--gold-light);padding:14px'>"+lang().working+"</p>";}else{panel.style.display="none";panel.innerHTML="";editor.style.display="none";}};cmsType.addEventListener("change",e=>{currentCmsKey=e.target.value;syncMassEditorButton();if(currentCmsKey==="announcements"||currentCmsKey==="prayers"||currentCmsKey==="faithContent"||currentCmsKey==="parishLife"||currentCmsKey==="massSchedule"||currentCmsKey==="importantLinks")loadCmsEditor();});syncMassEditorButton();if(["announcements","prayers","faithContent","parishLife","massSchedule","importantLinks"].includes(currentCmsKey))loadCmsEditor();document.getElementById("parish-cms-load").addEventListener("click",loadCmsEditor);massEditorButton.addEventListener("click",loadCmsEditor);
    document.getElementById("parish-cms-save").addEventListener("click",saveCmsEditor);
    document.getElementById("prayer-admin-load").addEventListener("click",loadPrayerAdmin);
   }else{
@@ -2418,7 +2418,7 @@ let cmsLoadSequence=0;
 async function loadCmsEditor(){
  if(isAdmin(auth.currentUser))refreshR2StorageStatus();
  const t=lang(),selector=document.getElementById("parish-cms-type"),key=selector.value,editor=document.getElementById("parish-cms-editor"),panel=document.getElementById("mass-admin-panel"),requestId=++cmsLoadSequence;currentCmsKey=key;
- const visualEditor=["announcements","prayers","faithContent","parishLife","massSchedule"].includes(key);
+ const visualEditor=["announcements","prayers","faithContent","parishLife","massSchedule","importantLinks"].includes(key);
  // Clear the previous visual editor immediately. Ignore any older request that finishes later.
  editor.style.display="none";
  if(panel){panel.style.display=visualEditor?"block":"none";panel.innerHTML=visualEditor?"<p style='color:var(--gold-light);padding:14px'>"+t.working+"</p>":"";}
@@ -2431,7 +2431,7 @@ async function loadCmsEditor(){
   if(snap.exists())payload=snap.data()?.payload;
   else if(key==="faithContent")payload=buildFaithContentDefaults();
   else{
-   const fallback=await fetch("src/data/"+({massSchedule:"mass-schedule.json",announcements:"announcements.json",parishLife:"parish-life.json",prayers:"prayers.json"}[key]));
+   const fallback=await fetch("src/data/"+({massSchedule:"mass-schedule.json",announcements:"announcements.json",parishLife:"parish-life.json",prayers:"prayers.json",importantLinks:"important-links.json"}[key]));
    if(requestId!==cmsLoadSequence||selector.value!==key)return;
    if(!fallback.ok)throw new Error("Could not load source content");
    payload=await fallback.json();
@@ -2471,6 +2471,7 @@ async function loadCmsEditor(){
   else if(key==="prayers")renderPrayerAdmin();
   else if(key==="parishLife")renderParishLifeAdmin();
   else if(key==="faithContent")renderFaithContentAdmin();
+  else if(key==="importantLinks")renderImportantLinksAdmin();
   else{if(panel)panel.style.display="none";editor.style.display="block";}
   status(lang().loaded);
  }catch(err){
