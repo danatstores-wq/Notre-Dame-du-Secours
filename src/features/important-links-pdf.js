@@ -33,6 +33,7 @@ window.addEventListener("load", () => {
     }
   };
   const t = () => TEXT[LANG()] || TEXT.en;
+  const backLabel = () => ({ar:"رجوع",fr:"Retour",it:"Indietro",en:"Back"}[LANG()] || "Back");
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const localized = (value, fallback="") => typeof value === "string" ? value : value?.[LANG()] || value?.en || fallback;
   const safeHttps = value => { try { const u = new URL(String(value||"")); return u.protocol === "https:" && !u.username && !u.password ? u.href : ""; } catch { return ""; } };
@@ -63,7 +64,7 @@ window.addEventListener("load", () => {
     screen.id = "important-links-screen";
     screen.setAttribute("aria-live","polite");
     screen.innerHTML = '<div class="screen-heading"><button class="back-btn" id="important-links-back" type="button"></button><h2 id="important-links-title"></h2></div><div class="feature-content" id="important-links-content"></div>';
-    screen.querySelector("#important-links-back").textContent = t().back;
+    screen.querySelector("#important-links-back").textContent = backLabel();
     document.querySelector(".app-shell")?.appendChild(screen);
     screen.querySelector("#important-links-back").addEventListener("click", () => {
       screen.classList.remove("visible");
@@ -79,7 +80,7 @@ window.addEventListener("load", () => {
     const nav = document.getElementById("bottom-nav"); if (nav) nav.style.display = "none";
     const screen = ensureScreen();
     screen.classList.add("visible");
-    screen.querySelector("#important-links-back").textContent = t().back;
+    screen.querySelector("#important-links-back").textContent = backLabel();
     screen.querySelector("#important-links-title").textContent = t().title;
     const box = screen.querySelector("#important-links-content");
     box.innerHTML = '<p class="empty-state">…</p>';
