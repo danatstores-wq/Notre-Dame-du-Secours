@@ -2353,6 +2353,8 @@ function profileShell(){
    const cmsType=document.getElementById("parish-cms-type"),massEditorButton=document.getElementById("mass-admin-open");const syncMassEditorButton=()=>{const show=cmsType.value==="massSchedule",visual=show||cmsType.value==="announcements"||cmsType.value==="prayers"||cmsType.value==="faithContent"||cmsType.value==="parishLife"||cmsType.value==="importantLinks";massEditorButton.style.display="none";const panel=document.getElementById("mass-admin-panel"),editor=document.getElementById("parish-cms-editor");if(visual){editor.style.display="none";panel.style.display="block";panel.innerHTML="<p style='color:var(--gold-light);padding:14px'>"+lang().working+"</p>";}else{panel.style.display="none";panel.innerHTML="";editor.style.display="none";}};cmsType.addEventListener("change",e=>{currentCmsKey=e.target.value;syncMassEditorButton();if(currentCmsKey==="announcements"||currentCmsKey==="prayers"||currentCmsKey==="faithContent"||currentCmsKey==="parishLife"||currentCmsKey==="massSchedule"||currentCmsKey==="importantLinks")loadCmsEditor();});syncMassEditorButton();if(["announcements","prayers","faithContent","parishLife","massSchedule","importantLinks"].includes(currentCmsKey))loadCmsEditor();document.getElementById("parish-cms-load").addEventListener("click",loadCmsEditor);massEditorButton.addEventListener("click",loadCmsEditor);
    document.getElementById("parish-cms-save").addEventListener("click",saveCmsEditor);
    document.getElementById("prayer-admin-load").addEventListener("click",loadPrayerAdmin);
+   // Check R2 storage once when the priest opens the control panel, not on every CMS selection.
+   refreshR2StorageStatus();
   }else{
    const note=document.createElement("p");note.className="empty-state";note.textContent=t.noAdmin;box.appendChild(note);
   }
@@ -2416,7 +2418,6 @@ function renderFaithContentAdmin(){
 }
 let cmsLoadSequence=0;
 async function loadCmsEditor(){
- if(isAdmin(auth.currentUser))refreshR2StorageStatus();
  const t=lang(),selector=document.getElementById("parish-cms-type"),key=selector.value,editor=document.getElementById("parish-cms-editor"),panel=document.getElementById("mass-admin-panel"),requestId=++cmsLoadSequence;currentCmsKey=key;
  const visualEditor=["announcements","prayers","faithContent","parishLife","massSchedule","importantLinks"].includes(key);
  // Clear the previous visual editor immediately. Ignore any older request that finishes later.
