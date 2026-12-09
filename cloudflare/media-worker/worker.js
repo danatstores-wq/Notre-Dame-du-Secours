@@ -119,12 +119,14 @@ async function upload(request, env) {
   const form = await request.formData();
   const file = form.get("file");
   const kind = String(form.get("kind") || "");
-  if (!(file instanceof File) || !["image", "audio", "video"].includes(kind)) throw new Error("Invalid upload request.");
+  if (!(file instanceof File) || !["image", "audio", "video", "pdf"].includes(kind)) throw new Error("Invalid upload request.");
   if (file.size <= 0) throw new Error("The selected file is empty.");
   if (kind === "image" && !file.type.startsWith("image/")) throw new Error("The selected file is not an image.");
   if (kind === "audio" && !file.type.startsWith("audio/")) throw new Error("The selected file is not audio.");
   if (kind === "video" && !file.type.startsWith("video/")) throw new Error("The selected file is not a video.");
+  if (kind === "pdf" && (file.type !== "application/pdf" || file.size > 25 * 1024 * 1024)) throw new Error("PDF files must be valid application/pdf files no larger than 25 MB.");
   const section = safeSection(form.get("section"));
+  if (kind === "pdf" && !["announcements", "parish-life"].includes(section.toLowerCase())) throw new Error("PDF files can only be uploaded to announcements or parish life.");
   const contentDate = String(form.get("contentDate") || "").trim();
   if (contentDate && (!/^\d{4}-\d{2}-\d{2}$/.test(contentDate) || Number.isNaN(Date.parse(contentDate)) || new Date(contentDate + "T00:00:00Z").toISOString().slice(0, 10) !== contentDate)) {
     throw new Error("Invalid content date.");

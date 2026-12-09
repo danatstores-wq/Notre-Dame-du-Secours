@@ -5,10 +5,13 @@ on:
   push:
     branches:
       - main
+      - feature/important-links-and-pdf-library
     paths:
       - "mobile-app/App.js"
       - ".github/workflows/build-mobile-apk.yml"
       - "index.html"
+      - "src/features/**"
+      - "src/data/important-links.json"
       - "privacy.html"
       - "terms.html"
       - "delete-account.html"
