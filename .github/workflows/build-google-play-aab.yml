@@ -57,14 +57,22 @@ jobs:
           import re
           gradle_files = list(Path("android").rglob("*.gradle"))
           gradle_sources = "\n".join(file.read_text(encoding="utf-8") for file in gradle_files)
-          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          import xml.etree.ElementTree as ET
+          manifest = ET.parse("android/app/src/main/AndroidManifest.xml").getroot()
           if not re.search(r"targetSdkVersion\s*(?:=\s*)?36", gradle_sources):
               raise SystemExit("Generated Android project is not targeting API 36.")
-          forbidden = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "READ_MEDIA_VISUAL_USER_SELECTED")
-          found = [permission for permission in forbidden if permission in manifest]
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          tools_ns = "{http://schemas.android.com/tools}"
+          forbidden = {"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"}
+          found = []
+          for node in list(manifest):
+              if node.tag.endswith("uses-permission") or node.tag.endswith("uses-permission-sdk-23"):
+                  name = node.get(android_ns + "name", "")
+                  if name in forbidden and node.get(tools_ns + "node") != "remove":
+                      found.append(name)
           if found:
               raise SystemExit("Broad media permissions remain in AndroidManifest.xml: " + ", ".join(found))
-          print("Verified target API 36 and no broad Android 13+ media read permissions.")
+          print("Verified target API 36 and no active broad Android 13+ media read permissions.")
           PY
 
       - name: Copy the complete parish website and offline assets into the AAB
