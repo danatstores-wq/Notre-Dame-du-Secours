@@ -240,7 +240,7 @@ window.addEventListener("load", () => {
           row.appendChild(remove);block.appendChild(row);
         });
         const input=document.createElement("input");input.type="file";input.accept="application/pdf,.pdf";input.setAttribute("aria-label",t().addPdf);
-        input.addEventListener("change",async()=>{const file=input.files?.[0];if(!file)return;try{window.parishAuth.status(t().uploading);const uploaded=await uploadPdf(file,"announcements",item.expiresOn||"");const p=JSON.parse(editor.value||"{}");p.announcements[index].documents=Array.isArray(p.announcements[index].documents)?p.announcements[index].documents:[];p.announcements[index].documents.push(uploaded);editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();window.parishAuth.status(t().uploaded);}catch(error){window.parishAuth.status(error.message||String(error),true);}finally{input.value="";}});
+        input.addEventListener("change",async()=>{const file=input.files?.[0];if(!file)return;try{window.parishAuth.status(t().uploading);const uploaded=await uploadPdf(file,"announcements",item.expiresOn||"");const p=JSON.parse(editor.value||"{}");p.announcements[index].documents=Array.isArray(p.announcements[index].documents)?p.announcements[index].documents:[];p.announcements[index].documents.push(uploaded);editor.value=JSON.stringify(p,null,2);window.parishAuth.renderAnnouncementsAdmin();window.parishAuth.status(t().uploaded);}catch(error){window.parishAuth.status(error.message||String(error),true);}finally{input.value="";}});
         const label=document.createElement("label");label.textContent=t().addPdf;label.appendChild(input);block.appendChild(label);
         const marker=container.querySelectorAll("[data-ann-delete]")[index];(marker?.parentElement||container).appendChild(block);
       });
@@ -255,11 +255,11 @@ window.addEventListener("load", () => {
         const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap";
         const name=document.createElement("span");name.textContent=doc.name||"PDF";row.appendChild(name);
         const remove=document.createElement("button");remove.type="button";remove.className="feature-tab";remove.textContent=t().remove;
-        remove.addEventListener("click",()=>{const p=JSON.parse(editor.value||"{}"),entry=(p[section]||[]).find(x=>x.id===id);const removed=(entry.documents||[]).splice(docIndex,1)[0];if(removed?.fileId)pendingMediaDeletes.push({fileId:removed.fileId,url:removed.url||""});editor.value=JSON.stringify(p,null,2);window.parishAuth.renderParishLifeAdmin();});
+        remove.addEventListener("click",()=>{const p=JSON.parse(editor.value||"{}"),entry=(p[section]||[]).find(x=>x.id===id);const removed=(entry.documents||[]).splice(docIndex,1)[0];if(removed?.fileId)window.parishAuth.addPendingMediaDelete({fileId:removed.fileId,url:removed.url||""});editor.value=JSON.stringify(p,null,2);window.parishAuth.renderParishLifeAdmin();});
         row.appendChild(remove);block.appendChild(row);
       });
       const input=document.createElement("input");input.type="file";input.accept="application/pdf,.pdf";input.setAttribute("aria-label",t().addPdf);
-      input.addEventListener("change",async()=>{const file=input.files?.[0];if(!file)return;try{status(t().uploading);const uploaded=await uploadPdf(file,"parish-life",item.date||item.startDate||"");const p=JSON.parse(editor.value||"{}"),entry=(p[section]||[]).find(x=>x.id===id);entry.documents=Array.isArray(entry.documents)?entry.documents:[];entry.documents.push(uploaded);editor.value=JSON.stringify(p,null,2);renderParishLifeAdmin();status(t().uploaded);}catch(error){status(error.message||String(error),true);}finally{input.value="";}});
+      input.addEventListener("change",async()=>{const file=input.files?.[0];if(!file)return;try{window.parishAuth.status(t().uploading);const uploaded=await uploadPdf(file,"parish-life",item.date||item.startDate||"");const p=JSON.parse(editor.value||"{}"),entry=(p[section]||[]).find(x=>x.id===id);entry.documents=Array.isArray(entry.documents)?entry.documents:[];entry.documents.push(uploaded);editor.value=JSON.stringify(p,null,2);window.parishAuth.renderParishLifeAdmin();window.parishAuth.status(t().uploaded);}catch(error){window.parishAuth.status(error.message||String(error),true);}finally{input.value="";}});
       const label=document.createElement("label");label.textContent=t().addPdf;label.appendChild(input);block.appendChild(label);container.appendChild(block);
     }
   }
