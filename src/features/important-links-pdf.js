@@ -62,7 +62,8 @@ window.addEventListener("load", () => {
     screen.className = "feature-screen";
     screen.id = "important-links-screen";
     screen.setAttribute("aria-live","polite");
-    screen.innerHTML = '<div class="screen-heading"><button class="back-btn" id="important-links-back" type="button">←</button><h2 id="important-links-title"></h2></div><div class="feature-content" id="important-links-content"></div>';
+    screen.innerHTML = '<div class="screen-heading"><button class="back-btn" id="important-links-back" type="button"></button><h2 id="important-links-title"></h2></div><div class="feature-content" id="important-links-content"></div>';
+    screen.querySelector("#important-links-back").textContent = t().back;
     document.querySelector(".app-shell")?.appendChild(screen);
     screen.querySelector("#important-links-back").addEventListener("click", () => {
       screen.classList.remove("visible");
@@ -78,6 +79,7 @@ window.addEventListener("load", () => {
     const nav = document.getElementById("bottom-nav"); if (nav) nav.style.display = "none";
     const screen = ensureScreen();
     screen.classList.add("visible");
+    screen.querySelector("#important-links-back").textContent = t().back;
     screen.querySelector("#important-links-title").textContent = t().title;
     const box = screen.querySelector("#important-links-content");
     box.innerHTML = '<p class="empty-state">…</p>';
