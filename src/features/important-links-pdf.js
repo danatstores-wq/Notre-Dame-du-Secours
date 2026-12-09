@@ -268,39 +268,62 @@
   if(typeof oldLifeAdmin==="function") window.renderParishLifeAdmin=function(...args){const result=oldLifeAdmin.apply(this,args);addPdfAdminControls(document.getElementById("mass-admin-panel"),"parishLife");return result;};
 
   function renderImportantLinksAdmin() {
-    const root=document.getElementById("profile-content");
-    if(!root || !isAdmin(currentUser)) return;
-    if(root.querySelector("#important-links-admin")) return;
-    const section=document.createElement("section");section.id="important-links-admin";section.className="schedule-entry";section.style.marginTop="16px";
-    section.innerHTML='<h3 style="color:var(--gold-light)">'+esc(t().title)+'</h3><p style="margin:6px 0 12px">'+esc(({ar:"أضف الروابط التي ستظهر لجميع أبناء الرعية.",fr:"Ajoutez les liens qui seront visibles par tous les paroissiens.",it:"Aggiungi i link visibili a tutti i parrocchiani.",en:"Add links that will be visible to all parishioners."}[LANG()]||"Manage links"))+'</p><div id="important-links-admin-list"></div><button type="button" class="feature-tab" id="important-links-add">'+esc(t().add)+'</button><button type="button" class="feature-tab" id="important-links-save" style="margin-inline-start:8px">'+esc(t().save)+'</button>';
-    root.appendChild(section);
-    const list=section.querySelector("#important-links-admin-list");
+    const panel=document.getElementById("mass-admin-panel");
+    const editor=document.getElementById("parish-cms-editor");
+    if(!panel||!editor)return;
+    let payload;
+    try{payload=JSON.parse(editor.value||"{}");}catch{return;}
+    if(!payload||typeof payload!=="object"||Array.isArray(payload))payload={};
+    if(!Array.isArray(payload.links))payload.links=[];
+    linksPayload=payload;
+    const languageNames={ar:"العربية",fr:"Français",it:"Italiano",en:"English"};
+    const labels={
+      ar:{heading:"إدارة الروابط المهمة",hint:"أضف روابط المواقع التي ستظهر للمستخدمين. أدخل عنواناً ورابطاً لكل لغة، ثم اضغط «حفظ التغييرات».",add:"إضافة رابط",remove:"حذف",up:"أعلى",down:"أسفل",enabled:"ظاهر للمستخدمين",title:"اسم الرابط",url:"رابط الموقع",bad:"يجب إدخال عنوان ورابط HTTPS صحيح لكل لغة."},
+      fr:{heading:"Gérer les liens importants",hint:"Ajoutez les sites qui seront visibles par les utilisateurs. Saisissez un titre et une adresse pour chaque langue, puis enregistrez.",add:"Ajouter un lien",remove:"Supprimer",up:"Monter",down:"Descendre",enabled:"Visible pour les utilisateurs",title:"Titre du lien",url:"Adresse du site",bad:"Un titre et une adresse HTTPS valide sont requis dans chaque langue."},
+      it:{heading:"Gestisci i link importanti",hint:"Aggiungi i siti visibili agli utenti. Inserisci un titolo e un indirizzo per ogni lingua, poi salva.",add:"Aggiungi link",remove:"Elimina",up:"Sposta su",down:"Sposta giù",enabled:"Visibile agli utenti",title:"Titolo del link",url:"Indirizzo del sito",bad:"Inserisci un titolo e un indirizzo HTTPS valido per ogni lingua."},
+      en:{heading:"Manage Important Links",hint:"Add websites that users can open. Enter a title and URL for each language, then select Save Changes.",add:"Add link",remove:"Delete",up:"Move up",down:"Move down",enabled:"Visible to users",title:"Link title",url:"Website URL",bad:"Enter a title and valid HTTPS URL for all four languages."}
+    }[LANG()]||{heading:"Manage Important Links",hint:"Add links in all four languages.",add:"Add link",remove:"Delete",up:"Move up",down:"Move down",enabled:"Visible to users",title:"Link title",url:"Website URL",bad:"Enter valid HTTPS links in all four languages."};
     const draw=()=>{
-      list.innerHTML=(linksPayload?.links||[]).map((item,index)=>{
-        const names=["ar","fr","it","en"].map(code=>'<label style="display:block;margin:8px 0">'+esc(({ar:"العربية",fr:"Français",it:"Italiano",en:"English"}[code]))+' · '+esc(t().titleField)+'<input data-link-index="'+index+'" data-link-title="'+code+'" value="'+esc(item.title?.[code]||"")+'" style="width:100%;padding:9px"></label>').join("");
-        const urls=["ar","fr","it","en"].map(code=>'<label style="display:block;margin:8px 0">'+esc(({ar:"العربية",fr:"Français",it:"Italiano",en:"English"}[code]))+' · '+esc(t().urlField)+'<input data-link-index="'+index+'" data-link-url="'+code+'" value="'+esc(item.urls?.[code]||"")+'" dir="ltr" style="width:100%;padding:9px"></label>').join("");
-        return '<article class="schedule-entry"><strong>'+esc(item.id||("Link "+(index+1)))+'</strong>'+names+urls+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="feature-tab" data-link-up="'+index+'" '+(index===0?"disabled":"")+ '>↑</button><button type="button" class="feature-tab" data-link-down="'+index+'" '+(index===linksPayload.links.length-1?"disabled":"")+ '>↓</button><button type="button" class="feature-tab" data-link-remove="'+index+'">'+esc(t().remove)+'</button></div></article>';
-      }).join("");
-      list.querySelectorAll("[data-link-index]").forEach(input=>input.addEventListener("input",()=>{const item=linksPayload.links[Number(input.dataset.linkIndex)];const key=input.dataset.linkTitle?"title":"urls",code=input.dataset.linkTitle||input.dataset.linkUrl;item[key]=item[key]||{};item[key][code]=input.value;}));
-      list.querySelectorAll("[data-link-remove]").forEach(button=>button.addEventListener("click",()=>{linksPayload.links.splice(Number(button.dataset.linkRemove),1);draw();}));
-      list.querySelectorAll("[data-link-up]").forEach(button=>button.addEventListener("click",()=>{const i=Number(button.dataset.linkUp);if(i>0){[linksPayload.links[i-1],linksPayload.links[i]]=[linksPayload.links[i],linksPayload.links[i-1]];linksPayload.links.forEach((item,index)=>item.order=index+1);draw();}}));
-      list.querySelectorAll("[data-link-down]").forEach(button=>button.addEventListener("click",()=>{const i=Number(button.dataset.linkDown);if(i<linksPayload.links.length-1){[linksPayload.links[i+1],linksPayload.links[i]]=[linksPayload.links[i],linksPayload.links[i+1]];linksPayload.links.forEach((item,index)=>item.order=index+1);draw();}}));
+      panel.innerHTML='<h3 style="color:var(--gold-light)">'+esc(labels.heading)+'</h3><p>'+esc(labels.hint)+'</p>'+
+        payload.links.map((item,index)=>{
+          const fields=["ar","fr","it","en"].map(code=>
+            '<label style="display:block;margin:8px 0">'+esc(languageNames[code])+' · '+esc(labels.title)+
+            '<input data-li="'+index+'" data-lfield="title" data-lcode="'+code+'" value="'+esc(item.title?.[code]||"")+'" style="width:100%;padding:9px"></label>'+
+            '<label style="display:block;margin:8px 0">'+esc(languageNames[code])+' · '+esc(labels.url)+
+            '<input data-li="'+index+'" data-lfield="url" data-lcode="'+code+'" value="'+esc(item.urls?.[code]||"")+'" dir="ltr" inputmode="url" style="width:100%;padding:9px"></label>'
+          ).join("");
+          return '<article class="schedule-entry" style="margin:10px 0;padding:12px"><strong>'+esc(item.id||("Link "+(index+1)))+'</strong>'+fields+
+            '<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-lenabled="'+index+'" '+(item.enabled!==false?"checked":"")+'> '+esc(labels.enabled)+'</label>'+
+            '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="feature-tab" data-lup="'+index+'" '+(index===0?"disabled":"")+'>'+esc(labels.up)+'</button><button type="button" class="feature-tab" data-ldown="'+index+'" '+(index===payload.links.length-1?"disabled":"")+'>'+esc(labels.down)+'</button><button type="button" class="feature-tab" data-lremove="'+index+'">'+esc(labels.remove)+'</button></div></article>';
+        }).join("")+
+        '<button type="button" class="feature-tab" id="important-links-add">'+esc(labels.add)+'</button>';
+      panel.style.display="block";editor.style.display="none";
+      panel.querySelectorAll("[data-li]").forEach(input=>input.addEventListener("input",()=>{
+        const item=payload.links[Number(input.dataset.li)],code=input.dataset.lcode;
+        const field=input.dataset.lfield==="title"?"title":"urls";
+        item[field]=item[field]||{};item[field][code]=input.value;
+        editor.value=JSON.stringify(payload,null,2);
+      }));
+      panel.querySelectorAll("[data-lenabled]").forEach(input=>input.addEventListener("change",()=>{
+        payload.links[Number(input.dataset.lenabled)].enabled=input.checked;editor.value=JSON.stringify(payload,null,2);
+      }));
+      panel.querySelectorAll("[data-lremove]").forEach(button=>button.addEventListener("click",()=>{
+        payload.links.splice(Number(button.dataset.lremove),1);payload.links.forEach((item,i)=>item.order=i+1);editor.value=JSON.stringify(payload,null,2);draw();
+      }));
+      panel.querySelectorAll("[data-lup],[data-ldown]").forEach(button=>button.addEventListener("click",()=>{
+        const i=Number(button.dataset.lup??button.dataset.ldown),j=button.dataset.lup!==undefined?i-1:i+1;
+        if(j<0||j>=payload.links.length)return;
+        [payload.links[i],payload.links[j]]=[payload.links[j],payload.links[i]];
+        payload.links.forEach((item,k)=>item.order=k+1);editor.value=JSON.stringify(payload,null,2);draw();
+      }));
+      panel.querySelector("#important-links-add").addEventListener("click",()=>{
+        payload.links.push({id:"link-"+Date.now(),title:{ar:"",fr:"",it:"",en:""},urls:{ar:"",fr:"",it:"",en:""},enabled:true,order:payload.links.length+1});
+        editor.value=JSON.stringify(payload,null,2);draw();
+      });
     };
-    loadLinks().then(draw);
-    section.querySelector("#important-links-add").addEventListener("click",()=>{linksPayload.links.push({id:"link-"+Date.now(),title:{ar:"",fr:"",it:"",en:""},urls:{ar:"",fr:"",it:"",en:""},enabled:true,order:linksPayload.links.length+1});draw();});
-    section.querySelector("#important-links-save").addEventListener("click",async()=>{
-      try{
-        await currentUser.reload();currentUser=auth.currentUser;
-        if(!isAdmin(currentUser))throw new Error("Only the verified parish priest can manage links.");
-        for(const item of linksPayload.links) for(const code of ["ar","fr","it","en"]) if(!safeHttps(item.urls?.[code])) throw new Error("Every link needs a valid HTTPS URL in all four languages.");
-        await setDoc(doc(db,"siteContent","importantLinks"),{payload:linksPayload,updatedAt:serverTimestamp(),updatedBy:currentUser.email});
-        window.parishCms?.invalidate("importantLinks");
-        status(t().linksSaved);
-      }catch(error){status(error.message||String(error),true);}
-    });
+    draw();
   }
-  const oldProfileShell=window.profileShell;
-  if(typeof oldProfileShell==="function") window.profileShell=function(...args){const result=oldProfileShell.apply(this,args);renderImportantLinksAdmin();return result;};
+  window.renderImportantLinksAdmin=renderImportantLinksAdmin;
   document.addEventListener("click",event=>{
     const link=event.target.closest("a.important-link,a.parish-pdf-link");
     if(!link)return;
