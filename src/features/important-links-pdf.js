@@ -1,3 +1,4 @@
+window.addEventListener("load", () => {
 (() => {
   "use strict";
   const LANG = () => document.documentElement.lang || "en";
@@ -219,7 +220,7 @@
     if(!file || file.type!=="application/pdf" || file.size<=0 || file.size>25*1024*1024) {
       throw new Error("Choose a PDF file up to 25 MB.");
     }
-    const uploaded = await uploadParishMedia(file,section,date||"","pdf");
+    const uploaded = await window.parishAuth.uploadMedia(file,section,date||"","pdf");
     return {...uploaded,name:file.name,type:"pdf",mimeType:"application/pdf"};
   }
   function addPdfAdminControls(container, kind) {
@@ -235,17 +236,17 @@
           const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap";
           const name=document.createElement("span");name.textContent=doc.name||"PDF";row.appendChild(name);
           const remove=document.createElement("button");remove.type="button";remove.className="feature-tab";remove.textContent=t().remove;
-          remove.addEventListener("click",()=>{const p=JSON.parse(editor.value||"{}"),entry=p.announcements[index];const removed=(entry.documents||[]).splice(docIndex,1)[0];if(removed?.fileId)pendingMediaDeletes.push({fileId:removed.fileId,url:removed.url||""});editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();});
+          remove.addEventListener("click",()=>{const p=JSON.parse(editor.value||"{}"),entry=p.announcements[index];const removed=(entry.documents||[]).splice(docIndex,1)[0];if(removed?.fileId)window.parishAuth.addPendingMediaDelete({fileId:removed.fileId,url:removed.url||""});editor.value=JSON.stringify(p,null,2);window.parishAuth.renderAnnouncementsAdmin();});
           row.appendChild(remove);block.appendChild(row);
         });
         const input=document.createElement("input");input.type="file";input.accept="application/pdf,.pdf";input.setAttribute("aria-label",t().addPdf);
-        input.addEventListener("change",async()=>{const file=input.files?.[0];if(!file)return;try{status(t().uploading);const uploaded=await uploadPdf(file,"announcements",item.expiresOn||"");const p=JSON.parse(editor.value||"{}");p.announcements[index].documents=Array.isArray(p.announcements[index].documents)?p.announcements[index].documents:[];p.announcements[index].documents.push(uploaded);editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();status(t().uploaded);}catch(error){status(error.message||String(error),true);}finally{input.value="";}});
+        input.addEventListener("change",async()=>{const file=input.files?.[0];if(!file)return;try{window.parishAuth.status(t().uploading);const uploaded=await uploadPdf(file,"announcements",item.expiresOn||"");const p=JSON.parse(editor.value||"{}");p.announcements[index].documents=Array.isArray(p.announcements[index].documents)?p.announcements[index].documents:[];p.announcements[index].documents.push(uploaded);editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();window.parishAuth.status(t().uploaded);}catch(error){window.parishAuth.status(error.message||String(error),true);}finally{input.value="";}});
         const label=document.createElement("label");label.textContent=t().addPdf;label.appendChild(input);block.appendChild(label);
         const marker=container.querySelectorAll("[data-ann-delete]")[index];(marker?.parentElement||container).appendChild(block);
       });
     } else {
       let section="groups", id=null;
-      try { section=adminParishLifeSection; id=adminParishLifeId; } catch {}
+      try { const selection=window.parishAuth.getParishLifeAdminSelection(); section=selection.section; id=selection.id; } catch {}
       const item=(payload[section]||[]).find(x=>x.id===id);
       if(!item) return;
       const block=document.createElement("div");block.style.cssText="display:grid;gap:7px;margin-top:12px;padding:12px;border:1px solid rgba(229,182,87,.4);border-radius:10px";
@@ -254,7 +255,7 @@
         const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap";
         const name=document.createElement("span");name.textContent=doc.name||"PDF";row.appendChild(name);
         const remove=document.createElement("button");remove.type="button";remove.className="feature-tab";remove.textContent=t().remove;
-        remove.addEventListener("click",()=>{const p=JSON.parse(editor.value||"{}"),entry=(p[section]||[]).find(x=>x.id===id);const removed=(entry.documents||[]).splice(docIndex,1)[0];if(removed?.fileId)pendingMediaDeletes.push({fileId:removed.fileId,url:removed.url||""});editor.value=JSON.stringify(p,null,2);renderParishLifeAdmin();});
+        remove.addEventListener("click",()=>{const p=JSON.parse(editor.value||"{}"),entry=(p[section]||[]).find(x=>x.id===id);const removed=(entry.documents||[]).splice(docIndex,1)[0];if(removed?.fileId)pendingMediaDeletes.push({fileId:removed.fileId,url:removed.url||""});editor.value=JSON.stringify(p,null,2);window.parishAuth.renderParishLifeAdmin();});
         row.appendChild(remove);block.appendChild(row);
       });
       const input=document.createElement("input");input.type="file";input.accept="application/pdf,.pdf";input.setAttribute("aria-label",t().addPdf);
@@ -262,10 +263,10 @@
       const label=document.createElement("label");label.textContent=t().addPdf;label.appendChild(input);block.appendChild(label);container.appendChild(block);
     }
   }
-  const oldAnnAdmin=window.renderAnnouncementsAdmin;
-  if(typeof oldAnnAdmin==="function") window.renderAnnouncementsAdmin=function(...args){const result=oldAnnAdmin.apply(this,args);addPdfAdminControls(document.getElementById("mass-admin-panel"),"announcements");return result;};
-  const oldLifeAdmin=window.renderParishLifeAdmin;
-  if(typeof oldLifeAdmin==="function") window.renderParishLifeAdmin=function(...args){const result=oldLifeAdmin.apply(this,args);addPdfAdminControls(document.getElementById("mass-admin-panel"),"parishLife");return result;};
+  window.parishPdfFeature={
+    afterRenderAnnouncementsAdmin(){addPdfAdminControls(document.getElementById("mass-admin-panel"),"announcements");},
+    afterRenderParishLifeAdmin(){addPdfAdminControls(document.getElementById("mass-admin-panel"),"parishLife");}
+  };
 
   function renderImportantLinksAdmin() {
     const panel=document.getElementById("mass-admin-panel");
@@ -332,3 +333,4 @@
   });
   if (typeof window.render === "function") window.render();
 })();
+}, {once:true});
