@@ -6,6 +6,9 @@ on:
       - feature/important-links-and-pdf-library
     paths:
       - "cloudflare/media-worker/**"
+      - "src/features/**"
+      - "src/data/important-links.json"
+      - "index.html"
       - ".github/workflows/deploy-r2-migration-worker.yml"
 
 permissions:
