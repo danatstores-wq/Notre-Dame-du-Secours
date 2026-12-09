@@ -26,7 +26,6 @@
         "android.permission.MODIFY_AUDIO_SETTINGS"
       ],
       "googleServicesFile": "./google-services.json",
-      "targetSdkVersion": 37,
       "versionCode": 1,
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
