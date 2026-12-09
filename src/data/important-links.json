@@ -61,10 +61,10 @@
     {
       "id": "catholic-news",
       "title": {
-        "ar": "أخبار الفاتيكان والكنيسة",
-        "fr": "Actualités du Vatican et de l’Église",
-        "it": "Notizie del Vaticano e della Chiesa",
-        "en": "Vatican and Church News"
+        "ar": "أخبار كاثوليكية",
+        "fr": "Actualités catholiques",
+        "it": "Notizie cattoliche",
+        "en": "Catholic News"
       },
       "urls": {
         "ar": "https://www.vaticannews.va/ar.html",
