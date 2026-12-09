@@ -288,4 +288,5 @@
     const href=safeHttps(link.href);if(!href){event.preventDefault();return;}
     if(window.ReactNativeWebView?.postMessage){event.preventDefault();window.ReactNativeWebView.postMessage(JSON.stringify({type:"OPEN_EXTERNAL_URL",url:href}));}
   });
+  if (typeof window.render === "function") window.render();
 })();
