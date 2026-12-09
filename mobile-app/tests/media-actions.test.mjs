@@ -131,8 +131,8 @@ test('Android gallery save uses save-only media APIs and blocks broad Android 13
   }
   const mediaPlugin = appConfig.expo.plugins.find((entry) => Array.isArray(entry) && entry[0] === 'expo-media-library');
   assert.deepEqual(mediaPlugin[1].granularPermissions, []);
-  assert.doesNotMatch(app, /MediaLibrary\\.requestPermissionsAsync\\(false, \\['photo'\\]\\)/);
-  assert.match(app, /MediaLibrary\\.saveToLibraryAsync\\(download\\.uri\\)/);
+  assert.equal(app.includes("MediaLibrary.requestPermissionsAsync(false, ['photo'])"), false);
+  assert.ok(app.includes('MediaLibrary.saveToLibraryAsync(download.uri)'));
 });
 
 test('native photo and video downloads expose visible percentage progress', () => {
