@@ -63,14 +63,23 @@ jobs:
           import re
           gradle_files = list(Path("android").rglob("*.gradle"))
           gradle_sources = "\n".join(file.read_text(encoding="utf-8") for file in gradle_files)
-          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          import xml.etree.ElementTree as ET
+          manifest = ET.parse("android/app/src/main/AndroidManifest.xml").getroot()
           if not re.search(r"targetSdkVersion\s*(?:=\s*)?36", gradle_sources):
               raise SystemExit("Generated Android project is not targeting API 36.")
-          forbidden = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "READ_MEDIA_VISUAL_USER_SELECTED")
-          found = [permission for permission in forbidden if permission in manifest]
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          tools_ns = "{http://schemas.android.com/tools}"
+          forbidden = {"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"}
+          active = set()
+          for node in list(manifest):
+              if node.tag.endswith("uses-permission") or node.tag.endswith("uses-permission-sdk-23"):
+                  name = node.get(android_ns + "name", "")
+                  if node.get(tools_ns + "node") != "remove":
+                      active.add(name)
+          found = sorted(forbidden.intersection(active))
           if found:
               raise SystemExit("Broad Android media read permissions remain: " + ", ".join(found))
-          if "android.permission.RECORD_AUDIO" not in manifest:
+          if "android.permission.RECORD_AUDIO" not in active:
               raise SystemExit("Microphone permission required for priest voice recording is missing.")
           print("PASS: target API 36, no broad media read permissions, microphone permission retained.")
           PY
