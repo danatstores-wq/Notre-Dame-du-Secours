@@ -132,7 +132,7 @@ test('Android gallery save uses save-only media APIs and blocks broad Android 13
   assert.deepEqual(mediaPlugin[1].granularPermissions, []);
   assert.equal(app.includes("MediaLibrary.requestPermissionsAsync(false, ['photo'])"), false);
   assert.ok(app.includes('MediaLibrary.saveToLibraryAsync(download.uri)'));
-  assert.match(app, /MediaLibrary\\.requestPermissionsAsync\\(true, \\[\\]\\)/, 'legacy Android uses write-only permission only');
+  assert.match(app, /MediaLibrary\.requestPermissionsAsync\(true, \[\]\)/, 'legacy Android uses write-only permission only');
 });
 
 test('native photo and video downloads expose visible percentage progress', () => {
