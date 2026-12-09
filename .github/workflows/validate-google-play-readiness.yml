@@ -51,7 +51,7 @@ jobs:
         run: npm test
 
       - name: Install Expo-compatible native modules
-        run: npx expo install expo-file-system expo-sharing react-native-safe-area-context expo-notifications expo-media-library
+        run: npx expo install expo-file-system expo-sharing react-native-safe-area-context expo-notifications expo-media-library expo-build-properties
 
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
