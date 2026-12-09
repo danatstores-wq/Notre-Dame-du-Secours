@@ -56,9 +56,9 @@ jobs:
           from pathlib import Path
           import re
           gradle_files = list(Path("android").rglob("*.gradle"))
-          gradle_sources = "\\n".join(file.read_text(encoding="utf-8") for file in gradle_files)
+          gradle_sources = "\n".join(file.read_text(encoding="utf-8") for file in gradle_files)
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-          if not re.search(r"targetSdkVersion\\s*(?:=\\s*)?36", gradle_sources):
+          if not re.search(r"targetSdkVersion\s*(?:=\s*)?36", gradle_sources):
               raise SystemExit("Generated Android project is not targeting API 36.")
           forbidden = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "READ_MEDIA_VISUAL_USER_SELECTED")
           found = [permission for permission in forbidden if permission in manifest]
