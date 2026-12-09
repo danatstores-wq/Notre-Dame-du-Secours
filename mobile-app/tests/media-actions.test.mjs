@@ -126,6 +126,7 @@ test('native video share and gallery-save paths call their platform APIs', () =>
 
 test('Android gallery save uses save-only media APIs and blocks broad Android 13+ read permissions', () => {
   const blocked = appConfig.expo.android.blockedPermissions || [];
+  assert.ok(appConfig.expo.android.permissions.includes('android.permission.RECORD_AUDIO'), 'microphone access remains available for priest voice notes');
   for (const permission of ['android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED']) {
     assert.ok(blocked.includes(permission), 'blocked permission: ' + permission);
   }
