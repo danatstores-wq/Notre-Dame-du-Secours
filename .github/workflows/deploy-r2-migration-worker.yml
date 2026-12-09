@@ -1,15 +1,9 @@
 name: Deploy R2 migration media Worker
 
 on:
-  push:
-    branches:
-      - feature/important-links-and-pdf-library
-    paths:
-      - "cloudflare/media-worker/**"
-      - "src/features/**"
-      - "src/data/important-links.json"
-      - "index.html"
-      - ".github/workflows/deploy-r2-migration-worker.yml"
+  # Manual only: this Worker name is shared with the current R2 media endpoint.
+  # Do not deploy automatically from feature-branch commits.
+  workflow_dispatch:
 
 permissions:
   contents: read
