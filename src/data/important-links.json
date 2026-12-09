@@ -25,18 +25,18 @@
       "enabled": true
     },
     {
-      "id": "maronite-eparchy-beirut",
+      "id": "maronite-eparchies",
       "title": {
-        "ar": "أبرشية بيروت المارونية",
-        "fr": "Éparchie maronite de Beyrouth",
-        "it": "Eparchia maronita di Beirut",
-        "en": "Maronite Eparchy of Beirut"
+        "ar": "الأبرشيات المارونية",
+        "fr": "Les éparchies maronites",
+        "it": "Eparchie maronite",
+        "en": "Maronite Eparchies"
       },
       "urls": {
-        "ar": "https://bkerki.org/eparchy/beirut-eparchy-ar/",
-        "fr": "https://bkerki.org/eparchy/beirut-eparchy-ar/",
-        "it": "https://bkerki.org/eparchy/beirut-eparchy-ar/",
-        "en": "https://bkerki.org/eparchy/beirut-eparchy-ar/"
+        "ar": "https://bkerki.org/eparchy/",
+        "fr": "https://bkerki.org/eparchy/",
+        "it": "https://bkerki.org/eparchy/",
+        "en": "https://bkerki.org/eparchy/"
       },
       "order": 2,
       "enabled": true
