@@ -3,7 +3,7 @@ name: Deploy R2 migration media Worker
 on:
   push:
     branches:
-      - migration/cloudflare-r2-media
+      - feature/important-links-and-pdf-library
     paths:
       - "cloudflare/media-worker/**"
       - ".github/workflows/deploy-r2-migration-worker.yml"
@@ -18,7 +18,7 @@ jobs:
       - name: Check out migration branch
         uses: actions/checkout@v4
         with:
-          ref: migration/cloudflare-r2-media
+          ref: feature/important-links-and-pdf-library
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
