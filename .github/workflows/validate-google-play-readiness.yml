@@ -56,30 +56,31 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Verify generated Android target and permissions
+      - name: Build a validation APK
+        working-directory: mobile-app/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Verify the final APK target API and merged permissions
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          import re
-          gradle_files = list(Path("android").rglob("*.gradle"))
-          gradle_sources = "\n".join(file.read_text(encoding="utf-8") for file in gradle_files)
-          import xml.etree.ElementTree as ET
-          manifest = ET.parse("android/app/src/main/AndroidManifest.xml").getroot()
-          if not re.search(r"targetSdkVersion\s*(?:=\s*)?36", gradle_sources):
-              raise SystemExit("Generated Android project is not targeting API 36.")
-          android_ns = "{http://schemas.android.com/apk/res/android}"
-          tools_ns = "{http://schemas.android.com/tools}"
-          forbidden = {"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"}
-          active = set()
-          for node in list(manifest):
-              if node.tag.endswith("uses-permission") or node.tag.endswith("uses-permission-sdk-23"):
-                  name = node.get(android_ns + "name", "")
-                  if node.get(tools_ns + "node") != "remove":
-                      active.add(name)
-          found = sorted(forbidden.intersection(active))
-          if found:
-              raise SystemExit("Broad Android media read permissions remain: " + ", ".join(found))
-          if "android.permission.RECORD_AUDIO" not in active:
-              raise SystemExit("Microphone permission required for priest voice recording is missing.")
-          print("PASS: target API 36, no broad media read permissions, microphone permission retained.")
-          PY
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt"
+          test -s "$APK"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -q "targetSdkVersion:'36'" || {
+            echo "::error::The built APK does not target Android API 36."
+            echo "$BADGING" | grep -E "sdkVersion|targetSdkVersion" || true
+            exit 1
+          }
+          PERMISSIONS="$("$AAPT" dump permissions "$APK")"
+          for permission in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO READ_MEDIA_VISUAL_USER_SELECTED; do
+            if echo "$PERMISSIONS" | grep -q "$permission"; then
+              echo "::error::The built APK still declares broad media permission $permission."
+              echo "$PERMISSIONS"
+              exit 1
+            fi
+          done
+          echo "$PERMISSIONS" | grep -q "android.permission.RECORD_AUDIO" || {
+            echo "::error::Microphone permission for priest voice notes is missing."
+            exit 1
+          }
+          echo "PASS: built APK targets API 36, has no broad photo/video/audio read permissions, and retains microphone access."
