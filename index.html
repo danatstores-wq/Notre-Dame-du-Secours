@@ -2661,6 +2661,7 @@ function renderParishLifeAdmin(){
   if(!window.confirm(labels.confirm))return;
   const data=JSON.parse(editor.value||"{}"),removed=(data[adminParishLifeSection]||[]).find(x=>x.id===adminParishLifeId);
   (removed?.images||[]).forEach(im=>{if(im?.fileId)pendingMediaDeletes.push({fileId:im.fileId,url:im.url||""});});
+  (removed?.documents||[]).forEach(doc=>{if(doc?.fileId)pendingMediaDeletes.push({fileId:doc.fileId,url:doc.url||""});});
   if(removed?.fileId)pendingMediaDeletes.push({fileId:removed.fileId,url:removed.image||removed.photo||""});
   if(removed?.voiceNote?.fileId)pendingMediaDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingMediaDeletes.push({fileId:a.fileId,url:a.url||""});});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingMediaDeletes.push({fileId:a.fileId,url:a.url||""});});
   if(removed?.video?.fileId)pendingMediaDeletes.push({fileId:removed.video.fileId,url:removed.video.url||""});
@@ -2714,7 +2715,7 @@ function renderAnnouncementsAdmin(){
  }));
  panel.querySelectorAll("[data-ann-delete]").forEach(button=>button.addEventListener("click",()=>{
   const p=JSON.parse(editor.value||"{}"),removed=p.announcements[Number(button.dataset.annDelete)];
-  if(removed?.voiceNote?.fileId)pendingMediaDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingMediaDeletes.push({fileId:a.fileId,url:a.url||""});});
+  if(removed?.voiceNote?.fileId)pendingMediaDeletes.push({fileId:removed.voiceNote.fileId,url:removed.voiceNote.url||""});(removed?.voiceNotes||[]).forEach(a=>{if(a?.fileId)pendingMediaDeletes.push({fileId:a.fileId,url:a.url||""});});(removed?.documents||[]).forEach(doc=>{if(doc?.fileId)pendingMediaDeletes.push({fileId:doc.fileId,url:doc.url||""});});
   p.announcements.splice(Number(button.dataset.annDelete),1);editor.value=JSON.stringify(p,null,2);renderAnnouncementsAdmin();
  }));
  panel.querySelector("#announcement-admin-add").addEventListener("click",()=>{
