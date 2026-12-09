@@ -1,0 +1,76 @@
+name: Validate Google Play readiness branch
+
+on:
+  push:
+    branches:
+      - google-play-readiness
+    paths:
+      - "mobile-app/**"
+      - ".github/workflows/validate-google-play-readiness.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Test app and inspect generated Android manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.3.0"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools build-tools;37.0.0'
+          accept-android-sdk-licenses: true
+
+      - name: Install Android 17 platform required by Expo SDK 58
+        run: yes | sdkmanager --channel=1 "platforms;android-37.0"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run automated app tests
+        run: npm test
+
+      - name: Install Expo-compatible native modules
+        run: npx expo install expo-file-system expo-sharing react-native-safe-area-context expo-notifications expo-media-library
+
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Verify generated Android target and permissions
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          gradle_files = list(Path("android").rglob("*.gradle"))
+          gradle_sources = "\n".join(file.read_text(encoding="utf-8") for file in gradle_files)
+          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          if not re.search(r"targetSdkVersion\s*(?:=\s*)?36", gradle_sources):
+              raise SystemExit("Generated Android project is not targeting API 36.")
+          forbidden = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "READ_MEDIA_VISUAL_USER_SELECTED")
+          found = [permission for permission in forbidden if permission in manifest]
+          if found:
+              raise SystemExit("Broad Android media read permissions remain: " + ", ".join(found))
+          if "android.permission.RECORD_AUDIO" not in manifest:
+              raise SystemExit("Microphone permission required for priest voice recording is missing.")
+          print("PASS: target API 36, no broad media read permissions, microphone permission retained.")
+          PY
