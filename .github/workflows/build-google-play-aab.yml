@@ -55,10 +55,11 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import re
-          gradle = Path("android/app/build.gradle").read_text(encoding="utf-8")
+          gradle_files = list(Path("android").rglob("*.gradle"))
+          gradle_sources = "\\n".join(file.read_text(encoding="utf-8") for file in gradle_files)
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-          if not re.search(r"targetSdkVersion\\s+36", gradle):
-              raise SystemExit("Generated Android project is not targeting API 37.")
+          if not re.search(r"targetSdkVersion\\s*(?:=\\s*)?36", gradle_sources):
+              raise SystemExit("Generated Android project is not targeting API 36.")
           forbidden = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "READ_MEDIA_VISUAL_USER_SELECTED")
           found = [permission for permission in forbidden if permission in manifest]
           if found:
@@ -140,7 +141,7 @@ jobs:
           import re
           path = Path("android/app/build.gradle")
           source = path.read_text(encoding="utf-8")
-          signing = re.search(r"\\bsigningConfigs\\s*\\{", source)
+          signing = re.search(r"\bsigningConfigs\s*\{", source)
           if not signing:
               raise SystemExit("Could not find signingConfigs block in generated Gradle file.")
           signing_block = """
@@ -152,17 +153,17 @@ jobs:
               }
           """
           source = source[:signing.end()] + signing_block + source[signing.end():]
-          build_types = re.search(r"\\bbuildTypes\\s*\\{", source)
-          release = re.search(r"\\brelease\\s*\\{", source[build_types.end():]) if build_types else None
+          build_types = re.search(r"\bbuildTypes\s*\{", source)
+          release = re.search(r"\brelease\s*\{", source[build_types.end():]) if build_types else None
           if not release:
               raise SystemExit("Could not find release build type.")
           release_start = build_types.end() + release.end()
           debug_signing = source.find("signingConfig signingConfigs.debug", release_start)
-          next_build_type = source.find("\\n    }", release_start)
+          next_build_type = source.find("\n    }", release_start)
           if debug_signing >= 0 and (next_build_type < 0 or debug_signing < next_build_type):
               source = source[:debug_signing] + "signingConfig signingConfigs.playRelease" + source[debug_signing + len("signingConfig signingConfigs.debug"):]
           else:
-              source = source[:release_start] + "\\n            signingConfig signingConfigs.playRelease" + source[release_start:]
+              source = source[:release_start] + "\n            signingConfig signingConfigs.playRelease" + source[release_start:]
           path.write_text(source, encoding="utf-8")
           print("Configured the release variant to use the private Play upload key.")
           PY
