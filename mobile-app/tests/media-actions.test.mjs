@@ -9,6 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'mobile-app/App.js'), 'utf8');
+const appConfig = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'));
 const iosUploader = fs.readFileSync(path.join(root, 'ios/NativeParishApp/Sources/ParishImageKitUploader.swift'), 'utf8');
 const r2Worker = fs.readFileSync(path.join(root, 'cloudflare/media-worker/worker.js'), 'utf8');
 
@@ -120,6 +121,18 @@ test('native video share and gallery-save paths call their platform APIs', () =>
   assert.match(app, /Sharing\.shareAsync\(download\.uri/);
   assert.doesNotMatch(app, /MediaLibrary\.requestPermissionsAsync\(false, \['video'\]\)/);
   assert.match(app, /MediaLibrary\.saveToLibraryAsync\(download\.uri\)/);
+});
+
+
+test('Android gallery save uses save-only media APIs and blocks broad Android 13+ read permissions', () => {
+  const blocked = appConfig.expo.android.blockedPermissions || [];
+  for (const permission of ['android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED']) {
+    assert.ok(blocked.includes(permission), 'blocked permission: ' + permission);
+  }
+  const mediaPlugin = appConfig.expo.plugins.find((entry) => Array.isArray(entry) && entry[0] === 'expo-media-library');
+  assert.deepEqual(mediaPlugin[1].granularPermissions, []);
+  assert.doesNotMatch(app, /MediaLibrary\\.requestPermissionsAsync\\(false, \\['photo'\\]\\)/);
+  assert.match(app, /MediaLibrary\\.saveToLibraryAsync\\(download\\.uri\\)/);
 });
 
 test('native photo and video downloads expose visible percentage progress', () => {
