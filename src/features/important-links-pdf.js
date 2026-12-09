@@ -139,6 +139,7 @@
   let lifeAnnouncements = [];
   async function renderLifeAnnouncements() {
     const box=document.getElementById("parish-life-content");
+    window.parishNotifications?.markSectionRead("announcements");
     const l=t();
     document.getElementById("parish-life-title").textContent = ({ar:"حياة الرعية ونشاطاتنا",fr:"Vie paroissiale et activités",it:"Vita parrocchiale e attività",en:"Parish Life and Activities"}[LANG()] || "Parish Life");
     document.getElementById("parish-life-back").textContent = ({ar:"رجوع",fr:"Retour",it:"Indietro",en:"Back"}[LANG()] || "Back");
@@ -185,6 +186,22 @@
         button.addEventListener("click",()=>window.selectParishLifeTab(4));tab.appendChild(button);
       }
       return result;
+    };
+  }
+  const originalOpenNotificationSection = window.openNotificationSection;
+  if (typeof originalOpenNotificationSection === "function") {
+    window.openNotificationSection = function(section,...args) {
+      if (section === "announcements") {
+        document.querySelectorAll(".feature-screen.visible").forEach(node=>node.classList.remove("visible"));
+        document.getElementById("home-view")?.classList.add("hidden");
+        const nav=document.getElementById("bottom-nav");if(nav)nav.style.display="none";
+        document.getElementById("parish-life-screen")?.classList.add("visible");
+        if(typeof parishLifeTab!=="undefined")parishLifeTab=4;
+        if(typeof loadParishLife==="function")loadParishLife();
+        else renderLifeAnnouncements();
+        return;
+      }
+      return originalOpenNotificationSection.call(this,section,...args);
     };
   }
   const originalSelectLifeTab = window.selectParishLifeTab;
