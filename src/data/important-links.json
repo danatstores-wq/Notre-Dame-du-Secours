@@ -27,10 +27,10 @@
     {
       "id": "maronite-eparchies",
       "title": {
-        "ar": "الأبرشيات المارونية",
-        "fr": "Les éparchies maronites",
-        "it": "Eparchie maronite",
-        "en": "Maronite Eparchies"
+        "ar": "الأبرشية المارونية",
+        "fr": "Éparchie maronite",
+        "it": "Eparchia maronita",
+        "en": "Maronite Eparchy"
       },
       "urls": {
         "ar": "https://bkerki.org/eparchy/",
