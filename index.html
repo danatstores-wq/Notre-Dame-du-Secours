@@ -2471,7 +2471,7 @@ async function loadCmsEditor(){
   else if(key==="prayers")renderPrayerAdmin();
   else if(key==="parishLife")renderParishLifeAdmin();
   else if(key==="faithContent")renderFaithContentAdmin();
-  else if(key==="importantLinks")renderImportantLinksAdmin();
+  else if(key==="importantLinks")window.renderImportantLinksAdmin?.();
   else{if(panel)panel.style.display="none";editor.style.display="block";}
   status(lang().loaded);
  }catch(err){
@@ -2573,6 +2573,7 @@ function renderParishLifeAdmin(){
   html+='<button type="button" class="feature-tab" id="life-admin-delete">'+labels.remove+'</button></div>';
  }else html+='<p class="empty-state">'+labels.empty+'</p>';
  panel.innerHTML=html;panel.style.display="block";editor.style.display="none";
+ window.parishPdfFeature?.afterRenderParishLifeAdmin();
  panel.querySelector("#life-section-select").addEventListener("change",e=>{adminParishLifeSection=e.target.value;adminParishLifeId=null;renderParishLifeAdmin();});
  panel.querySelector("#life-admin-choice").addEventListener("change",e=>{adminParishLifeId=e.target.value||null;renderParishLifeAdmin();});
  const languageSelect=panel.querySelector("#life-language-select");if(languageSelect)languageSelect.addEventListener("change",e=>{adminParishLifeLanguage=e.target.value;renderParishLifeAdmin();});
@@ -2693,6 +2694,7 @@ function renderAnnouncementsAdmin(){
  });
  html+="<button class='feature-tab' type='button' id='announcement-admin-add'>"+labels.add+"</button>";
  panel.innerHTML=html;panel.style.display="block";editor.style.display="none";
+ window.parishPdfFeature?.afterRenderAnnouncementsAdmin();
  panel.querySelectorAll("[data-ann-language]").forEach(select=>select.addEventListener("change",e=>{adminAnnouncementLanguage=e.target.value;renderAnnouncementsAdmin();}));
  panel.querySelectorAll("[data-ann-field]").forEach(input=>input.addEventListener("input",()=>{
   const p=JSON.parse(editor.value||"{}"),idx=Number(input.dataset.annRow),field=input.dataset.annField;
@@ -3323,7 +3325,16 @@ async function renderPrayerRequestForm(){
 window.parishPrayerRequests={render:renderPrayerRequestForm};
 
 onAuthStateChanged(auth,user=>{currentUser=user;profileShell();window.parishNotifications?.start();if(document.getElementById("prayer-requests-screen")?.classList.contains("visible"))renderPrayerRequestForm();});
-window.parishAuth={renderProfile:profileShell};
+window.parishAuth={
+ renderProfile:profileShell,
+ uploadMedia:(...args)=>uploadParishMedia(...args),
+ isVerifiedPriest:()=>isAdmin(auth.currentUser),
+ status:(...args)=>status(...args),
+ addPendingMediaDelete:file=>pendingMediaDeletes.push(file),
+ getParishLifeAdminSelection:()=>({section:adminParishLifeSection,id:adminParishLifeId}),
+ renderAnnouncementsAdmin:()=>renderAnnouncementsAdmin(),
+ renderParishLifeAdmin:()=>renderParishLifeAdmin()
+};
 if(window.__parishAuthWaitTimer){clearTimeout(window.__parishAuthWaitTimer);window.__parishAuthWaitTimer=null;}
 window.dispatchEvent(new Event("parish-auth-ready"));
 
