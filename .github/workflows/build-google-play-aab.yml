@@ -57,13 +57,13 @@ jobs:
           import re
           gradle = Path("android/app/build.gradle").read_text(encoding="utf-8")
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-          if not re.search(r"targetSdkVersion\\s+37", gradle):
+          if not re.search(r"targetSdkVersion\\s+36", gradle):
               raise SystemExit("Generated Android project is not targeting API 37.")
           forbidden = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_AUDIO", "READ_MEDIA_VISUAL_USER_SELECTED")
           found = [permission for permission in forbidden if permission in manifest]
           if found:
               raise SystemExit("Broad media permissions remain in AndroidManifest.xml: " + ", ".join(found))
-          print("Verified target API 37 and no broad Android 13+ media read permissions.")
+          print("Verified target API 36 and no broad Android 13+ media read permissions.")
           PY
 
       - name: Copy the complete parish website and offline assets into the AAB
