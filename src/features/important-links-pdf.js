@@ -127,7 +127,7 @@
   if (typeof originalRenderAnnouncements === "function") {
     window.renderAnnouncements = function(...args) {
       const result = originalRenderAnnouncements.apply(this,args);
-      const entries = window.announcementsData?.announcements || [];
+      const entries = (typeof announcementsData !== "undefined" ? announcementsData?.announcements : null) || [];
       document.querySelectorAll("#announcements-content article").forEach((article,index) => {
         const html = pdfMarkup(entries[index]?.documents);
         if (html) article.insertAdjacentHTML("beforeend",html);
