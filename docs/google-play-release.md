@@ -37,7 +37,7 @@ If you already have an upload key intended for this exact Android package, use t
 
 After all four secrets exist, open GitHub Actions → **Build Notre-Dame-du-Secours Google Play AAB** → Run workflow. The signed bundle is published as the artifact `notre-dame-du-secours-google-play-aab`.
 
-The workflow runs the project tests, builds with target API 37, verifies that broad Android 13+ photo/video/audio read permissions are absent, bundles the offline Bible assets, and signs the AAB with the upload key.
+The workflow runs the project tests, builds with target API 36, verifies that broad Android 13+ photo/video/audio read permissions are absent, bundles the offline Bible assets, and signs the AAB with the upload key.
 
 ## Play Console tasks that cannot be completed from this repository
 
