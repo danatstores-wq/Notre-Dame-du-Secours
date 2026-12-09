@@ -2841,6 +2841,11 @@ async function saveCmsEditor(){
   const payload=JSON.parse(document.getElementById("parish-cms-editor").value),key=document.getElementById("parish-cms-type").value;
    if(payload&&typeof payload==="object"&&!Array.isArray(payload)){delete payload._notes;if(key==="announcements"||key==="parishLife")delete payload.note;if(key==="prayers"){delete payload.reviewNote;delete payload.prayerSourceAudit;}}
   currentCmsKey=key;
+  if(key==="importantLinks"){
+   if(!Array.isArray(payload.links))throw new Error("Important Links data is invalid.");
+   for(const item of payload.links){for(const code of ["ar","fr","it","en"]){let url;try{url=new URL(String(item.urls?.[code]||""));}catch{throw new Error("Enter a valid website URL in all four languages.");}if(url.protocol!=="https:"||!String(item.title?.[code]||"").trim())throw new Error("Enter a title and HTTPS website URL in all four languages.");}}
+   payload.links.forEach((item,index)=>item.order=index+1);
+  }
   const notifyEligible=["announcements","parishLife","massSchedule"].includes(key);
   const previousSnapshot=notifyEligible?await getDoc(doc(db,"siteContent",key)):null;
   const previousPayload=previousSnapshot?.exists()?previousSnapshot.data().payload||{}:{};
