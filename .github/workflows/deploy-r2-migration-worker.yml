@@ -18,7 +18,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out migration branch
+      - name: Check out feature branch
         uses: actions/checkout@v4
         with:
           ref: feature/important-links-and-pdf-library
