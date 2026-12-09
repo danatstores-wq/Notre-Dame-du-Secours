@@ -261,6 +261,16 @@ export default function App() {
                 return;
               }
               const message = JSON.parse(event.nativeEvent.data || '{}');
+              if (message.type === 'OPEN_EXTERNAL_URL' && typeof message.url === 'string') {
+                try {
+                  const external = new URL(message.url);
+                  if (external.protocol === 'https:' && !external.username && !external.password) {
+                    await Linking.openURL(external.href);
+                  }
+                } catch (error) {
+                  console.warn('Rejected invalid external parish link:', error?.message || error);
+                }
+              } else 
               if (message.type === 'SYNC_NOTIFICATION_BADGE' && typeof message.count === 'number' && Number.isFinite(message.count)) {
                 const badgeCount = Math.max(0, Math.min(999, Math.trunc(Number(message.count))));
                 Notifications.setBadgeCountAsync(badgeCount).catch((error) => console.warn('Could not sync notification badge:', error?.message || error));
