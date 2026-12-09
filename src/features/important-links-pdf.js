@@ -105,23 +105,6 @@ window.addEventListener("load", () => {
       return result;
     };
   }
-  async function openParishAnnouncements() {
-    document.querySelectorAll(".feature-screen").forEach(node => node.classList.remove("visible"));
-    document.getElementById("home-view")?.classList.add("hidden");
-    document.getElementById("parish-life-screen")?.classList.add("visible");
-    const nav=document.getElementById("bottom-nav");if(nav)nav.style.display="none";
-    if(typeof parishLifeTab!=="undefined")parishLifeTab=4;
-    await loadParishLife();
-  }
-  window.openParishAnnouncements=openParishAnnouncements;
-  const originalOpenNotificationSection=window.openNotificationSection;
-  if(typeof originalOpenNotificationSection==="function") {
-    window.openNotificationSection=function(section,...args) {
-      if(section==="announcements"){openParishAnnouncements();return;}
-      return originalOpenNotificationSection.call(this,section,...args);
-    };
-  }
-
   const originalOpenFeature = window.openFeature;
   if (typeof originalOpenFeature === "function") {
     window.openFeature = function(index,...args) {
