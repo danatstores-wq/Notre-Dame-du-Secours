@@ -9,7 +9,7 @@ service cloud.firestore {
 
     function isPriest() {
       return request.auth != null
-        && request.auth.token.email == 'notredamedusecours5@gmail.com'
+        && request.auth.token.email in ['notredamedusecours5@gmail.com', 'abikhair2020@gmail.com']
         && request.auth.token.email_verified == true;
     }
 
