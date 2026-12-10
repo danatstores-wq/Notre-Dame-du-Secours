@@ -2220,7 +2220,7 @@ const firebaseConfig = {
   appId: "1:569659613623:web:ddf57fa32f0c05ea568832",
   measurementId: "G-0R8R56HPWN"
 };
-const ADMIN_EMAIL = "notredamedusecours5@gmail.com";
+const ADMIN_EMAILS = new Set(["notredamedusecours5@gmail.com", "abikhair2020@gmail.com"]);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -2238,7 +2238,7 @@ const getCmsLabels = () => {
  return {massSchedule:p.cmsMass,announcements:p.cmsAnnouncements,parishLife:p.cmsLife,prayers:p.cmsPrayers,faithContent:p.cmsFaith,importantLinks:({ar:"الروابط المهمة",fr:"Liens importants",it:"Link importanti",en:"Important Links"}[document.documentElement.lang]||"Important Links")};
 };
 const lang = () => profileText[document.documentElement.lang] || profileText.en;
-const isAdmin = user => !!user && user.emailVerified && (user.email||"").toLowerCase()===ADMIN_EMAIL;
+const isAdmin = user => !!user && user.emailVerified && ADMIN_EMAILS.has((user.email||"").toLowerCase());
 const safe = value => String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function status(message,isError=false){
  const node=document.getElementById("profile-status");
