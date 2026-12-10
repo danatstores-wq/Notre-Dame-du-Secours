@@ -96,7 +96,7 @@ async function enforceRateLimit(env, identity, bucket, limit, windowMs) {
 __name(enforceRateLimit, "enforceRateLimit");
 var APP_ORIGIN = "https://danatstores-wq.github.io";
 var ALLOWED_ORIGINS = /* @__PURE__ */ new Set([APP_ORIGIN, "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev", "null", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1", "https://appassets.androidplatform.net"]);
-var ADMIN_EMAIL = "notredamedusecours5@gmail.com";
+var ADMIN_EMAILS = new Set(["notredamedusecours5@gmail.com", "abikhair2020@gmail.com"]);
 var FIREBASE_PROJECT = "notre-dame-du-secours";
 function cors(origin) {
   const opaqueLocalOrigin =
@@ -156,7 +156,7 @@ async function verifyPriest(request, env) {
   const result = await lookupFirebaseUser(request, env);
   if (result && result.error)
     return { ok: false, error: result.error };
-  if (!result || String(result.user.email || "").toLowerCase() !== ADMIN_EMAIL)
+  if (!result || !ADMIN_EMAILS.has(String(result.user.email || "").toLowerCase()))
     return { ok: false, error: "The signed-in Firebase account is not the configured parish priest account." };
   return { ok: true, uid: result.user.localId };
 }
@@ -463,7 +463,7 @@ async function notifyPrayerReply(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error)
     return json({ error: auth.error }, 401, origin);
-  if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL)
+  if (!auth || !ADMIN_EMAILS.has(String(auth.user.email || "").toLowerCase()))
     return json({ error: "Only the verified parish priest can send reply notifications." }, 403, origin);
   const adminLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "admin-actions", 20, 6e4);
   if (!adminLimit.allowed)
@@ -527,7 +527,7 @@ async function notifyContentUpdate(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error)
     return json({ error: auth.error }, 401, origin);
-  if (!auth || String(auth.user.email || "").toLowerCase() !== ADMIN_EMAIL)
+  if (!auth || !ADMIN_EMAILS.has(String(auth.user.email || "").toLowerCase()))
     return json({ error: "Only the verified parish priest can publish parish notifications." }, 403, origin);
   const adminLimit = await enforceRateLimit(env, "user:" + auth.user.localId, "admin-actions", 20, 6e4);
   if (!adminLimit.allowed)
