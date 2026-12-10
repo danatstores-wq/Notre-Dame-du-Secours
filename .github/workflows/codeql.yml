@@ -24,8 +24,8 @@ jobs:
       - name: Validate Cloudflare Worker JavaScript syntax
         run: node --input-type=module --check < cloudflare-worker.js
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
