@@ -12,10 +12,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out feature branch
+      - name: Check out main branch
         uses: actions/checkout@v4
         with:
-          ref: feature/important-links-and-pdf-library
+          ref: main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
