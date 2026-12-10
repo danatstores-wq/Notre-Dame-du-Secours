@@ -1,6 +1,9 @@
 name: Build Notre-Dame-du-Secours Google Play AAB
 
 on:
+  push:
+    branches:
+      - google-play-readiness
   workflow_dispatch:
 
 permissions:
