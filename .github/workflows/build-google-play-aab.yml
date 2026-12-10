@@ -1,0 +1,224 @@
+name: Build Notre-Dame-du-Secours Google Play AAB
+
+on:
+  push:
+    branches:
+      - google-play-readiness
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-aab:
+    name: Build signed Google Play Android App Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.3.0"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools build-tools;37.0.0'
+          accept-android-sdk-licenses: true
+
+      - name: Install Android 17 platform required by Expo SDK 58
+        run: yes | sdkmanager --channel=1 "platforms;android-37.0"
+
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run project tests
+        run: npm test
+
+      - name: Install Expo-compatible native modules
+        run: npx expo install expo-file-system expo-sharing react-native-safe-area-context expo-notifications expo-media-library expo-build-properties
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Verify broad Android 13+ media permissions are blocked
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          manifest = ET.parse("android/app/src/main/AndroidManifest.xml").getroot()
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          tools_ns = "{http://schemas.android.com/tools}"
+          forbidden = {"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"}
+          active = []
+          for node in list(manifest):
+              if node.tag.endswith("uses-permission") or node.tag.endswith("uses-permission-sdk-23"):
+                  name = node.get(android_ns + "name", "")
+                  if name in forbidden and node.get(tools_ns + "node") != "remove":
+                      active.append(name)
+          if active:
+              raise SystemExit("Broad media permissions remain active: " + ", ".join(active))
+          print("Verified broad Android 13+ media read permissions are removed.")
+          PY
+
+      - name: Copy the complete parish website and offline assets into the AAB
+        run: |
+          mkdir -p android/app/src/main/assets/site
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='mobile-app/' \
+            --exclude='node_modules/' \
+            --exclude='android/' \
+            --exclude='ios/' \
+            ../ ./android/app/src/main/assets/site/
+
+      - name: Inject Firebase web API key into the bundled Android site
+        env:
+          FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
+        run: |
+          if [ -z "$FIREBASE_API_KEY" ]; then
+            echo "::error::Missing VITE_FIREBASE_API_KEY in GitHub Actions secrets or variables."
+            exit 1
+          fi
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path("android/app/src/main/assets/site/index.html")
+          html = path.read_text(encoding="utf-8")
+          placeholder = "__FIREBASE_API_KEY__"
+          if placeholder not in html:
+              raise SystemExit("Firebase API key placeholder was not found.")
+          key = os.environ["FIREBASE_API_KEY"]
+          if key == placeholder:
+              raise SystemExit("Firebase API key is still the placeholder.")
+          path.write_text(html.replace(placeholder, key), encoding="utf-8")
+          print("Firebase API key injected into the bundled parish site.")
+          PY
+
+      - name: Verify all Arabic Bible files are bundled locally
+        run: |
+          test -f android/app/src/main/assets/site/bibles/ar/index.json
+          test "$(jq 'length' android/app/src/main/assets/site/bibles/ar/index.json)" -eq 73
+          test "$(find android/app/src/main/assets/site/bibles/ar/books -maxdepth 1 -type f -name '*.json' | wc -l)" -eq 66
+          for file in tobit_arabic_catholic.json judith_arabic_catholic.json 1_maccabees_full_ar.json 2_maccabees_full_ar.json wisdom_arabic_catholic.json sirach_arabic_catholic.json baruch_arabic_catholic.json; do
+            test -s "android/app/src/main/assets/site/bibles/ar/$file"
+          done
+          echo "Verified the bundled 73-book Arabic Catholic Bible."
+
+      - name: Prepare Google Play upload signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name. Follow docs/google-play-release.md."
+              exit 1
+            fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          test -s android/app/upload-keystore.jks
+          echo "PLAY_UPLOAD_KEYSTORE_FILE=upload-keystore.jks" >> "$GITHUB_ENV"
+          echo "Upload keystore prepared without exposing it in the build log."
+
+      - name: Configure release signing for the upload key
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("android/app/build.gradle")
+          source = path.read_text(encoding="utf-8")
+          signing = re.search(r"\bsigningConfigs\s*\{", source)
+          if not signing:
+              raise SystemExit("Could not find signingConfigs block in generated Gradle file.")
+          signing_block = """
+              playRelease {
+                  storeFile file(System.getenv("PLAY_UPLOAD_KEYSTORE_FILE"))
+                  storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                  keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                  keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+              }
+          """
+          source = source[:signing.end()] + signing_block + source[signing.end():]
+          build_types = re.search(r"\bbuildTypes\s*\{", source)
+          release = re.search(r"\brelease\s*\{", source[build_types.end():]) if build_types else None
+          if not release:
+              raise SystemExit("Could not find release build type.")
+          release_start = build_types.end() + release.end()
+          debug_signing = source.find("signingConfig signingConfigs.debug", release_start)
+          next_build_type = source.find("\n    }", release_start)
+          if debug_signing >= 0 and (next_build_type < 0 or debug_signing < next_build_type):
+              source = source[:debug_signing] + "signingConfig signingConfigs.playRelease" + source[debug_signing + len("signingConfig signingConfigs.debug"):]
+          else:
+              source = source[:release_start] + "\n            signingConfig signingConfigs.playRelease" + source[release_start:]
+          path.write_text(source, encoding="utf-8")
+          print("Configured the release variant to use the private Play upload key.")
+          PY
+
+      - name: Build signed verification APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        working-directory: mobile-app/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Verify final APK target API and merged media permissions
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt"
+          test -s "$APK"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -q "targetSdkVersion:'36'" || {
+            echo "::error::The release APK does not target Android API 36."
+            echo "$BADGING" | grep -E "sdkVersion|targetSdkVersion" || true
+            exit 1
+          }
+          PERMISSIONS="$("$AAPT" dump permissions "$APK")"
+          for permission in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO READ_MEDIA_VISUAL_USER_SELECTED; do
+            if echo "$PERMISSIONS" | grep -q "$permission"; then
+              echo "::error::The release APK still declares broad media permission $permission."
+              echo "$PERMISSIONS"
+              exit 1
+            fi
+          done
+          echo "$PERMISSIONS" | grep -q "android.permission.RECORD_AUDIO" || {
+            echo "::error::Microphone permission for priest voice notes is missing."
+            exit 1
+          }
+          echo "PASS: signed release APK targets API 36, has no broad media read permissions, and retains microphone access."
+
+      - name: Build signed Google Play App Bundle
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        working-directory: mobile-app/android
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Upload signed AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: notre-dame-du-secours-google-play-aab
+          path: mobile-app/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30

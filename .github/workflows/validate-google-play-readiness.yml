@@ -1,0 +1,86 @@
+name: Validate Google Play readiness branch
+
+on:
+  push:
+    branches:
+      - google-play-readiness
+    paths:
+      - "mobile-app/**"
+      - ".github/workflows/validate-google-play-readiness.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Test app and inspect generated Android manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile-app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.3.0"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools build-tools;37.0.0'
+          accept-android-sdk-licenses: true
+
+      - name: Install Android 17 platform required by Expo SDK 58
+        run: yes | sdkmanager --channel=1 "platforms;android-37.0"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run automated app tests
+        run: npm test
+
+      - name: Install Expo-compatible native modules
+        run: npx expo install expo-file-system expo-sharing react-native-safe-area-context expo-notifications expo-media-library expo-build-properties
+
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build a validation APK
+        working-directory: mobile-app/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Verify the final APK target API and merged permissions
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          AAPT="$ANDROID_HOME/build-tools/37.0.0/aapt"
+          test -s "$APK"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -q "targetSdkVersion:'36'" || {
+            echo "::error::The built APK does not target Android API 36."
+            echo "$BADGING" | grep -E "sdkVersion|targetSdkVersion" || true
+            exit 1
+          }
+          PERMISSIONS="$("$AAPT" dump permissions "$APK")"
+          for permission in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO READ_MEDIA_VISUAL_USER_SELECTED; do
+            if echo "$PERMISSIONS" | grep -q "$permission"; then
+              echo "::error::The built APK still declares broad media permission $permission."
+              echo "$PERMISSIONS"
+              exit 1
+            fi
+          done
+          echo "$PERMISSIONS" | grep -q "android.permission.RECORD_AUDIO" || {
+            echo "::error::Microphone permission for priest voice notes is missing."
+            exit 1
+          }
+          echo "PASS: built APK targets API 36, has no broad photo/video/audio read permissions, and retains microphone access."

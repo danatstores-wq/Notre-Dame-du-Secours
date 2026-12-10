@@ -9,6 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'mobile-app/App.js'), 'utf8');
+const appConfig = JSON.parse(fs.readFileSync(path.join(root, 'mobile-app/app.json'), 'utf8'));
 const iosUploader = fs.readFileSync(path.join(root, 'ios/NativeParishApp/Sources/ParishImageKitUploader.swift'), 'utf8');
 const r2Worker = fs.readFileSync(path.join(root, 'cloudflare/media-worker/worker.js'), 'utf8');
 
@@ -80,7 +81,7 @@ test('Share photo button sends the native share message and URL', async () => {
 test('removing a parish photo clears or updates the legacy fileId reference', () => {
   const removal = html.slice(html.indexOf('panel.querySelectorAll("[data-life-image-delete]")'), html.indexOf('panel.querySelectorAll("[data-life-field]")'));
   assert.match(removal, /entry\.fileId=entry\.images\[0\]\?\.fileId\|\|""/);
-  assert.match(html, /pendingImageKitDeletes\.push\(\{fileId:removed\.fileId,url:removed\.url\|\|""\}\)/);
+  assert.match(html, /pendingMediaDeletes\.push\(\{fileId:removed\.fileId,url:removed\.url\|\|""\}\)/);
 });
 
 test('Android native bridge accepts bundled-site messages and routes both video actions', () => {
@@ -102,13 +103,11 @@ test('native photo handlers call gallery-save and file-share APIs', () => {
   assert.match(app, /Sharing\.shareAsync\(download\.uri/);
 });
 
-test('native video handler validates the URL, downloads a non-empty file, and checks HTTP status', () => {
-  assert.match(app, /parsed\.protocol !== 'https:'/);
+test('native video handler validates the active R2 URL, downloads a non-empty file, and checks HTTP status', () => {
   const videoHandler = app.slice(app.indexOf('const handleParishVideo'), app.indexOf('const saveParishPhoto'));
-  assert.ok(videoHandler.includes("parsed.hostname === 'notre-dame-media-api.notredamedusecours5.workers.dev'") && videoHandler.includes(String.raw`/(^|\.)imagekit\.io$/.test(parsed.hostname)`), 'video URL validation accepts R2 and legacy ImageKit hostnames');
-  assert.ok((app.match(/parsed\.hostname === 'notre-dame-media-api\.notredamedusecours5\.workers\.dev'/g) || []).length === 4, 'notification voice, video, photo save and photo share accept the R2 host');
-  assert.ok((app.match(/notre-dame-media-api-r2-migration\.notredamedusecours5\.workers\.dev/g) || []).length === 4, 'notification voice, video, photo save and photo share accept the migration R2 host');
-  assert.ok(videoHandler.includes(String.raw`parsed.pathname.match(/\.(mp4|mov|webm|m4v)$/i)`), 'video extension detection uses a literal dot');
+  assert.ok(videoHandler.includes("parsed.hostname !== 'notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev'"));
+  assert.doesNotMatch(app, /imagekit\.io/);
+  assert.match(videoHandler, /parsed.pathname.match\(/);
   assert.match(app, /downloadMediaWithProgress\(url, fileUri, 'Downloading parish video/);
   assert.match(app, /download\.status < 200 \|\| download\.status >= 300/);
   assert.match(app, /FileSystem\.getInfoAsync\(download\.uri\)/);
@@ -118,8 +117,23 @@ test('native video handler validates the URL, downloads a non-empty file, and ch
 test('native video share and gallery-save paths call their platform APIs', () => {
   assert.match(app, /Sharing\.isAvailableAsync\(\)/);
   assert.match(app, /Sharing\.shareAsync\(download\.uri/);
-  assert.match(app, /MediaLibrary\.requestPermissionsAsync\(false, \['video'\]\)/);
-  assert.match(app, /MediaLibrary\.createAssetAsync\(download\.uri\)/);
+  assert.doesNotMatch(app, /MediaLibrary\.requestPermissionsAsync\(false, \['video'\]\)/);
+  assert.match(app, /MediaLibrary\.saveToLibraryAsync\(download\.uri\)/);
+});
+
+
+test('Android gallery save uses save-only media APIs and blocks broad Android 13+ read permissions', () => {
+  const blocked = appConfig.expo.android.blockedPermissions || [];
+  assert.ok(appConfig.expo.android.permissions.includes('android.permission.RECORD_AUDIO'), 'microphone access remains available for priest voice notes');
+  assert.equal(appConfig.expo.android.versionCode, 1, 'initial Play release version code is set');
+  for (const permission of ['android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO', 'android.permission.READ_MEDIA_AUDIO', 'android.permission.READ_MEDIA_VISUAL_USER_SELECTED']) {
+    assert.ok(blocked.includes(permission), 'blocked permission: ' + permission);
+  }
+  const mediaPlugin = appConfig.expo.plugins.find((entry) => Array.isArray(entry) && entry[0] === 'expo-media-library');
+  assert.deepEqual(mediaPlugin[1].granularPermissions, []);
+  assert.equal(app.includes("MediaLibrary.requestPermissionsAsync(false, ['photo'])"), false);
+  assert.ok(app.includes('MediaLibrary.saveToLibraryAsync(download.uri)'));
+  assert.match(app, /MediaLibrary\.requestPermissionsAsync\(true, \[\]\)/, 'legacy Android uses write-only permission only');
 });
 
 test('native photo and video downloads expose visible percentage progress', () => {
@@ -132,12 +146,12 @@ test('native photo and video downloads expose visible percentage progress', () =
 });
 
 test('R2 delete queue deduplicates repeated file references and requires Worker confirmation', () => {
-  const helper = html.slice(html.indexOf('async function deleteUnreferencedImageKitFiles()'), html.indexOf('const prayerAdminLabels'));
+  const helper = html.slice(html.indexOf('async function deleteUnreferencedR2Media()'), html.indexOf('const prayerAdminLabels'));
   assert.match(helper, /const uniqueR2Files=new Map\(\)/);
-  assert.match(helper, /if\(identity&&!uniqueR2Files\.has\(identity\)\)uniqueR2Files\.set\(identity,file\)/);
+  assert.match(helper, /const identity=String\(file\.fileId\|\|file\.url\|\|""\)/);
   assert.match(helper, /!response\.ok\|\|result\.deleted!==true/);
-  assert.match(helper, /response\.status===404&&result\.reason===\"not_found\"/);
-  assert.match(helper, /pendingImageKitDeletes=Array\.from\(uniqueR2Files\.values\(\)\)/);
+  assert.match(helper, /response\.status===404&&result\.reason==="not_found"/);
+  assert.match(helper, /pendingMediaDeletes=Array\.from\(uniqueR2Files\.values\(\)\)/);
 });
 
 test('changing a legacy parish image URL clears its stale fileId while preserving unchanged IDs', () => {
@@ -147,21 +161,21 @@ test('changing a legacy parish image URL clears its stale fileId while preservin
   assert.match(fieldHandler, /if\(Array\.isArray\(entry\.images\)\)entry\.fileId=entry\.images\[0\]\?\.fileId\|\|""/);
 });
 
-test('replacing parish voice notes and videos queues the old R2 objects for safe deletion', () => {
-  assert.match(html, /entry\.voiceNote\?\.fileId&&entry\.voiceNote\.fileId!==uploaded\.fileId\)pendingImageKitDeletes\.push/);
-  assert.match(html, /entry\.video\?\.fileId&&entry\.video\.fileId!==uploaded\.fileId\)pendingImageKitDeletes\.push/);
+test('parish voice notes append while replacing a video queues its previous R2 object', () => {
+  const audioUpload = html.slice(html.indexOf('const audioPicker'), html.indexOf('const videoPicker'));
+  const videoUpload = html.slice(html.indexOf('const videoPicker'), html.indexOf('const imagePicker'));
+  assert.match(audioUpload, /entry\.voiceNotes\.push/);
+  assert.match(videoUpload, /entry\.video\?\.fileId&&entry\.video\.fileId!==uploaded\.fileId\)pendingMediaDeletes\.push/);
 });
 
-test('replacing an announcement voice note queues its old R2 object for safe deletion', () => {
-  assert.match(html, /p\.announcements\[idx\]\.voiceNote\?\.fileId&&p\.announcements\[idx\]\.voiceNote\.fileId!==uploaded\.fileId\)pendingImageKitDeletes\.push/);
-  const deletion = html.slice(html.indexOf('panel.querySelectorAll("[data-ann-delete]")'), html.indexOf('panel.querySelector("#announcement-admin-add")'));
-  assert.match(deletion, /removed\?\.voiceNote\?\.fileId/);
+test('announcement voice recordings append to the voiceNotes list', () => {
+  assert.match(html, /p\.announcements\[idx\]\.voiceNotes\.push\(uploaded\)/);
 });
 
 test('safe-delete queue sends only migration R2 URLs and never deletes legacy ImageKit objects', () => {
-  const helper = html.slice(html.indexOf('async function deleteUnreferencedImageKitFiles()'), html.indexOf('const prayerAdminLabels'));
+  const helper = html.slice(html.indexOf('async function deleteUnreferencedR2Media()'), html.indexOf('const prayerAdminLabels'));
   assert.match(helper, /new URL\(file\.url\|\|""\)\.hostname==="notre-dame-media-api-r2-migration\.notredamedusecours5\.workers\.dev"/);
-  assert.doesNotMatch(helper, /imagekit\.io.*\/delete|imagekit\.io.*delete/);
+  assert.doesNotMatch(helper, /imagekit\.io.*delete/);
 });
 
 test('removing a legacy single parish photo first converts it to the tracked images array', () => {

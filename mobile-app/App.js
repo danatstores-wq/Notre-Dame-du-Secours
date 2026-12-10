@@ -156,9 +156,13 @@ export default function App() {
         return;
       }
 
-      const permission = await MediaLibrary.requestPermissionsAsync(false, ['video']);
-      if (!permission.granted) throw new Error('Allow video access to save parish videos');
-      await MediaLibrary.createAssetAsync(download.uri);
+      // Android 12 and older need the legacy write-only storage grant. Android 13+ saves
+      // directly through MediaStore and must not request broad photo/video read access.
+      if (Platform.OS === 'android' && Platform.Version < 33) {
+        const permission = await MediaLibrary.requestPermissionsAsync(true, []);
+        if (!permission.granted) throw new Error('Allow storage access to save parish videos');
+      }
+      await MediaLibrary.saveToLibraryAsync(download.uri);
       Alert.alert('Saved', 'The parish video was saved to your device gallery.');
     } catch (error) {
       console.warn('Parish video action failed:', error?.message || error);
@@ -179,8 +183,12 @@ export default function App() {
       if (!download?.uri || download.status < 200 || download.status >= 300) {
         throw new Error('The photo could not be downloaded from the parish server');
       }
-      const permission = await MediaLibrary.requestPermissionsAsync(false, ['photo']);
-      if (!permission.granted) throw new Error('Allow photo access to save parish photos');
+      // The app saves only this user-requested download; it does not browse the user's gallery.
+      // Request write-only storage access only on Android 12 and older.
+      if (Platform.OS === 'android' && Platform.Version < 33) {
+        const permission = await MediaLibrary.requestPermissionsAsync(true, []);
+        if (!permission.granted) throw new Error('Allow storage access to save parish photos');
+      }
       await MediaLibrary.saveToLibraryAsync(download.uri);
       Alert.alert('Saved', 'The parish photo was saved to your device gallery.');
     } catch (error) {
