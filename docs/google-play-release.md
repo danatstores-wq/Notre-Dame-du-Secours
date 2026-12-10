@@ -6,10 +6,10 @@ This repository keeps the existing APK test workflow separate from the Google Pl
 
 Before running **Build Notre-Dame-du-Secours Google Play AAB**, add these four secrets in the repository's Settings → Secrets and variables → Actions:
 
-- `ANDROID_UPLOAD_KEYSTORE_BASE64`
-- `ANDROID_UPLOAD_KEYSTORE_PASSWORD`
-- `ANDROID_UPLOAD_KEY_ALIAS`
-- `ANDROID_UPLOAD_KEY_PASSWORD`
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
 
 Do not commit the keystore or its passwords to the repository.
 
@@ -29,7 +29,7 @@ On Windows PowerShell, encode the keystore for the first secret:
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("upload-keystore.jks")) | Set-Clipboard
 ```
 
-Paste the clipboard contents into the `ANDROID_UPLOAD_KEYSTORE_BASE64` secret. Put the keystore password, alias (`notredamedusecours-upload` if you used the command above), and key password into their corresponding secrets.
+Paste the clipboard contents into the `ANDROID_KEYSTORE_BASE64` secret. Put the keystore password, alias (`notredamedusecours-upload` if you used the command above), and key password into their corresponding secrets.
 
 If you already have an upload key intended for this exact Android package, use that key instead of creating a new one. Never replace a key after uploading the first Play release without following Google's upload-key reset process.
 
