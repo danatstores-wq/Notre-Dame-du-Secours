@@ -1,6 +1,6 @@
 const ALLOWED_ORIGINS = new Set(["https://danatstores-wq.github.io", "null"]);
 const PROJECT_ID = "notre-dame-du-secours";
-const PRIEST_EMAIL = "notredamedusecours5@gmail.com";
+const PRIEST_EMAILS = new Set(["notredamedusecours5@gmail.com", "abikhair2020@gmail.com"]);
 // Complete Firestore media-bearing data map audited from index.html and firestore.rules.
 const ROOT_COLLECTIONS = ["siteContent", "prayerRequests", "users"];
 const USER_SUBCOLLECTIONS = ["devices"];
@@ -43,7 +43,7 @@ async function verifyPriest(request, env) {
   const result = await response.json().catch(() => ({}));
   const user = result.users?.[0];
   if (!response.ok || !user) throw new Error("Invalid or expired Firebase sign-in.");
-  if (user.email !== PRIEST_EMAIL || user.emailVerified !== true || user.disabled === true) {
+  if (!PRIEST_EMAILS.has(String(user.email || "").toLowerCase()) || user.emailVerified !== true || user.disabled === true) {
     throw new Error("Only the verified parish priest can manage media.");
   }
   return { token: match[1], user };
