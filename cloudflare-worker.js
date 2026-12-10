@@ -2,7 +2,9 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // cloudflare-worker.js
-var NotificationBadgeCounter = class {
+var __defProp2 = Object.defineProperty;
+var __name2 = /* @__PURE__ */ __name((target, value) => __defProp2(target, "name", { value, configurable: true }), "__name");
+var NotificationBadgeCounter = /* @__PURE__ */ __name(class {
   constructor(state) {
     this.state = state;
   }
@@ -66,8 +68,8 @@ var NotificationBadgeCounter = class {
       return Response.json({ count: next, changed });
     });
   }
-};
-__name(NotificationBadgeCounter, "NotificationBadgeCounter");
+}, "NotificationBadgeCounter");
+__name2(NotificationBadgeCounter, "NotificationBadgeCounter");
 async function badgeCounterRequest(env, uid, action, ids = []) {
   const id = env.NOTIFICATION_BADGES.idFromName(uid);
   const stub = env.NOTIFICATION_BADGES.get(id);
@@ -81,6 +83,7 @@ async function badgeCounterRequest(env, uid, action, ids = []) {
   return response.json();
 }
 __name(badgeCounterRequest, "badgeCounterRequest");
+__name2(badgeCounterRequest, "badgeCounterRequest");
 async function enforceRateLimit(env, identity, bucket, limit, windowMs) {
   const id = env.NOTIFICATION_BADGES.idFromName(identity);
   const stub = env.NOTIFICATION_BADGES.get(id);
@@ -94,18 +97,14 @@ async function enforceRateLimit(env, identity, bucket, limit, windowMs) {
   return response.json();
 }
 __name(enforceRateLimit, "enforceRateLimit");
+__name2(enforceRateLimit, "enforceRateLimit");
 var APP_ORIGIN = "https://danatstores-wq.github.io";
 var ALLOWED_ORIGINS = /* @__PURE__ */ new Set([APP_ORIGIN, "https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev", "null", "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1", "https://appassets.androidplatform.net"]);
-var ADMIN_EMAILS = new Set(["notredamedusecours5@gmail.com", "abikhair2020@gmail.com"]);
+var ADMIN_EMAILS = /* @__PURE__ */ new Set(["notredamedusecours5@gmail.com", "abikhair2020@gmail.com"]);
 var FIREBASE_PROJECT = "notre-dame-du-secours";
 function cors(origin) {
-  const opaqueLocalOrigin =
-    !origin || origin === "null" || origin === "file://";
-
-  const allowed = opaqueLocalOrigin
-    ? "*"
-    : (ALLOWED_ORIGINS.has(origin) ? origin : "null");
-
+  const opaqueLocalOrigin = !origin || origin === "null" || origin === "file://";
+  const allowed = opaqueLocalOrigin ? "*" : ALLOWED_ORIGINS.has(origin) ? origin : "null";
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -115,6 +114,7 @@ function cors(origin) {
   };
 }
 __name(cors, "cors");
+__name2(cors, "cors");
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
@@ -122,6 +122,7 @@ function json(data, status, origin) {
   });
 }
 __name(json, "json");
+__name2(json, "json");
 async function lookupFirebaseUser(request, env) {
   const auth = request.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer "))
@@ -152,6 +153,7 @@ async function lookupFirebaseUser(request, env) {
   return { user, idToken };
 }
 __name(lookupFirebaseUser, "lookupFirebaseUser");
+__name2(lookupFirebaseUser, "lookupFirebaseUser");
 async function verifyPriest(request, env) {
   const result = await lookupFirebaseUser(request, env);
   if (result && result.error)
@@ -161,10 +163,12 @@ async function verifyPriest(request, env) {
   return { ok: true, uid: result.user.localId };
 }
 __name(verifyPriest, "verifyPriest");
+__name2(verifyPriest, "verifyPriest");
 function firestoreFieldsToPlain(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, firestoreToPlain(value)]));
 }
 __name(firestoreFieldsToPlain, "firestoreFieldsToPlain");
+__name2(firestoreFieldsToPlain, "firestoreFieldsToPlain");
 function normalizeNotificationPreferences(value) {
   const source = value && typeof value === "object" ? value : {};
   return {
@@ -175,6 +179,7 @@ function normalizeNotificationPreferences(value) {
   };
 }
 __name(normalizeNotificationPreferences, "normalizeNotificationPreferences");
+__name2(normalizeNotificationPreferences, "normalizeNotificationPreferences");
 function notificationPreferenceEnabled(userPreferences, devicePreferences, category) {
   if (userPreferences && typeof userPreferences[category] === "boolean")
     return userPreferences[category];
@@ -183,6 +188,7 @@ function notificationPreferenceEnabled(userPreferences, devicePreferences, categ
   return category !== "parishLife";
 }
 __name(notificationPreferenceEnabled, "notificationPreferenceEnabled");
+__name2(notificationPreferenceEnabled, "notificationPreferenceEnabled");
 function notificationRecipientPreferenceEnabled(userPreferences, devices, category) {
   if (userPreferences && typeof userPreferences[category] === "boolean")
     return userPreferences[category];
@@ -192,6 +198,7 @@ function notificationRecipientPreferenceEnabled(userPreferences, devices, catego
   return category !== "parishLife";
 }
 __name(notificationRecipientPreferenceEnabled, "notificationRecipientPreferenceEnabled");
+__name2(notificationRecipientPreferenceEnabled, "notificationRecipientPreferenceEnabled");
 async function listParishionerAccounts(idToken, env) {
   const base = "https://firestore.googleapis.com/v1/projects/" + FIREBASE_PROJECT + "/databases/(default)/documents/users";
   const users = [];
@@ -228,6 +235,7 @@ async function listParishionerAccounts(idToken, env) {
   return { users };
 }
 __name(listParishionerAccounts, "listParishionerAccounts");
+__name2(listParishionerAccounts, "listParishionerAccounts");
 async function createNotificationInboxEntries(idToken, userIds, category, section, translations, data, env) {
   const uniqueUsers = [...new Set((userIds || []).filter(Boolean))];
   let created = 0, failed = 0;
@@ -271,6 +279,7 @@ async function createNotificationInboxEntries(idToken, userIds, category, sectio
   return { inboxCreated: created, inboxFailed: failed, badgeCounts };
 }
 __name(createNotificationInboxEntries, "createNotificationInboxEntries");
+__name2(createNotificationInboxEntries, "createNotificationInboxEntries");
 function base64UrlBytes(bytes) {
   let binary = "";
   for (const byte of bytes)
@@ -278,10 +287,12 @@ function base64UrlBytes(bytes) {
   return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 __name(base64UrlBytes, "base64UrlBytes");
+__name2(base64UrlBytes, "base64UrlBytes");
 function base64UrlText(value) {
   return base64UrlBytes(new TextEncoder().encode(value));
 }
 __name(base64UrlText, "base64UrlText");
+__name2(base64UrlText, "base64UrlText");
 async function getFcmAccessToken(env) {
   if (!env.FCM_SERVICE_ACCOUNT_JSON)
     throw new Error("FCM_SERVICE_ACCOUNT_JSON is not configured in Cloudflare.");
@@ -313,6 +324,7 @@ async function getFcmAccessToken(env) {
   return data.access_token;
 }
 __name(getFcmAccessToken, "getFcmAccessToken");
+__name2(getFcmAccessToken, "getFcmAccessToken");
 async function registerDevice(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error)
@@ -373,6 +385,7 @@ async function registerDevice(request, env, origin) {
   return json({ registered: true, platform, preferences }, 200, origin);
 }
 __name(registerDevice, "registerDevice");
+__name2(registerDevice, "registerDevice");
 async function getApnsProviderToken(env) {
   if (!env.APNS_TEAM_ID || !env.APNS_KEY_ID || !env.APNS_PRIVATE_KEY) {
     throw new Error("APNs credentials are not configured in Cloudflare.");
@@ -389,6 +402,7 @@ async function getApnsProviderToken(env) {
   return unsigned + "." + base64UrlBytes(new Uint8Array(signature));
 }
 __name(getApnsProviderToken, "getApnsProviderToken");
+__name2(getApnsProviderToken, "getApnsProviderToken");
 async function sendApnsNotification(deviceToken, notification, data, env, providerToken, badgeCount) {
   if (!env.APNS_BUNDLE_ID)
     throw new Error("APNS_BUNDLE_ID is not configured in Cloudflare.");
@@ -410,6 +424,7 @@ async function sendApnsNotification(deviceToken, notification, data, env, provid
     throw new Error("APNs rejected a notification (" + response.status + "): " + (await response.text()).slice(0, 200));
 }
 __name(sendApnsNotification, "sendApnsNotification");
+__name2(sendApnsNotification, "sendApnsNotification");
 async function deliverPushNotifications(devices, notificationForDevice, data, env, badgeCounts = {}) {
   let sent = 0, failed = 0, pendingApple = 0, fcmToken = null, apnsToken = null, deliveryError = "";
   for (const device of devices) {
@@ -459,6 +474,7 @@ async function deliverPushNotifications(devices, notificationForDevice, data, en
   return { sent, failed, pendingApple, ...deliveryError ? { deliveryError } : {} };
 }
 __name(deliverPushNotifications, "deliverPushNotifications");
+__name2(deliverPushNotifications, "deliverPushNotifications");
 async function notifyPrayerReply(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error)
@@ -523,6 +539,7 @@ async function notifyPrayerReply(request, env, origin) {
   return json({ ...delivery, ...inbox, eligibleRecipients: eligibleUserIds.length }, 200, origin);
 }
 __name(notifyPrayerReply, "notifyPrayerReply");
+__name2(notifyPrayerReply, "notifyPrayerReply");
 async function notifyContentUpdate(request, env, origin) {
   const auth = await lookupFirebaseUser(request, env);
   if (auth && auth.error)
@@ -560,7 +577,7 @@ async function notifyContentUpdate(request, env, origin) {
   const bodies = {
     announcements: { ar: "\u0646\u0634\u0631 \u0643\u0627\u0647\u0646 \u0627\u0644\u0631\u0639\u064A\u0629 \u0625\u0639\u0644\u0627\u0646\u0627\u064B \u062C\u062F\u064A\u062F\u0627\u064B.", en: "The parish priest has published a new announcement.", fr: "Le cur\xE9 a publi\xE9 une nouvelle annonce.", it: "Il parroco ha pubblicato un nuovo avviso." },
     parishLife: { ar: "\u0623\u064F\u0636\u064A\u0641\u062A \u0645\u0639\u0644\u0648\u0645\u0627\u062A \u0623\u0648 \u0646\u0634\u0627\u0637\u0627\u062A \u0623\u0648 \u0635\u0648\u0631 \u0623\u0648 \u0641\u064A\u062F\u064A\u0648\u0647\u0627\u062A \u062C\u062F\u064A\u062F\u0629 \u0625\u0644\u0649 \u062D\u064A\u0627\u0629 \u0627\u0644\u0631\u0639\u064A\u0629.", en: "New parish information, activities, photos or videos are available.", fr: "De nouvelles informations, activit\xE9s, photos ou vid\xE9os sont disponibles.", it: "Sono disponibili nuove informazioni, attivit\xE0, foto o video." },
-    massSchedule: { ar: "\u062A\u0645 \u062A\u062D\u062F\u064A\u062B \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0642\u062F\u0627\u062F\u064A\u0633 \u0648\u0627\u0644\u0623\u0646\u0634\u0637\u0629.", en: "The parish has updated its Mass schedule or activities.", fr: "La paroisse a mis \xE0 jour les horaires des Messes ou les activit\xE9s.", it: "La parrocchia ha aggiornato gli orari delle Messe o le attivit\xE0." }
+    massSchedule: { ar: "\u062A\u0645 \u062A\u062D\u062F\u064A\u062B \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u0642\u062F\u0627\u062F\u064A\u0633 \u0648\u0627\u0644\u0623\u0646\u0634\u0637\u0629.", en: "The parish has updated its Mass schedule or activities.", fr: "La paroisse a mis \xE0 jour les horaires des Messes ou les activit\xE9s.", it: "La parrocchia ha aggiornato gli orari delle Messe o le attivit\xE9." }
   };
   const queryUrl = new URL(base + ":runQuery");
   queryUrl.searchParams.set("key", env.FIREBASE_WEB_API_KEY);
@@ -632,6 +649,7 @@ async function notifyContentUpdate(request, env, origin) {
   return json({ ...delivery, ...inbox, registeredAccounts: accounts.length, registeredDevices: recipientDevices.length, eligibleDevices: devices.length }, 200, origin);
 }
 __name(notifyContentUpdate, "notifyContentUpdate");
+__name2(notifyContentUpdate, "notifyContentUpdate");
 function firestoreToPlain(value) {
   if (!value || typeof value !== "object")
     return value;
@@ -654,19 +672,13 @@ function firestoreToPlain(value) {
   return value;
 }
 __name(firestoreToPlain, "firestoreToPlain");
+__name2(firestoreToPlain, "firestoreToPlain");
 async function handleRequest(request, env) {
   const origin = request.headers.get("Origin") || "";
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers: cors(origin) });
   const url = new URL(request.url);
-  const isHeaderlessAndroidRequest =
-  (!origin || origin === "null" || origin === "file://") &&
-  request.method === "POST" && (
-    url.pathname === "/register-device" ||
-    url.pathname === "/notify-content" ||
-    url.pathname === "/notify-prayer-reply" ||
-    url.pathname === "/notification-badge"
-);
+  const isHeaderlessAndroidRequest = (!origin || origin === "null" || origin === "file://") && request.method === "POST" && (url.pathname === "/register-device" || url.pathname === "/notify-content" || url.pathname === "/notify-prayer-reply" || url.pathname === "/notification-badge");
   if (!ALLOWED_ORIGINS.has(origin) && !isHeaderlessAndroidRequest)
     return json({ error: "Forbidden origin." }, 403, origin);
   if (request.method !== "POST")
@@ -720,6 +732,7 @@ async function handleRequest(request, env) {
   return json({ error: "Not found" }, 404, origin);
 }
 __name(handleRequest, "handleRequest");
+__name2(handleRequest, "handleRequest");
 var cloudflare_worker_default = {
   async fetch(request, env) {
     try {
@@ -729,7 +742,7 @@ var cloudflare_worker_default = {
       const origin = request.headers.get("Origin") || "";
       return json({ error: "The request could not be completed. Please try again." }, 500, origin);
     }
-  },
+  }
 };
 export {
   NotificationBadgeCounter,
