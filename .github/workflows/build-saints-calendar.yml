@@ -54,7 +54,7 @@ jobs:
           ls -lh src/data/saints-calendar/
 
       - name: Save generated calendar files for both platforms
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: saints-calendar-three-year-bundle
           path: src/data/saints-calendar/*.json

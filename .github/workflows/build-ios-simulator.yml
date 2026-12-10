@@ -62,7 +62,7 @@ jobs:
             build
 
       - name: Upload iOS Simulator app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: notre-dame-du-secours-ios-simulator
           path: ios/NativeParishApp/build/DerivedData/Build/Products/Debug-iphonesimulator/Notre-Dame-du-Secours.app
