@@ -42,8 +42,13 @@ window.addEventListener("load", () => {
   async function loadLinks() {
     try {
       const cloud = await window.parishCms?.load("importantLinks");
-      if (cloud && Array.isArray(cloud.links)) linksPayload = cloud;
-      else {
+      if (cloud && Array.isArray(cloud.links)) {
+        linksPayload = cloud;
+      } else if (window.BUNDLED_IMPORTANT_LINKS && Array.isArray(window.BUNDLED_IMPORTANT_LINKS.links)) {
+        // Android loads the parish site from file://; use the script-bundled data
+        // instead of fetching a local JSON file, which WebView may block.
+        linksPayload = window.BUNDLED_IMPORTANT_LINKS;
+      } else {
         const response = await fetch("src/data/important-links.json", {cache:"no-store"});
         if (!response.ok) throw new Error("links unavailable");
         linksPayload = await response.json();
