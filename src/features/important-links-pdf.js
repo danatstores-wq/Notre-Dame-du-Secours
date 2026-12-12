@@ -50,6 +50,7 @@ window.addEventListener("load", () => {
       { id: "parish-website", title: { ar: "موقع الرعية", fr: "Site de la paroisse", it: "Sito della parrocchia", en: "Parish Website" }, urls: { ar: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/", fr: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/", it: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/", en: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/" }, order: 5, enabled: true }
     ]
   };
+  window.BUNDLED_IMPORTANT_LINKS = DEFAULT_IMPORTANT_LINKS;
 
   let linksPayload = null;
   async function loadLinks() {
@@ -65,7 +66,8 @@ window.addEventListener("load", () => {
       if (!Array.isArray(linksPayload.links)) linksPayload.links = [];
       return linksPayload;
     } catch (error) {
-      linksPayload = {version:1,languages:["ar","fr","it","en"],links:[]};
+      console.warn("Important Links cloud content unavailable; using bundled defaults.", error);
+      linksPayload = DEFAULT_IMPORTANT_LINKS;
       return linksPayload;
     }
   }
