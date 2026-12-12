@@ -4,7 +4,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 // worker.js
 var ALLOWED_ORIGINS = /* @__PURE__ */ new Set(["https://danatstores-wq.github.io", "null"]);
 var PROJECT_ID = "notre-dame-du-secours";
-var PRIEST_EMAIL = "notredamedusecours5@gmail.com";
+var PRIEST_EMAILS = new Set(["notredamedusecours5@gmail.com", "abikhair2020@gmail.com"]);
 var ROOT_COLLECTIONS = ["siteContent", "prayerRequests", "users"];
 var USER_SUBCOLLECTIONS = ["devices"];
 var PERMANENT_MEDIA_SECTIONS = /* @__PURE__ */ new Set(["prayer", "prayers", "prayerlibrary", "prayer-library", "library"]);
@@ -49,7 +49,7 @@ async function verifyPriest(request, env) {
   const result = await response.json().catch(() => ({}));
   const user = result.users?.[0];
   if (!response.ok || !user) throw new Error("Invalid or expired Firebase sign-in.");
-  if (user.email !== PRIEST_EMAIL || user.emailVerified !== true || user.disabled === true) {
+  if (!PRIEST_EMAILS.has(String(user.email || "").toLowerCase()) || user.emailVerified !== true || user.disabled === true) {
     throw new Error("Only the verified parish priest can manage media.");
   }
   return { token: match[1], user };
