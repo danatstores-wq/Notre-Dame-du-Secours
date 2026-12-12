@@ -2431,6 +2431,7 @@ async function loadCmsEditor(){
   let payload;
   if(snap.exists())payload=snap.data()?.payload;
   else if(key==="faithContent")payload=buildFaithContentDefaults();
+  else if(key==="importantLinks"&&window.BUNDLED_IMPORTANT_LINKS)payload=window.BUNDLED_IMPORTANT_LINKS;
   else{
    const fallback=await fetch("src/data/"+({massSchedule:"mass-schedule.json",announcements:"announcements.json",parishLife:"parish-life.json",prayers:"prayers.json",importantLinks:"important-links.json"}[key]));
    if(requestId!==cmsLoadSequence||selector.value!==key)return;
