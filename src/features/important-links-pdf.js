@@ -37,6 +37,19 @@ window.addEventListener("load", () => {
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const localized = (value, fallback="") => typeof value === "string" ? value : value?.[LANG()] || value?.en || fallback;
   const safeHttps = value => { try { const u = new URL(String(value||"")); return u.protocol === "https:" && !u.username && !u.password ? u.href : ""; } catch { return ""; } };
+  // Built-in defaults: this feature must work in Android's bundled file:// WebView
+  // even when fetching a local JSON asset is blocked.
+  const DEFAULT_IMPORTANT_LINKS = {
+    version: 1,
+    languages: ["ar", "fr", "it", "en"],
+    links: [
+      { id: "maronite-patriarchate", title: { ar: "البطريركية المارونية", fr: "Patriarcat maronite", it: "Patriarcato maronita", en: "Maronite Patriarchate" }, urls: { ar: "https://bkerki.org/", fr: "https://bkerki.org/", it: "https://bkerki.org/", en: "https://bkerki.org/" }, order: 1, enabled: true },
+      { id: "maronite-eparchies", title: { ar: "الأبرشية المارونية", fr: "Éparchie maronite", it: "Eparchia maronita", en: "Maronite Eparchy" }, urls: { ar: "https://bkerki.org/eparchy/", fr: "https://bkerki.org/eparchy/", it: "https://bkerki.org/eparchy/", en: "https://bkerki.org/eparchy/" }, order: 2, enabled: true },
+      { id: "vatican", title: { ar: "الكرسي الرسولي – الفاتيكان", fr: "Saint-Siège – Vatican", it: "Santa Sede – Vaticano", en: "Holy See – Vatican" }, urls: { ar: "https://www.vatican.va/content/vatican/ar.html", fr: "https://www.vatican.va/content/vatican/fr.html", it: "https://www.vatican.va/content/vatican/it.html", en: "https://www.vatican.va/content/vatican/en.html" }, order: 3, enabled: true },
+      { id: "catholic-news", title: { ar: "أخبار كاثوليكية", fr: "Actualités catholiques", it: "Notizie cattoliche", en: "Catholic News" }, urls: { ar: "https://www.vaticannews.va/ar.html", fr: "https://www.vaticannews.va/fr.html", it: "https://www.vaticannews.va/it.html", en: "https://www.vaticannews.va/en.html" }, order: 4, enabled: true },
+      { id: "parish-website", title: { ar: "موقع الرعية", fr: "Site de la paroisse", it: "Sito della parrocchia", en: "Parish Website" }, urls: { ar: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/", fr: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/", it: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/", en: "https://danatstores-wq.github.io/Notre-Dame-du-Secours/" }, order: 5, enabled: true }
+    ]
+  };
 
   let linksPayload = null;
   async function loadLinks() {
@@ -44,14 +57,10 @@ window.addEventListener("load", () => {
       const cloud = await window.parishCms?.load("importantLinks");
       if (cloud && Array.isArray(cloud.links)) {
         linksPayload = cloud;
-      } else if (window.BUNDLED_IMPORTANT_LINKS && Array.isArray(window.BUNDLED_IMPORTANT_LINKS.links)) {
-        // Android loads the parish site from file://; use the script-bundled data
-        // instead of fetching a local JSON file, which WebView may block.
-        linksPayload = window.BUNDLED_IMPORTANT_LINKS;
       } else {
-        const response = await fetch("src/data/important-links.json", {cache:"no-store"});
-        if (!response.ok) throw new Error("links unavailable");
-        linksPayload = await response.json();
+        // Always use in-code defaults before attempting a local JSON fetch.
+        // Android's file:// WebView can reject fetch() for bundled local files.
+        linksPayload = DEFAULT_IMPORTANT_LINKS;
       }
       if (!Array.isArray(linksPayload.links)) linksPayload.links = [];
       return linksPayload;
