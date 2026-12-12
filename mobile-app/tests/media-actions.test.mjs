@@ -199,7 +199,8 @@ test('R2 safe deletion scans every configured media-bearing Firestore collection
 });
 
 test('R2 safe deletion requires verified priest identity and fails closed on Firestore scan errors', () => {
-  assert.match(r2Worker, /user\.email !== PRIEST_EMAIL \|\| user\.emailVerified !== true \|\| user\.disabled === true/);
+  assert.match(r2Worker, /const PRIEST_EMAILS = new Set\(/);
+  assert.match(r2Worker, /!PRIEST_EMAILS\.has\(String\(user\.email \|\| ""\)\.toLowerCase\(\)\) \|\| user\.emailVerified !== true \|\| user\.disabled === true/);
   assert.match(r2Worker, /if \(!response\.ok\) throw new Error\("Could not complete the Firestore media-reference scan/);
   assert.match(r2Worker, /await env\.MEDIA_BUCKET\.delete\(key\)/);
   assert.match(r2Worker, /if \(await isReferenced\(key, token\)\)/);
