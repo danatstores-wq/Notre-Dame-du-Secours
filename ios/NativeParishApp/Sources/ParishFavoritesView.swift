@@ -9,6 +9,15 @@ struct ParishFavoritesView: View {
         values[language.rawValue] ?? values["en"] ?? values.values.first ?? ""
     }
 
+    private func favoriteSymbol(for kind: String) -> String {
+        switch kind {
+        case "rosary": return "hands.sparkles"
+        case "announcement": return "megaphone.fill"
+        case "parishLife": return "person.3.fill"
+        default: return "book.closed"
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -17,15 +26,15 @@ struct ParishFavoritesView: View {
                         Image(systemName: "star")
                             .font(.system(size: 38))
                             .foregroundStyle(ParishPalette.gold)
-                        Text(language == .arabic ? "لا توجد صلوات محفوظة بعد" :
-                             language == .french ? "Aucune prière enregistrée" :
-                             language == .italian ? "Nessuna preghiera salvata" :
-                             "No saved prayers yet")
+                        Text(language == .arabic ? "لا توجد عناصر محفوظة بعد" :
+                             language == .french ? "Aucun favori enregistré" :
+                             language == .italian ? "Nessun preferito salvato" :
+                             "No saved favorites yet")
                             .foregroundStyle(.white)
-                        Text(language == .arabic ? "افتح مكتبة الصلاة واضغط على النجمة لحفظ الصلاة هنا." :
-                             language == .french ? "Ouvrez la bibliothèque et touchez l’étoile pour enregistrer une prière ici." :
-                             language == .italian ? "Apri la biblioteca e tocca la stella per salvare qui una preghiera." :
-                             "Open the Prayer Library and tap the star to save a prayer here.")
+                        Text(language == .arabic ? "اضغط على النجمة في الصلاة أو الإعلان أو محتوى حياة الرعية لحفظه هنا." :
+                             language == .french ? "Touchez l’étoile d’une prière, d’une annonce ou d’un contenu paroissial pour l’enregistrer ici." :
+                             language == .italian ? "Tocca la stella su una preghiera, un avviso o un contenuto parrocchiale per salvarlo qui." :
+                             "Tap the star on a prayer, announcement, or Parish Life item to save it here.")
                             .font(.footnote)
                             .foregroundStyle(ParishPalette.muted)
                             .multilineTextAlignment(.center)
@@ -38,7 +47,7 @@ struct ParishFavoritesView: View {
                             Button { selected = prayer } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     HStack(spacing: 8) {
-                                        Image(systemName: prayer.kind == "rosary" ? "hands.sparkles" : "book.closed")
+                                        Image(systemName: favoriteSymbol(for: prayer.kind))
                                             .foregroundStyle(ParishPalette.gold)
                                         Text(value(prayer.title)).font(.headline).foregroundStyle(.white)
                                     }
