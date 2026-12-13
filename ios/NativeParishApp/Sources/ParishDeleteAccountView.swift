@@ -111,7 +111,7 @@ struct ParishDeleteAccountView: View {
         do {
             try await backend.deleteMyAccount(password: password)
             favoritesStore.clear()
-            await ParishLocalReminderStore.cancelAll()
+            await ParishLocalReminderStore.clearForAccountDeletion()
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
