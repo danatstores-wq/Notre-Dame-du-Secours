@@ -42,7 +42,7 @@ This is a source-level comparison. “Implemented” means the code and UI exist
 - The workflow generated the 1024×1024 App Store icon, compiled the app, and uploaded the 64.9 MB simulator artifact.
 - Simulator success does not verify iPhone behavior, push delivery, or App Store readiness.
 - iOS APNs signing/credentials, App Store metadata, and physical-device tests remain outstanding.
-- Favorites currently cover prayers; broader favorites parity is not implemented.
+- Favorites currently support saved prayers and individual Rosary mystery groups. Favorites for announcements, Mass schedule entries, and Parish Life items are not implemented yet.
 - Future Saints Calendar data must be approved and verified; do not fabricate calendar entries.
 
 ## Scope
