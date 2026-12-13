@@ -53,10 +53,15 @@ jobs:
             fi
           done
 
+      - name: Set up Ruby for Fastlane
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
       - name: Install XcodeGen and Fastlane
         run: |
           brew install xcodegen
-          sudo gem install fastlane --no-document
+          gem install fastlane --no-document
 
       - name: Prepare Firebase configuration
         working-directory: ios/NativeParishApp
@@ -81,8 +86,8 @@ jobs:
           CERT_PATH="$RUNNER_TEMP/distribution.p12"
           PROFILE_PATH="$RUNNER_TEMP/AppStore.mobileprovision"
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          printf '%s' "$CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
-          printf '%s' "$PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          printf '%s' "$CERTIFICATE_BASE64" | base64 -D > "$CERT_PATH"
+          printf '%s' "$PROFILE_BASE64" | base64 -D > "$PROFILE_PATH"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
