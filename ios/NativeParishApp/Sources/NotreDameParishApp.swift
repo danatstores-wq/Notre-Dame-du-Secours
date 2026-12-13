@@ -30,7 +30,7 @@ struct NotreDameParishApp: App {
                 .onChange(of: backend.isEmailVerified) { isVerified in
                     if isVerified {
                         // Verification can become true after the UID change callback;
-                        // observe it too so the cached token is not missed.
+                        // observe it too so the cached FCM token is not missed.
                         registerCachedPushTokenIfEligible()
                     }
                 }
@@ -39,8 +39,8 @@ struct NotreDameParishApp: App {
 
     private func registerCachedPushTokenIfEligible() {
         guard backend.userID != nil, backend.isEmailVerified,
-              let savedToken = UserDefaults.standard.string(forKey: "parish.apns.deviceToken"),
-              let tokenData = Data(base64Encoded: savedToken) else { return }
-        Task { await pushManager.register(deviceToken: tokenData) }
+              let savedToken = UserDefaults.standard.string(forKey: "parish.fcm.registrationToken"),
+              !savedToken.isEmpty else { return }
+        Task { await pushManager.register(fcmToken: savedToken) }
     }
 }
