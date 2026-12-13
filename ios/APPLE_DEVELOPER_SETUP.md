@@ -15,10 +15,11 @@ This guide prepares the existing native iOS target for a signed GitHub Actions a
 2. Open Certificates, Identifiers & Profiles → Identifiers → App IDs.
 3. Register an explicit App ID with bundle ID `com.notredamedusecours.parish`.
 4. Enable **Push Notifications** for this App ID and save.
-5. Create an **Apple Distribution** certificate. Keep the private key with the certificate; export the certificate and private key together as a password-protected `.p12`.
-6. Create an **App Store Connect** provisioning profile for this App ID using that Apple Distribution certificate. Download the profile.
-7. In App Store Connect, create the app record using the same bundle ID and the chosen primary language/name.
-8. In Users and Access → Integrations → App Store Connect API, create an API key with the minimum role needed to upload builds (App Manager is normally sufficient). Download the `.p8` key once and securely retain the Key ID, Issuer ID, and private key.
+5. Under Keys, create an APNs authentication key with the Apple Push Notifications service enabled. Download the `.p8` file once and record its Key ID and your Team ID. Keep this key private.
+6. Create an **Apple Distribution** certificate. Keep the private key with the certificate; export the certificate and private key together as a password-protected `.p12`.
+7. Create an **App Store Connect** provisioning profile for this App ID using that Apple Distribution certificate. Download the profile.
+8. In App Store Connect, create the app record using the same bundle ID and the chosen primary language/name.
+9. In Users and Access → Integrations → App Store Connect API, create an API key with the minimum role needed to upload builds (App Manager is normally sufficient). Download the `.p8` key once and securely retain the Key ID, Issuer ID, and private key.
 
 Do not paste certificates, private keys, passwords, or provisioning profiles into chat or commit them to the repository.
 
@@ -44,7 +45,11 @@ Base64 can be produced locally on Windows PowerShell without exposing the file c
 ```
 Copy each command's output directly into its corresponding GitHub secret. Do not put the output in a repository file.
 
-## 3. App Store Connect
+## 3. Firebase APNs connection
+
+In Firebase Console → Project settings → Cloud Messaging, open the iOS app configuration for bundle ID `com.notredamedusecours.parish` and upload the APNs authentication key `.p8`, entering its Key ID and Apple Team ID. This lets Firebase Cloud Messaging deliver iOS push notifications using APNs. Do not paste the key into the repository or chat. This is a Firebase Console configuration step; it does not require changing Firestore rules or Cloudflare Workers.
+
+## 4. App Store Connect
 
 - Confirm the app record's bundle ID exactly matches `com.notredamedusecours.parish`.
 - Complete agreements, tax/banking agreements, and any account-holder prompts in App Store Connect.
@@ -52,12 +57,12 @@ Copy each command's output directly into its corresponding GitHub secret. Do not
 - Complete export compliance when prompted.
 - Keep the app in TestFlight until the owner approves public submission.
 
-## 4. Release gates
+## 5. Release gates
 
 A signed upload must not be attempted until all eight secrets above exist, the App ID and provisioning profile are active, and the App Store Connect app record exists. The manual workflow is `.github/workflows/release-ios-testflight.yml`; it is restricted to `ios-appstore-prep`, creates a signed archive, exports an IPA, and uploads it to TestFlight. It does not run automatically. Start it from GitHub → Actions → Release Notre-Dame-du-Secours to TestFlight → Run workflow, selecting `ios-appstore-prep`. A GitHub Actions upload only proves that Apple accepted the binary for processing; it does not prove App Review approval.
 
 A physical iPhone/iPad test is still mandatory before public release. APNs must also be tested against the production environment and existing notification Worker. No Firebase or Cloudflare backend change is part of this guide.
 
-## 5. Privacy and eligibility
+## 6. Privacy and eligibility
 
 Prayer requests can contain sensitive religious information. Disclose the data accurately in App Privacy and ask Apple Developer Support for written guidance if there is uncertainty about whether an individual developer account is appropriate for an app operated by a parish. A parish authorization letter supports permission but does not guarantee Apple's acceptance.
