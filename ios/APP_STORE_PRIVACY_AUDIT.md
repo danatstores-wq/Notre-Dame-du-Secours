@@ -1,0 +1,59 @@
+# iOS App Store privacy and release audit
+
+Audit date: 13 December 2026  
+Branch: `ios-appstore-prep`  
+Bundle ID: `com.notredamedusecours.parish`
+
+This is an implementation audit, not legal advice, a completed App Store privacy label, or a statement of Apple approval. Recheck the final release build and all server-side behavior before submission.
+
+## Confirmed in the iOS source
+
+- Firebase Authentication uses email/password registration and email verification. The app stores the Firebase UID as the account identifier; the chosen display name is written to the Firebase Auth profile.
+- Registration is blocked unless the user checks the combined Terms of Use / Privacy Policy acknowledgment. The profile document records `policiesAcceptedAt` (server timestamp) and `policyAcceptanceMethod = in_app_registration`. It does not record a policy version or a separate consent choice.
+- Prayer requests are submitted with the account UID, email, display name, free-form message (maximum 5,000 characters), server timestamp, and status. Prayer text may reveal religious beliefs or other sensitive personal information.
+- Notification registration requests permission for alerts, sounds, and badges. The app sends the Firebase UID, APNs device token, platform, language, and notification preferences to the existing parish notification Worker. The app also reads a Firestore notification inbox.
+- Priest media uploads use the existing Cloudflare R2 Worker and a Firebase ID token. The native uploader checks the verified parish-priest email before upload. This client check is not a substitute for server-side authorization.
+- The app records optional priest voice notes. It saves downloaded parish media to Photos using add-only Photos authorization. No camera capture API or camera permission request was found in the audited Swift sources.
+- Firebase packages explicitly linked by the XcodeGen project are FirebaseCore, FirebaseAuth, and FirebaseFirestore. Firebase Analytics and Crashlytics are not explicitly linked in this project configuration. Recheck the resolved dependency graph and provider-side diagnostics before final App Privacy answers.
+- Personal reminders and favorites are stored locally on the device. The privacy and account-deletion pages disclose that these local items are not removed remotely by account deletion.
+- The iOS project currently declares iOS 16.0, iPhone and iPad support, and the Lifestyle category.
+
+## App Privacy declaration worksheet (verify before entering App Store Connect)
+
+| Data area | Source-level evidence | Review before declaration |
+|---|---|---|
+| Contact info | Email address used by Firebase Auth; included in prayer-request records | Confirm whether linked to the user and declare purposes accurately |
+| Identifiers | Firebase UID; APNs device token | Determine provider-side use and whether token is linked to account |
+| User content | Prayer-request free text and priest replies | Treat prayer content as potentially sensitive; explain pastoral access |
+| Other user content | Display name and account profile; administrator media is parish content | Confirm what data is collected from ordinary users versus parish administrators |
+| Usage / diagnostics | Firebase SDK and server/worker operations | Inspect Firebase console settings, Cloudflare logs, and any diagnostics enabled by providers |
+| Tracking / advertising | No ad SDK or tracking implementation found in the iOS project files audited | Confirm final resolved dependencies and no third-party tracking before answering |
+
+Do not mark a data type as “not collected” merely because the app source does not directly call an analytics API. Include third-party SDK and server-provider behavior where applicable.
+
+## Account deletion — remaining server verification
+
+The in-app deletion flow reauthenticates the account, deletes prayer-request documents queried by `userId`, deletes the user's Firestore notification inbox and `devices` subcollection, deletes the user profile, and then deletes the Firebase Authentication user. It does not delete public parish content.
+
+The public deletion page also promises removal of notification device registrations. The iOS client only shows deletion of `users/{uid}/devices`; verify whether the notification Worker stores any additional token/device records elsewhere and ensure those are removed too. Also verify the exact treatment of replies (currently stored on the prayer-request document), server logs, provider backups, and partial-failure recovery if Firebase account deletion fails after Firestore records are removed.
+
+Do not claim that all records are immediately erased from provider backups or logs unless the relevant provider retention behavior has been confirmed. Keep the stated 30-day target on the public deletion page only if the parish can operationally meet it.
+
+## Permission strings
+
+- Microphone: used only when an authorized priest records a voice note.
+- Photos: add-only access is used to save a downloaded image/video chosen by the user. No general photo-library read permission is needed by the audited save flow.
+- Notifications: requested at runtime and optional.
+- Camera: no camera usage was found in the audited Swift source set; do not add a camera permission string unless a camera feature is introduced.
+
+## App Review / enrollment gates
+
+- The parish privacy, terms, and account-deletion pages exist in four languages and include the parish contact email. Confirm the public Pages URLs load in a normal browser after the relevant website deployment.
+- Use the privacy-policy URL in the App Store privacy field. A support URL must be a working page that gives users a real support contact; the privacy page has a contact email, but a dedicated support/contact page is preferable.
+- Provide a reviewer account and realistic demo content that contains no real parishioner prayer requests.
+- The parish authorization letter may document permission to publish and operate the app, but it does not guarantee acceptance of an individual developer enrollment for an app handling sensitive religious information. Obtain written guidance from Apple Developer Support before submission.
+- Apple Developer membership is still needed for App Store Connect, final signing/provisioning, APNs credentials, TestFlight, and App Store submission.
+
+## Build validation
+
+The existing workflow builds the Simulator app. A separate unsigned generic iOS archive validation job has been added. It validates the Release configuration and archive process only; it is not installable, signed, TestFlight-ready, or an App Store upload.
