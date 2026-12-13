@@ -33,10 +33,10 @@ struct ParishFavoritesView: View {
                              language == .italian ? "Nessun preferito salvato" :
                              "No saved favorites yet")
                             .foregroundStyle(.white)
-                        Text(language == .arabic ? "اضغط على النجمة في الصلاة أو الإعلان أو محتوى حياة الرعية لحفظه هنا." :
-                             language == .french ? "Touchez l’étoile d’une prière, d’une annonce ou d’un contenu paroissial pour l’enregistrer ici." :
-                             language == .italian ? "Tocca la stella su una preghiera, un avviso o un contenuto parrocchiale per salvarlo qui." :
-                             "Tap the star on a prayer, announcement, or Parish Life item to save it here.")
+                        Text(language == .arabic ? "اضغط على النجمة في الصلاة أو القداس أو النشاط أو الإعلان أو محتوى حياة الرعية لحفظه هنا." :
+                             language == .french ? "Touchez l’étoile d’une prière, d’une messe, d’une activité, d’une annonce ou d’un contenu paroissial pour l’enregistrer ici." :
+                             language == .italian ? "Tocca la stella su una preghiera, una messa, un’attività, un avviso o un contenuto parrocchiale per salvarlo qui." :
+                             "Tap the star on a prayer, Mass, activity, announcement, or Parish Life item to save it here.")
                             .font(.footnote)
                             .foregroundStyle(ParishPalette.muted)
                             .multilineTextAlignment(.center)
