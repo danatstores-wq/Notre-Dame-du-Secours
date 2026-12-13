@@ -79,3 +79,11 @@ The existing workflow builds the Simulator app. A separate unsigned generic iOS 
 - If Firestore cannot remove the device record, an explicit sign-out is stopped and the user sees the error, so the app does not knowingly end the session while leaving that account's push registration behind. The automatic next-launch cleanup for a non-remembered session is best-effort because the app must still honor the session-only preference.
 - No Cloudflare Worker, Firebase production rule, Android, or website code was changed for this iOS-only correction.
 - Source-reviewed only; not built or tested on an Apple device.
+
+
+### Additional iOS notification lifecycle hardening
+
+- Cached APNs registration is retried when either the authenticated UID changes or email-verification state becomes true. This covers the case where Firebase publishes the UID before the refreshed verification state.
+- The app clears the displayed push-registration status when the signed-in UID becomes nil, preventing the previous account's registration status from remaining visible on the signed-out screen.
+- Source-reviewed the privacy permission strings against native usage: the app requests microphone access for priest voice-note recording and add-only Photos access only when a user explicitly saves a downloaded image/video to Photos. The configured usage-description keys match those operations. No camera capture API or camera permission request was found in the reviewed native source.
+- Source-reviewed only; no current-branch Xcode build or physical-device permission test has been run.
