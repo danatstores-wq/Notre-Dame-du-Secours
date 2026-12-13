@@ -15,6 +15,7 @@ struct ParishStructuredContentView: View {
     @State private var selectedTab = 0
     @State private var selectedMassID: String?
     @StateObject private var reminderStore = ParishLocalReminderStore()
+    @EnvironmentObject private var favoritesStore: ParishFavoritesStore
     @State private var reminderAlert = ""
     @State private var showReminderAlert = false
 
@@ -135,9 +136,13 @@ struct ParishStructuredContentView: View {
             } else {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(announcementTitle(item))
-                            .font(.headline)
-                            .foregroundStyle(gold)
+                        HStack(alignment: .top) {
+                            Text(announcementTitle(item))
+                                .font(.headline)
+                                .foregroundStyle(gold)
+                            Spacer(minLength: 8)
+                            favoriteButton(for: announcementFavorite(item))
+                        }
                         Text(announcementBody(item))
                             .font(.body)
                             .lineSpacing(5)
@@ -180,9 +185,13 @@ struct ParishStructuredContentView: View {
             } else {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     VStack(alignment: .leading, spacing: 9) {
-                        Text(itemText(item, keys: ["title", "name"]))
-                            .font(.headline)
-                            .foregroundStyle(gold)
+                        HStack(alignment: .top) {
+                            Text(itemText(item, keys: ["title", "name"]))
+                                .font(.headline)
+                                .foregroundStyle(gold)
+                            Spacer(minLength: 8)
+                            favoriteButton(for: parishLifeFavorite(item, collection: key))
+                        }
                         let description = itemText(item, keys: ["description"])
                         if !description.isEmpty {
                             Text(description).foregroundStyle(.white).lineSpacing(4)
@@ -443,6 +452,62 @@ struct ParishStructuredContentView: View {
         }
     }
 
+    private func favoriteButton(for favorite: ParishFavoritePrayer) -> some View {
+        let isSaved = favoritesStore.contains(favorite.id)
+        return Button { favoritesStore.toggle(favorite) } label: {
+            Image(systemName: isSaved ? "star.fill" : "star")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(gold)
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(localized(isSaved ? "Remove from favorites" : "Add to favorites",
+            ar: isSaved ? "إزالة من المفضلة" : "إضافة إلى المفضلة",
+            fr: isSaved ? "Retirer des favoris" : "Ajouter aux favoris",
+            it: isSaved ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti"))
+    }
+
+    private func announcementFavorite(_ item: [String: Any]) -> ParishFavoritePrayer {
+        let titles = localizedValues(item, keys: ["title"])
+        let bodies = localizedValues(item, keys: ["body"])
+        let stableID = (item["id"] as? String) ?? (item["announcementId"] as? String)
+            ?? ((item["date"] as? String ?? "") + "|" + titles.keys.sorted().map { titles[$0] ?? "" }.joined(separator: "|"))
+        return ParishFavoritePrayer(id: "announcement|" + stableID, title: titles, text: bodies,
+            categoryTitle: categoryNames("Announcements", ar: "الإعلانات", fr: "Annonces", it: "Avvisi"), kind: "announcement")
+    }
+
+    private func parishLifeFavorite(_ item: [String: Any], collection: String) -> ParishFavoritePrayer {
+        let titles = localizedValues(item, keys: ["title", "name"])
+        let descriptions = localizedValues(item, keys: ["description"])
+        let stableID = (item["id"] as? String) ?? (item["eventId"] as? String) ?? (item["activityId"] as? String)
+            ?? (((item["date"] as? String) ?? (item["startDate"] as? String) ?? "") + "|" + titles.keys.sorted().map { titles[$0] ?? "" }.joined(separator: "|"))
+        let category: [String: String]
+        switch collection {
+        case "groups": category = categoryNames("Groups", ar: "المجموعات", fr: "Groupes", it: "Gruppi")
+        case "activities": category = categoryNames("Activities", ar: "النشاطات", fr: "Activités", it: "Attività")
+        case "galleries": category = categoryNames("Photos", ar: "الصور", fr: "Photos", it: "Foto")
+        default: category = categoryNames("Videos", ar: "الفيديوهات", fr: "Vidéos", it: "Video")
+        }
+        return ParishFavoritePrayer(id: "parishLife|" + collection + "|" + stableID, title: titles, text: descriptions,
+            categoryTitle: category, kind: "parishLife")
+    }
+
+    private func localizedValues(_ item: [String: Any], keys: [String]) -> [String: String] {
+        var result: [String: String] = [:]
+        for code in ["ar", "en", "fr", "it"] {
+            for key in keys {
+                if let value = item[key + code.uppercased()] as? String, !value.isEmpty { result[code] = value; break }
+                if let values = item[key] as? [String: Any], let value = values[code] as? String, !value.isEmpty { result[code] = value; break }
+                if let value = item[key] as? String, !value.isEmpty { result[code] = value; break }
+            }
+        }
+        return result
+    }
+
+    private func categoryNames(_ en: String, ar: String, fr: String, it: String) -> [String: String] {
+        ["en": en, "ar": ar, "fr": fr, "it": it]
+    }
     private func itemText(_ item: [String: Any], keys: [String]) -> String {
         for key in keys {
             let upper = languageCode.uppercased()
