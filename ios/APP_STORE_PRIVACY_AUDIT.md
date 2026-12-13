@@ -24,6 +24,8 @@ The current source now exposes the active Firebase UID to the SwiftUI layer. Acc
 
 Registration now signs out the newly created account if profile setup, Firestore profile creation, or verification-email delivery fails. This prevents an incompletely configured or unverified account from remaining active in the app. A Firebase Auth account may still have been created before a later registration step fails; verify the account in Firebase Authentication and provide a recovery path for the user rather than assuming the Auth account was rolled back.
 
+The profile sign-in screen now offers a “Resend verification email” action. It asks the user to re-enter their email and password, signs in only long enough to reload the Firebase user and send a fresh verification message, and then signs out again. If the address is already verified, the app reports that instead. This also provides a recovery path when Firebase Auth account creation succeeded but a later profile or verification-email step failed. It does not delete an incomplete Auth account; account cleanup for abandoned registrations remains an administrator/support operation.
+
 These changes are source-reviewed only. They have not been built or tested on a simulator or physical device.
 
 ## App Privacy declaration worksheet (verify before entering App Store Connect)
