@@ -52,7 +52,7 @@ Prayer requests may contain information revealing religious beliefs. Apple may s
 
 ## Scope and safety
 
-- Last verified branch head at this status update: pending final source audit verification.
+- Latest source audit (13 December 2026): GitHub comparison confirmed `ios-appstore-prep` is ahead of `main` with no commits behind. Functional source checks were performed after the latest favorites changes; no build was run.
 - All current work is isolated to `ios-appstore-prep`.
 - Do not merge into `main`, deploy Pages, alter Android, change Firebase production configuration/rules, or modify either Cloudflare Worker without explicit approval.
 - The old `ios-preparation` branch is diverged from `main`; do not merge it blindly.
