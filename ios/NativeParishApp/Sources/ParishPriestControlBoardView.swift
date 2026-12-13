@@ -259,7 +259,7 @@ struct ParishMassScheduleAdminView: View {
     }
 
     private func addMass() {
-        var item: [String: Any] = [
+        let item: [String: Any] = [
             "id": "mass-\(UUID().uuidString)",
             "date": dateKey,
             "time": "09:00",
