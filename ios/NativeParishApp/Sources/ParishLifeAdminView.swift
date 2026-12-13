@@ -27,10 +27,10 @@ struct ParishLifeAdminView: View {
     private var key: String { keys[tab] }
     private var words: [String: String] {
         switch language {
-        case .arabic: return ["title":"إدارة حياة الرعية","groups":"المجموعات","activities":"النشاطات","galleries":"معرض الصور","videos":"الفيديوهات","add":"إضافة عنصر","name":"العنوان","description":"الوصف","date":"التاريخ","image":"رابط الصورة","video":"رابط الفيديو","voice":"رابط الملاحظة الصوتية","save":"حفظ التغييرات","delete":"حذف","loading":"جارٍ التحميل…","saved":"تم حفظ المحتوى.","empty":"لا توجد عناصر في هذا القسم.","hint":"اختر الصور والفيديوهات والتسجيلات لرفعها عبر خدمة الوسائط الحالية.","uploadImages":"رفع الصور","uploadVideo":"رفع فيديو","uploadVoice":"رفع ملاحظة صوتية","recordVoice":"تسجيل ملاحظة صوتية","stopUploadVoice":"إيقاف التسجيل ورفعه","microphonePermission":"يجب السماح باستخدام الميكروفون لتسجيل الملاحظة الصوتية.","uploading":"جارٍ رفع الوسائط…","uploaded":"تم رفع الوسائط بنجاح."]
-        case .french: return ["title":"Gérer la vie paroissiale","groups":"Groupes","activities":"Activités","galleries":"Galeries photos","videos":"Vidéos","add":"Ajouter un élément","name":"Titre","description":"Description","date":"Date","image":"URL de l’image","video":"URL de la vidéo","voice":"URL du message vocal","save":"Enregistrer","delete":"Supprimer","loading":"Chargement…","saved":"Contenu enregistré.","empty":"Aucun élément dans cette rubrique.","hint":"Sélectionnez des photos, vidéos ou notes vocales à téléverser.","uploadImages":"Téléverser des photos","uploadVideo":"Téléverser une vidéo","uploadVoice":"Téléverser une note vocale","recordVoice":"Enregistrer une note vocale","stopUploadVoice":"Arrêter et téléverser","microphonePermission":"L’accès au microphone est nécessaire pour enregistrer une note vocale.","uploading":"Téléversement des médias…","uploaded":"Médias téléversés."]
-        case .italian: return ["title":"Gestisci la vita parrocchiale","groups":"Gruppi","activities":"Attività","galleries":"Gallerie fotografiche","videos":"Video","add":"Aggiungi elemento","name":"Titolo","description":"Descrizione","date":"Data","image":"URL immagine","video":"URL video","voice":"URL messaggio vocale","save":"Salva modifiche","delete":"Elimina","loading":"Caricamento…","saved":"Contenuto salvato.","empty":"Nessun elemento in questa sezione.","hint":"Seleziona foto, video o note vocali da caricare.","uploadImages":"Carica foto","uploadVideo":"Carica video","uploadVoice":"Carica nota vocale","recordVoice":"Registra una nota vocale","stopUploadVoice":"Ferma e carica","microphonePermission":"È necessario consentire l’accesso al microfono per registrare una nota vocale.","uploading":"Caricamento media…","uploaded":"Media caricati."]
-        case .english: return ["title":"Manage Parish Life","groups":"Groups","activities":"Activities","galleries":"Photo Galleries","videos":"Videos","add":"Add item","name":"Title","description":"Description","date":"Date","image":"Image URL","video":"Video URL","voice":"Voice note URL","save":"Save changes","delete":"Delete","loading":"Loading…","saved":"Parish Life content saved.","empty":"No items in this section.","hint":"Choose photos, videos, or voice notes to upload through the existing media service.","uploadImages":"Upload photos","uploadVideo":"Upload video","uploadVoice":"Upload voice note","recordVoice":"Record voice note","stopUploadVoice":"Stop and upload","microphonePermission":"Microphone permission is required to record a voice note.","uploading":"Uploading media…","uploaded":"Media uploaded successfully."]
+        case .arabic: return ["title":"إدارة حياة الرعية","groups":"المجموعات","activities":"النشاطات","galleries":"معرض الصور","videos":"الفيديوهات","add":"إضافة عنصر","name":"العنوان","description":"الوصف","date":"التاريخ","image":"رابط الصورة","video":"رابط الفيديو","voice":"رابط الملاحظة الصوتية","save":"حفظ التغييرات","delete":"حذف","loading":"جارٍ التحميل…","saved":"تم حفظ المحتوى.","empty":"لا توجد عناصر في هذا القسم.","hint":"اختر الصور والفيديوهات والتسجيلات لرفعها عبر خدمة الوسائط الحالية.","uploadImages":"رفع الصور","uploadVideo":"رفع فيديو","uploadVoice":"رفع ملاحظة صوتية","uploadPDF":"إرفاق ملف PDF","recordVoice":"تسجيل ملاحظة صوتية","stopUploadVoice":"إيقاف التسجيل ورفعه","microphonePermission":"يجب السماح باستخدام الميكروفون لتسجيل الملاحظة الصوتية.","uploading":"جارٍ رفع الوسائط…","uploaded":"تم رفع الوسائط بنجاح."]
+        case .french: return ["title":"Gérer la vie paroissiale","groups":"Groupes","activities":"Activités","galleries":"Galeries photos","videos":"Vidéos","add":"Ajouter un élément","name":"Titre","description":"Description","date":"Date","image":"URL de l’image","video":"URL de la vidéo","voice":"URL du message vocal","save":"Enregistrer","delete":"Supprimer","loading":"Chargement…","saved":"Contenu enregistré.","empty":"Aucun élément dans cette rubrique.","hint":"Sélectionnez des photos, vidéos ou notes vocales à téléverser.","uploadImages":"Téléverser des photos","uploadVideo":"Téléverser une vidéo","uploadVoice":"Téléverser une note vocale","uploadPDF":"Joindre un fichier PDF","recordVoice":"Enregistrer une note vocale","stopUploadVoice":"Arrêter et téléverser","microphonePermission":"L’accès au microphone est nécessaire pour enregistrer une note vocale.","uploading":"Téléversement des médias…","uploaded":"Médias téléversés."]
+        case .italian: return ["title":"Gestisci la vita parrocchiale","groups":"Gruppi","activities":"Attività","galleries":"Gallerie fotografiche","videos":"Video","add":"Aggiungi elemento","name":"Titolo","description":"Descrizione","date":"Data","image":"URL immagine","video":"URL video","voice":"URL messaggio vocale","save":"Salva modifiche","delete":"Elimina","loading":"Caricamento…","saved":"Contenuto salvato.","empty":"Nessun elemento in questa sezione.","hint":"Seleziona foto, video o note vocali da caricare.","uploadImages":"Carica foto","uploadVideo":"Carica video","uploadVoice":"Carica nota vocale","uploadPDF":"Allega file PDF","recordVoice":"Registra una nota vocale","stopUploadVoice":"Ferma e carica","microphonePermission":"È necessario consentire l’accesso al microfono per registrare una nota vocale.","uploading":"Caricamento media…","uploaded":"Media caricati."]
+        case .english: return ["title":"Manage Parish Life","groups":"Groups","activities":"Activities","galleries":"Photo Galleries","videos":"Videos","add":"Add item","name":"Title","description":"Description","date":"Date","image":"Image URL","video":"Video URL","voice":"Voice note URL","save":"Save changes","delete":"Delete","loading":"Loading…","saved":"Parish Life content saved.","empty":"No items in this section.","hint":"Choose photos, videos, or voice notes to upload through the existing media service.","uploadImages":"Upload photos","uploadVideo":"Upload video","uploadVoice":"Upload voice note","uploadPDF":"Attach PDF","recordVoice":"Record voice note","stopUploadVoice":"Stop and upload","microphonePermission":"Microphone permission is required to record a voice note.","uploading":"Uploading media…","uploaded":"Media uploaded successfully."]
         }
     }
 
@@ -90,6 +90,9 @@ struct ParishLifeAdminView: View {
                             }.disabled(uploadingMedia)
                             TextField(words["video"] ?? "Video URL", text: field(index, "videoURL"))
                         }
+                        Button { beginMediaImport(.pdf, item: items[index]) } label: {
+                            Label(words["uploadPDF"] ?? "Attach PDF", systemImage: "doc.badge.plus")
+                        }.disabled(uploadingMedia)
                         Button(role: .destructive) {
                             items.remove(at: index)
                             if selectedID == items[safe: index]?["id"] as? String { selectedID = nil }
@@ -151,7 +154,8 @@ struct ParishLifeAdminView: View {
             for url in urls {
                 let hasAccess = url.startAccessingSecurityScopedResource()
                 defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
-                let metadata = try await ParishMediaUploader.uploadParishMedia(fileURL: url, kind: mediaImportTarget.uploadKind)
+                let uploadSection = mediaImportTarget == .pdf ? "parish-life" : "parish"
+                let metadata = try await ParishMediaUploader.uploadParishMedia(fileURL: url, kind: mediaImportTarget.uploadKind, section: uploadSection)
                 guard let currentIndex = items.firstIndex(where: { ($0["id"] as? String) == itemID }) else {
                     throw ParishBackendError.invalidSiteContent
                 }
@@ -172,6 +176,10 @@ struct ParishLifeAdminView: View {
                         var newItem: [String: Any] = ["id":"parish-videos-\(UUID().uuidString)", "title":["ar":url.deletingPathExtension().lastPathComponent,"fr":url.deletingPathExtension().lastPathComponent,"it":url.deletingPathExtension().lastPathComponent,"en":url.deletingPathExtension().lastPathComponent], "description":["ar":"","fr":"","it":"","en":""], "video":metadata, "videoURL":metadata["url"] as? String ?? ""]
                         items.append(newItem)
                     }
+                case .pdf:
+                    var documents = items[currentIndex]["documents"] as? [[String: Any]] ?? []
+                    documents.append(metadata)
+                    items[currentIndex]["documents"] = documents
                 case .audio:
                     var voiceNotes = items[currentIndex]["voiceNotes"] as? [[String: Any]] ?? []
                     if let legacy = items[currentIndex]["voiceNote"] as? [String: Any], voiceNotes.isEmpty { voiceNotes.append(legacy) }
@@ -363,12 +371,14 @@ private enum ParishLifeImportTarget: Equatable {
     case images
     case video
     case audio
+    case pdf
 
     var allowedTypes: [UTType] {
         switch self {
         case .images: return [.image]
         case .video: return [.movie, .video]
         case .audio: return [.audio]
+        case .pdf: return [.pdf]
         }
     }
 
@@ -377,6 +387,7 @@ private enum ParishLifeImportTarget: Equatable {
         case .images: return .image
         case .video: return .video
         case .audio: return .audio
+        case .pdf: return .pdf
         }
     }
 }
