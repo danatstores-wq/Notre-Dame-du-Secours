@@ -17,7 +17,7 @@ Base branch: `main` (production; unchanged)
 - Native SwiftUI application; iOS 16 deployment target; bundle ID `com.notredamedusecours.parish`; XcodeGen project; GitHub Actions macOS simulator workflow. No Expo/EAS.
 - Arabic, English, French, and Italian UI; Arabic RTL.
 - Firebase email/password sign-in, email verification, password reset, sign-out, priest-only controls, and registration UI with privacy/terms acceptance.
-- Account deletion UI and backend flow. User-owned prayer requests, notification history, registered devices, and profile are deleted; shared parish content is retained.
+- Account deletion UI and backend flow, with an explicit localized confirmation step before the irreversible action. User-owned prayer requests, notification history, registered devices, and profile are deleted; shared parish content is retained.
 - Four bundled Catholic Bible datasets (73 books per language) for offline reading.
 - Guided Rosary, bundled audio, prayer library, favorites for prayers, Rosary mysteries, announcements, Masses, activities, and Parish Life, with saved text snapshots and a displayed-language fallback, Mass schedule, calendar, local reminders, announcements, Parish Life, Saints Calendar (2026–2028 bundled), Light a Candle, Discover Our Faith, and Our Church.
 - Native notification inbox, preferences, device-registration flow, routing, and badge handling. Live APNs delivery is not yet configured/verified.
