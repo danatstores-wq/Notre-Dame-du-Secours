@@ -353,9 +353,11 @@ struct ParishStructuredContentView: View {
         let category = kind == "mass"
             ? categoryNames("Mass Schedule", ar: "مواعيد القداديس", fr: "Horaires des messes", it: "Orari delle messe")
             : categoryNames("Parish Activities", ar: "نشاطات الرعية", fr: "Activités paroissiales", it: "Attività parrocchiali")
+        var titles = localizedValues(item, keys: ["title", "label", "name"])
+        if titles.isEmpty, !title.isEmpty { titles[languageCode] = title }
         return ParishFavoritePrayer(
             id: kind + "|" + stableID + "|" + selectedDateKey + "|" + time,
-            title: localizedValues(item, keys: ["title", "label", "name"]),
+            title: titles,
             text: textByLanguage,
             categoryTitle: category,
             kind: kind
@@ -497,8 +499,16 @@ struct ParishStructuredContentView: View {
     }
 
     private func announcementFavorite(_ item: [String: Any]) -> ParishFavoritePrayer {
-        let titles = localizedValues(item, keys: ["title"])
+        var titles = localizedValues(item, keys: ["title"])
+        if titles.isEmpty {
+            let displayedTitle = announcementTitle(item)
+            if !displayedTitle.isEmpty { titles[languageCode] = displayedTitle }
+        }
         var bodies = localizedValues(item, keys: ["body"])
+        if bodies.isEmpty {
+            let displayedBody = announcementBody(item)
+            if !displayedBody.isEmpty { bodies[languageCode] = displayedBody }
+        }
         if bodies.values.allSatisfy({ $0.isEmpty }), let date = item["date"] as? String, !date.isEmpty {
             bodies = ["ar": date, "en": date, "fr": date, "it": date]
         }
@@ -509,8 +519,16 @@ struct ParishStructuredContentView: View {
     }
 
     private func parishLifeFavorite(_ item: [String: Any], collection: String) -> ParishFavoritePrayer {
-        let titles = localizedValues(item, keys: ["title", "name"])
+        var titles = localizedValues(item, keys: ["title", "name"])
+        if titles.isEmpty {
+            let displayedTitle = itemText(item, keys: ["title", "name"])
+            if !displayedTitle.isEmpty { titles[languageCode] = displayedTitle }
+        }
         var descriptions = localizedValues(item, keys: ["description"])
+        if descriptions.isEmpty {
+            let displayedDescription = itemText(item, keys: ["description"])
+            if !displayedDescription.isEmpty { descriptions[languageCode] = displayedDescription }
+        }
         if descriptions.values.allSatisfy({ $0.isEmpty }) {
             let date = (item["date"] as? String) ?? (item["startDate"] as? String) ?? ""
             if !date.isEmpty { descriptions = ["ar": date, "en": date, "fr": date, "it": date] }
