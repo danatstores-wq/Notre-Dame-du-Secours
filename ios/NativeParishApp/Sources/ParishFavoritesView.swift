@@ -14,6 +14,8 @@ struct ParishFavoritesView: View {
         case "rosary": return "hands.sparkles"
         case "announcement": return "megaphone.fill"
         case "parishLife": return "person.3.fill"
+        case "mass": return "calendar"
+        case "activity": return "figure.2"
         default: return "book.closed"
         }
     }
