@@ -10,6 +10,9 @@ Base branch: `main` (production; unchanged)
 - Run #351: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49100265755
 - The workflow generated the opaque 1024×1024 App Store icon, compiled the native SwiftUI app, and uploaded the simulator artifact (`notre-dame-du-secours-ios-simulator`, 64.9 MB; expires 2026-12-27).
 - Simulator compilation is not a signed iPhone archive, physical-device test, APNs test, TestFlight build, or App Store approval.
+- A later CI run (#49109530871) also passed both the iOS Simulator build and unsigned iOS archive validation for commit `fb711d2b18f7af5bfb3264c7bd62131c671c36cd`. Its logs confirmed the app privacy manifest and bundled Firebase SDK privacy manifests were copied into the build products and validated in the app/archive.
+- Subsequent source commits add Xcode-generated launch-screen configuration and remove several Swift concurrency / unused-variable warnings. Those newest commits still need a fresh CI run; the earlier green run does not validate them.
+- The successful run still reported an XcodeGen unknown-key warning and Swift concurrency warnings in the audio delegate methods. The delegate methods have since been changed to hop back to the main actor; verify the warning is gone in the next CI run. The XcodeGen warning remains to be investigated.
 - Later source changes on `ios-appstore-prep` have not been compiled; the successful run above applies only to its recorded commit.
 
 ## Implemented native functionality
