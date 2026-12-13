@@ -45,6 +45,11 @@ final class ParishPushManager: ObservableObject {
         statusMessage = "Apple push registration failed: \(error.localizedDescription)"
     }
 
+    func resetForSignedOut() {
+        isRegistered = false
+        statusMessage = ""
+    }
+
     func register(deviceToken: Data) async {
         // APNs may issue a token before sign-in. Retain it locally so the
         // signed-in user can complete registration later from Notification Settings.
