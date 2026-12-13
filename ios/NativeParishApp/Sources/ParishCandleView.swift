@@ -37,12 +37,16 @@ private final class ParishCandleAudioPlayer: NSObject, ObservableObject, AVAudio
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        finish(error: flag ? nil : ParishCandleError.playbackFailed)
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor [weak self] in
+            self?.finish(error: flag ? nil : ParishCandleError.playbackFailed)
+        }
     }
 
-    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
-        finish(error: error ?? ParishCandleError.playbackFailed)
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        Task { @MainActor [weak self] in
+            self?.finish(error: error ?? ParishCandleError.playbackFailed)
+        }
     }
 
     private func finish(error: Error?) {
