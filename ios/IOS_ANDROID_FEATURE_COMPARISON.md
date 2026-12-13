@@ -16,7 +16,7 @@ This is a source-level comparison. “Implemented” means the code and UI exist
 | Mass schedule | Live schedule and date overrides | Native schedule and calendar screens |
 | Reminders | Native Android local reminder bridge | Native iOS local notifications |
 | Announcements | Multilingual content and voice media | Native list, multilingual content, voice playback, PDF attachments |
-| Prayer library | Categories, search, favorites, copy/share | Categories, search, prayer and Rosary-mystery favorites, copy/share |
+| Prayer library | Categories, search, favorites, copy/share | Categories, search, favorites for prayers, Rosary mysteries, Masses, activities, announcements, and Parish Life, copy/share |
 | Prayer requests | Verified-email submission and priest moderation | Verified-email submission, personal replies, priest moderation |
 | Parish Life | Groups, activities, galleries, videos, voice notes | Native groups, activities, galleries, videos, voice notes, PDF attachments |
 | Media | Existing R2 media service used by website/app | Existing R2 migration endpoint; file-based multipart upload |
@@ -42,7 +42,7 @@ This is a source-level comparison. “Implemented” means the code and UI exist
 - The workflow generated the 1024×1024 App Store icon, compiled the app, and uploaded the 64.9 MB simulator artifact.
 - Simulator success does not verify iPhone behavior, push delivery, or App Store readiness.
 - iOS APNs signing/credentials, App Store metadata, and physical-device tests remain outstanding.
-- Favorites currently support saved prayers and individual Rosary mystery groups. Favorites for announcements, Mass schedule entries, and Parish Life items are not implemented yet.
+- Favorites store snapshots of prayers, Rosary mystery groups, announcements, Masses, scheduled activities, and Parish Life items. Saved text remains readable if the original published item is later edited or removed; attached media itself is not copied into Favorites.
 - Future Saints Calendar data must be approved and verified; do not fabricate calendar entries.
 
 ## Scope
