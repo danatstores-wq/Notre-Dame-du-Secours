@@ -498,7 +498,10 @@ struct ParishStructuredContentView: View {
 
     private func announcementFavorite(_ item: [String: Any]) -> ParishFavoritePrayer {
         let titles = localizedValues(item, keys: ["title"])
-        let bodies = localizedValues(item, keys: ["body"])
+        var bodies = localizedValues(item, keys: ["body"])
+        if bodies.values.allSatisfy({ $0.isEmpty }), let date = item["date"] as? String, !date.isEmpty {
+            bodies = ["ar": date, "en": date, "fr": date, "it": date]
+        }
         let stableID = (item["id"] as? String) ?? (item["announcementId"] as? String)
             ?? ((item["date"] as? String ?? "") + "|" + titles.keys.sorted().map { titles[$0] ?? "" }.joined(separator: "|"))
         return ParishFavoritePrayer(id: "announcement|" + stableID, title: titles, text: bodies,
@@ -507,7 +510,11 @@ struct ParishStructuredContentView: View {
 
     private func parishLifeFavorite(_ item: [String: Any], collection: String) -> ParishFavoritePrayer {
         let titles = localizedValues(item, keys: ["title", "name"])
-        let descriptions = localizedValues(item, keys: ["description"])
+        var descriptions = localizedValues(item, keys: ["description"])
+        if descriptions.values.allSatisfy({ $0.isEmpty }) {
+            let date = (item["date"] as? String) ?? (item["startDate"] as? String) ?? ""
+            if !date.isEmpty { descriptions = ["ar": date, "en": date, "fr": date, "it": date] }
+        }
         let stableID = (item["id"] as? String) ?? (item["eventId"] as? String) ?? (item["activityId"] as? String)
             ?? (((item["date"] as? String) ?? (item["startDate"] as? String) ?? "") + "|" + titles.keys.sorted().map { titles[$0] ?? "" }.joined(separator: "|"))
         let category: [String: String]
