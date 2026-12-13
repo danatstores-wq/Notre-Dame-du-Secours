@@ -28,8 +28,13 @@ final class ParishPushManager: ObservableObject {
                 statusMessage = "Notification permission was not granted."
                 return
             }
-            UIApplication.shared.registerForRemoteNotifications()
-            statusMessage = "Notification permission granted. Registering this iPhone…"
+            if let savedToken = UserDefaults.standard.string(forKey: "parish.apns.deviceToken"),
+               let tokenData = Data(base64Encoded: savedToken) {
+                await register(deviceToken: tokenData)
+            } else {
+                UIApplication.shared.registerForRemoteNotifications()
+                statusMessage = "Notification permission granted. Registering this iPhone…"
+            }
         } catch {
             statusMessage = error.localizedDescription
         }
@@ -41,6 +46,9 @@ final class ParishPushManager: ObservableObject {
     }
 
     func register(deviceToken: Data) async {
+        // APNs may issue a token before sign-in. Retain it locally so the
+        // signed-in user can complete registration later from Notification Settings.
+        UserDefaults.standard.set(deviceToken.base64EncodedString(), forKey: "parish.apns.deviceToken")
         guard let user = Auth.auth().currentUser else {
             statusMessage = "Sign in to register this device for notifications."
             return
@@ -111,6 +119,7 @@ final class ParishAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        UserDefaults.standard.set(deviceToken.base64EncodedString(), forKey: "parish.apns.deviceToken")
         Task { @MainActor in
             await Self.pushManager?.register(deviceToken: deviceToken)
         }
