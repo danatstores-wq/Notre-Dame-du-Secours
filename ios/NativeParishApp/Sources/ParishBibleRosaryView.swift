@@ -320,12 +320,16 @@ private final class RosaryAudioPlayer: NSObject, ObservableObject, AVAudioPlayer
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        finish(error: flag ? nil : RosaryPlaybackError.failed)
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor [weak self] in
+            self?.finish(error: flag ? nil : RosaryPlaybackError.failed)
+        }
     }
 
-    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
-        finish(error: error ?? RosaryPlaybackError.failed)
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        Task { @MainActor [weak self] in
+            self?.finish(error: error ?? RosaryPlaybackError.failed)
+        }
     }
 
     private func startProgressTimer() {
