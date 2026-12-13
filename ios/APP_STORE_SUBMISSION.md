@@ -2,7 +2,7 @@
 
 Working branch: `ios-appstore-prep`  
 Bundle ID: `com.notredamedusecours.parish`  
-Verified simulator source commit: `939f6610c31fc8f96d59625c4550c185ae94aaf0`
+Previously build-validated source commit: `939f6610c31fc8f96d59625c4550c185ae94aaf0` (this predates later source corrections; the current branch has intentionally not been rebuilt)
 
 This is a preparation worksheet, not a claim that the app is approved or ready to submit. Confirm all text, translations, links, privacy answers, and legal authorization before entering them in App Store Connect.
 
@@ -97,8 +97,8 @@ Reviewed on 2026-12-13 from the current iOS source (not from assumptions about t
 - The registration checkbox blocks account creation unless accepted. The native registration now records a Firestore server timestamp (`policiesAcceptedAt`) and the method (`in_app_registration`) on the user's profile. The checkbox covers acceptance of the Terms of Use and acknowledgment of the Privacy Policy together; it does not separately record two independent choices or a document version. The profile is removed by the in-app account deletion flow. This is an audit record of the user's action, not a substitute for any separate consent that applicable law may require.
 - Prayer requests are stored in Firestore with the user's UID, email, display name, free-form message (up to 5,000 characters), server timestamp, and status. This is the clearest sensitive-data category: prayer text can disclose religious beliefs and other personal information.
 - When notifications are enabled, the app sends the APNs device token, Firebase UID, platform, language, and notification preferences to the existing notification Worker. Firestore also stores notification inbox/read state and device records.
-- The native media uploader currently restricts uploads to the verified priest account `notredamedusecours5@gmail.com`; ordinary parishioner accounts cannot use this uploader. It sends the media file and metadata to the existing Cloudflare R2 upload endpoint. Confirm this remains true across every media upload entry point and backend authorization.
-- Account deletion reauthenticates with the current password, deletes prayer-request records matching the UID, notification inbox records, device records, the Firestore profile, and then the Firebase Authentication account. Shared parish content is intentionally retained. This is the in-app deletion path; verify the external deletion request process and actual retention behavior match the published policy.
+- The native media uploader currently allows the two verified priest emails `notredamedusecours5@gmail.com` and `abikhair2020@gmail.com`; ordinary parishioner accounts cannot use this uploader. The second address was added for Google Play review access and should be reviewed before public iOS release; if it is no longer needed, remove it consistently from the iOS allowlist and the corresponding backend/Worker authorization configuration. The uploader sends media and metadata to the configured Cloudflare R2 endpoint. Confirm the allowlist and server-side authorization agree across every media upload entry point.
+- Account deletion reauthenticates with the current password, deletes prayer-request records matching the UID, notification inbox records, device records, the Firestore profile, and then the Firebase Authentication account. Shared parish content is intentionally retained. This is the in-app deletion path; verify the external deletion request process and actual retention behavior match the published policy. After the remote deletion succeeds, the app also clears locally stored favorites and cancels/removes personal reminders. If remote deletion fails or is partial, this local cleanup is not run, so the user can retry. Device-level notification preference choices and the locally cached APNs token are retained as device settings/registration material; verify that behavior against the published policy.
 - The XcodeGen package list includes FirebaseCore, FirebaseAuth, and FirebaseFirestore. No FirebaseAnalytics product is explicitly linked in the project configuration. Do not declare “no diagnostics collected” until SDK defaults and backend logs are checked.
 - The native source does not request advertising tracking permission and the configured package list shows no advertising SDK. Confirm the final dependency graph before answering Apple's tracking questions.
 
@@ -120,6 +120,7 @@ Prayer requests can reveal religious beliefs, which Apple treats as sensitive in
 
 ## Signing and release gate
 
+- Current branch source corrections after the previously validated commit are not build-verified; builds remain paused until the owner has Apple Developer membership and requests them.
 - Apple Developer Program membership and App Store Connect access: pending.
 - App ID / bundle ID registration: pending.
 - Signing certificate and provisioning profile: pending.
