@@ -50,7 +50,7 @@ struct ParishPrayerLibraryView: View {
 
     var body: some View {
         Group {
-            if let decoded {
+            if decoded != nil {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         searchField
