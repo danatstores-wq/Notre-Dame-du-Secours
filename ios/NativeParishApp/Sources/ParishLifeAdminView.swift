@@ -151,7 +151,7 @@ struct ParishLifeAdminView: View {
             for url in urls {
                 let hasAccess = url.startAccessingSecurityScopedResource()
                 defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
-                let metadata = try await ParishImageKitUploader.uploadParishMedia(fileURL: url, kind: mediaImportTarget.uploadKind)
+                let metadata = try await ParishMediaUploader.uploadParishMedia(fileURL: url, kind: mediaImportTarget.uploadKind)
                 guard let currentIndex = items.firstIndex(where: { ($0["id"] as? String) == itemID }) else {
                     throw ParishBackendError.invalidSiteContent
                 }
@@ -256,7 +256,7 @@ struct ParishLifeAdminView: View {
             try? FileManager.default.removeItem(at: fileURL)
         }
         do {
-            let metadata = try await ParishImageKitUploader.uploadParishMedia(fileURL: fileURL, kind: .audio)
+            let metadata = try await ParishMediaUploader.uploadParishMedia(fileURL: fileURL, kind: .audio)
             guard let currentIndex = items.firstIndex(where: { ($0["id"] as? String) == itemID }) else {
                 throw ParishBackendError.invalidSiteContent
             }
