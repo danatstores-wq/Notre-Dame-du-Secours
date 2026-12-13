@@ -18,6 +18,14 @@ This is an implementation audit, not legal advice, a completed App Store privacy
 - Personal reminders and favorites are stored locally on the device. After the server-side account deletion completes successfully, the iOS deletion flow clears the in-memory and persisted favorites, cancels pending personal-reminder notifications, and clears the reminder store. If server-side deletion fails or is only partially completed, local cleanup is not run, allowing the user to retry. These local items are not part of the remote Firestore deletion.
 - The iOS project currently declares iOS 16.0, iPhone and iPad support, and the Lifestyle category.
 
+## Authentication lifecycle and account switching
+
+The current source now exposes the active Firebase UID to the SwiftUI layer. Account-scoped section loading is keyed to that UID, clears its previous content before reloading, and ignores any in-flight result that returns after the signed-in UID changes. This prevents an already-open prayer-request screen from displaying a previous account's response after account switching. The notification inbox listener also checks that its callback still belongs to the active UID before publishing results, preventing a queued callback from the previous account overwriting the new inbox.
+
+Registration now signs out the newly created account if profile setup, Firestore profile creation, or verification-email delivery fails. This prevents an incompletely configured or unverified account from remaining active in the app. A Firebase Auth account may still have been created before a later registration step fails; verify the account in Firebase Authentication and provide a recovery path for the user rather than assuming the Auth account was rolled back.
+
+These changes are source-reviewed only. They have not been built or tested on a simulator or physical device.
+
 ## App Privacy declaration worksheet (verify before entering App Store Connect)
 
 | Data area | Source-level evidence | Review before declaration |
