@@ -49,6 +49,10 @@ jobs:
         working-directory: ios/NativeParishApp
         run: xcodegen generate
 
+      - name: Prepare opaque 1024 App Store icon
+        working-directory: ios/NativeParishApp
+        run: swift Scripts/prepare-app-icon.swift ../../assets/Icon.png Assets.xcassets/AppIcon.appiconset/AppIcon.png
+
       - name: Build iOS Simulator app
         working-directory: ios/NativeParishApp
         run: |
