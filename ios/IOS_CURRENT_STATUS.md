@@ -52,7 +52,7 @@ Prayer requests may contain information revealing religious beliefs. Apple may s
 
 ## Scope and safety
 
-- Last verified branch head at this status update: `2af85a06c2ece794193465de31d038380088c563` (64 commits ahead of `main`, 0 behind).
+- Last verified branch head at this status update: `49a573a1f5606e00c9f9170bb369de6a4f69cc84` (66 commits ahead of `main`, 0 behind).
 - All current work is isolated to `ios-appstore-prep`.
 - Do not merge into `main`, deploy Pages, alter Android, change Firebase production configuration/rules, or modify either Cloudflare Worker without explicit approval.
 - The old `ios-preparation` branch is diverged from `main`; do not merge it blindly.
