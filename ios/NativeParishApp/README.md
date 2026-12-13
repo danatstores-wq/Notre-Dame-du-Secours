@@ -47,6 +47,10 @@ A separate native SwiftUI application. It does not replace the parish website or
 - The workflow generated the 1024×1024 App Store icon, compiled the app, and uploaded the 64.9 MB simulator artifact.
 - Simulator build does not create a signed iPhone archive or verify physical-device behavior, APNs, TestFlight, or App Store approval.
 
+## Signed TestFlight pipeline
+
+A separate manual/tag-triggered release workflow is available at `.github/workflows/release-ios-testflight.yml`. It requires the Apple Developer signing assets, App Store Connect API key, and Firebase plist stored as GitHub Actions secrets. See `ios/APPLE_DEVELOPER_SETUP.md`. It has not been run and does not upload anything automatically.
+
 ## App Store readiness still required
 
 - The AppIcon asset catalog is configured; CI generates an opaque 1024×1024 PNG from the existing parish `assets/Icon.png`.
