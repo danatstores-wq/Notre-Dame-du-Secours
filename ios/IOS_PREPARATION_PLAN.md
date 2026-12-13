@@ -22,8 +22,8 @@ Recent iOS-only work adds:
 
 - Workflow: `.github/workflows/build-ios-simulator.yml`.
 - Runs on GitHub Actions macOS/Xcode and generates the Xcode project with XcodeGen.
-- Current workflow produces an unsigned iOS Simulator app only.
-- It does not produce a signed iPhone IPA/archive or TestFlight upload.
+- `.github/workflows/build-ios-simulator.yml` produces an unsigned iOS Simulator app and validates an unsigned generic iOS archive.
+- `.github/workflows/release-ios-testflight.yml` is a separate manual/tag-triggered workflow that signs an iPhone archive and uploads the IPA to TestFlight after required Apple/GitHub credentials are configured. It is restricted to commits contained in `ios-appstore-prep`; no release has been triggered.
 - Run #351 passed on commit `939f6610c31fc8f96d59625c4550c185ae94aaf0`: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49100265755
 - It generated the 1024×1024 App Store icon, compiled the app, and uploaded the 64.9 MB simulator artifact.
 
@@ -34,8 +34,8 @@ Recent iOS-only work adds:
 3. Set final `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` when the release version is agreed.
 4. Review privacy policy/terms wording and public support/privacy URLs. Registration has a consent UI; ensure it uses the parish-approved final policy.
 5. Prepare App Store listing: screenshots from real app screens, description, keywords, category, age-rating answers, privacy disclosures, support URL, privacy URL, review notes, and reviewer access instructions.
-6. Follow `ios/APPLE_DEVELOPER_SETUP.md` to register the bundle ID `com.notredamedusecours.parish`, enable Push Notifications, create the distribution certificate and App Store provisioning profile, create the App Store Connect app record/API key, and configure protected GitHub secrets.
-7. Build a signed iPhone archive and distribute through TestFlight.
+6. Follow `ios/APPLE_DEVELOPER_SETUP.md` to register the bundle ID `com.notredamedusecours.parish`, enable Push Notifications, create the APNs key and upload it to Firebase, create the distribution certificate and App Store provisioning profile, create the App Store Connect app record/API key, and configure protected GitHub secrets.
+7. Trigger the signed TestFlight workflow only after all credentials and portal setup are complete.
 8. Test on physical iPhone/iPad, including authentication, all languages/RTL, offline Bible, audio, local reminders, prayer requests, priest-only functions, media upload/download/share, microphone, APNs, and lifecycle behavior.
 9. Address App Review feedback and submit only after the owner approves.
 
