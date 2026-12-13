@@ -1,0 +1,63 @@
+# Apple Developer and TestFlight Setup
+
+This guide prepares the existing native iOS target for a signed GitHub Actions archive and TestFlight upload. It does not change the Android app, website, Firebase production configuration, or Cloudflare Workers.
+
+## Fixed app identity
+
+- Bundle ID: `com.notredamedusecours.parish`
+- Xcode target/scheme: `NotreDameParish`
+- App display name: `Notre-Dame-du-Secours`
+- Minimum iOS: 16.0
+
+## 1. Apple Developer portal
+
+1. Sign in to [Apple Developer](https://developer.apple.com/account/).
+2. Open Certificates, Identifiers & Profiles → Identifiers → App IDs.
+3. Register an explicit App ID with bundle ID `com.notredamedusecours.parish`.
+4. Enable **Push Notifications** for this App ID and save.
+5. Create an **Apple Distribution** certificate. Keep the private key with the certificate; export the certificate and private key together as a password-protected `.p12`.
+6. Create an **App Store Connect** provisioning profile for this App ID using that Apple Distribution certificate. Download the profile.
+7. In App Store Connect, create the app record using the same bundle ID and the chosen primary language/name.
+8. In Users and Access → Integrations → App Store Connect API, create an API key with the minimum role needed to upload builds (App Manager is normally sufficient). Download the `.p8` key once and securely retain the Key ID, Issuer ID, and private key.
+
+Do not paste certificates, private keys, passwords, or provisioning profiles into chat or commit them to the repository.
+
+## 2. GitHub Actions secrets
+
+Add these repository Actions secrets in Settings → Secrets and variables → Actions:
+
+| Secret | Value |
+|---|---|
+| `IOS_GOOGLE_SERVICE_INFO_PLIST` | Full contents of the parish iOS Firebase `GoogleService-Info.plist` |
+| `APPLE_TEAM_ID` | 10-character Apple Developer Team ID |
+| `APPLE_DISTRIBUTION_CERTIFICATE_P12_BASE64` | Base64-encoded password-protected distribution `.p12` |
+| `APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD` | Password used when exporting the `.p12` |
+| `APPLE_APP_STORE_PROFILE_BASE64` | Base64-encoded App Store provisioning profile |
+| `APP_STORE_CONNECT_KEY_ID` | App Store Connect API Key ID |
+| `APP_STORE_CONNECT_ISSUER_ID` | App Store Connect API Issuer ID |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | Full contents of the downloaded `.p8` private key |
+
+Base64 can be produced locally on Windows PowerShell without exposing the file contents:
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\distribution.p12"))
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\AppStore.mobileprovision"))
+```
+Copy each command's output directly into its corresponding GitHub secret. Do not put the output in a repository file.
+
+## 3. App Store Connect
+
+- Confirm the app record's bundle ID exactly matches `com.notredamedusecours.parish`.
+- Complete agreements, tax/banking agreements, and any account-holder prompts in App Store Connect.
+- Create the app record before attempting a TestFlight upload.
+- Complete export compliance when prompted.
+- Keep the app in TestFlight until the owner approves public submission.
+
+## 4. Release gates
+
+A signed upload must not be attempted until all eight secrets above exist, the App ID and provisioning profile are active, and the App Store Connect app record exists. A GitHub Actions upload only proves that Apple accepted the binary for processing; it does not prove App Review approval.
+
+A physical iPhone/iPad test is still mandatory before public release. APNs must also be tested against the production environment and existing notification Worker. No Firebase or Cloudflare backend change is part of this guide.
+
+## 5. Privacy and eligibility
+
+Prayer requests can contain sensitive religious information. Disclose the data accurately in App Privacy and ask Apple Developer Support for written guidance if there is uncertainty about whether an individual developer account is appropriate for an app operated by a parish. A parish authorization letter supports permission but does not guarantee Apple's acceptance.
