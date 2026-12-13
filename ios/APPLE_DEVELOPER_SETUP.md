@@ -63,9 +63,20 @@ Base64 can be produced locally on Windows PowerShell without exposing the file c
 ```
 Copy each command's output directly into its corresponding GitHub secret. Do not put the output in a repository file.
 
-## 3. Firebase APNs connection
+## 3. Configure direct APNs delivery on the existing Cloudflare notification Worker
 
-In Firebase Console → Project settings → Cloud Messaging, open the iOS app configuration for bundle ID `com.notredamedusecours.parish` and upload the APNs authentication key `.p8`, entering its Key ID and Apple Team ID. This lets Firebase Cloud Messaging deliver iOS push notifications using APNs. Do not paste the key into the repository or chat. This is a Firebase Console configuration step; it does not require changing Firestore rules or Cloudflare Workers.
+The current parish notification Worker sends Android notifications through Firebase Cloud Messaging, but sends iOS notifications directly to Apple APNs using the raw APNs device token registered by the iOS app. For this architecture, the APNs authentication key must be configured on the existing notification Worker; uploading it to Firebase Cloud Messaging is not what enables this direct APNs path.
+
+In the Cloudflare dashboard, open the existing notification Worker (`notre-dame-du-secours-api`) and add these encrypted Worker secrets/variables without changing its code or deploying a new version:
+
+| Worker secret / variable | Value |
+|---|---|
+| `APNS_TEAM_ID` | Apple Developer Team ID |
+| `APNS_KEY_ID` | Key ID for the APNs `.p8` key |
+| `APNS_PRIVATE_KEY` | Full private-key contents of the APNs `.p8` file, including PEM header/footer if present |
+| `APNS_BUNDLE_ID` | `com.notredamedusecours.parish` |
+
+Keep the `.p8` private key out of GitHub source, ordinary variables, chat, and public files. The Worker implementation uses Apple's production APNs endpoint, which is appropriate for TestFlight/App Store distribution builds. A development-signed debug build may use sandbox APNs tokens and is not expected to work against that production endpoint. Do not change Firestore rules or the Worker code as part of this iOS-only preparation.
 
 ## 4. App Store Connect
 
