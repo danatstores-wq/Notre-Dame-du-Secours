@@ -134,6 +134,7 @@ final class ParishLocalReminderStore: ObservableObject {
         await cancelAll()
         UserDefaults.standard.removeObject(forKey: "parish.notificationPreferences")
         UserDefaults.standard.removeObject(forKey: "parish.apns.deviceToken")
+        UserDefaults.standard.removeObject(forKey: "parish.fcm.registrationToken")
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 
