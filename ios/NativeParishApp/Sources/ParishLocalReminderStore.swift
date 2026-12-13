@@ -124,9 +124,16 @@ final class ParishLocalReminderStore: ObservableObject {
             withIdentifiers: delivered.map(\.request.identifier).filter { $0.hasPrefix(prefix) }
         )
         UserDefaults.standard.removeObject(forKey: "parish.personalReminders.v1")
-        // These are local account preferences, not shared device configuration.
-        UserDefaults.standard.removeObject(forKey: "parish.notificationPreferences")
         NotificationCenter.default.post(name: .parishPersonalRemindersCleared, object: nil)
+    }
+
+    /// Clears all locally retained notification state after the account itself is deleted.
+    /// This is intentionally separate from cancelAll(), which is also used when a user
+    /// disables only personal reminders and must not erase their other notification choices.
+    static func clearForAccountDeletion() async {
+        await cancelAll()
+        UserDefaults.standard.removeObject(forKey: "parish.notificationPreferences")
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 
     private func load() {
