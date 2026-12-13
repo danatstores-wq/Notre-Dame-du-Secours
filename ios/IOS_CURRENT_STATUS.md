@@ -20,10 +20,10 @@ Base branch: `main` (production; unchanged)
 - Native SwiftUI application; iOS 16 deployment target; bundle ID `com.notredamedusecours.parish`; XcodeGen project; GitHub Actions macOS simulator workflow and a new manual, branch-restricted signed TestFlight release workflow. No Expo/EAS.
 - Arabic, English, French, and Italian UI; Arabic RTL.
 - Firebase email/password sign-in, email verification, password reset, sign-out, priest-only controls, and registration UI with privacy/terms acceptance.
-- Account deletion UI and backend flow, with an explicit localized confirmation step before the irreversible action. User-owned prayer requests, notification history, registered devices, and profile are deleted; local favorites, pending personal reminders, all delivered app notifications, reminder records, cached notification preferences, and the locally cached APNs token are cleared after successful remote deletion. Shared parish content is retained.
+- Account deletion UI and backend flow, with an explicit localized confirmation step before the irreversible action. User-owned prayer requests, notification history, registered devices, and profile are deleted; local favorites, pending personal reminders, all delivered app notifications, reminder records, cached notification preferences, and the locally cached APNs device token are cleared after successful remote deletion. Shared parish content is retained.
 - Four bundled Catholic Bible datasets (73 books per language) for offline reading.
 - Guided Rosary, bundled audio, prayer library, favorites for prayers, Rosary mysteries, announcements, Masses, activities, and Parish Life, with saved text snapshots and a displayed-language fallback, Mass schedule, calendar, local reminders, announcements, Parish Life, Saints Calendar (2026–2028 bundled), Light a Candle, Discover Our Faith, and Our Church.
-- Native notification inbox, preferences, device-registration flow, routing, and badge handling. Live APNs delivery is not yet configured/verified.
+- Native notification inbox, preferences, direct APNs device-token registration, routing, and badge handling. The existing notification Worker sends iOS notifications directly through APNs; live APNs delivery is not yet configured/verified.
 - Priest controls for Mass schedule, announcements, Parish Life, prayer library/faith content, and prayer requests.
 - Native media upload, playback, download/share/save, and voice recording support.
 - PDF attachments can be uploaded for Announcements and Parish Life and are displayed as HTTPS links.
@@ -43,7 +43,7 @@ Base branch: `main` (production; unchanged)
 
 1. The iOS target now uses an `AppIcon` asset catalog. CI generates its opaque 1024×1024 PNG from the existing parish `assets/Icon.png` using Core Graphics; no replacement artwork was invented.
 2. `project.yml` version values must still be confirmed for the first release before archiving.
-3. Apple Developer enrollment is now reported complete. App ID registration, App Store Connect app record, distribution certificate, provisioning profile, APNs key, and protected GitHub signing secrets still need to be configured. Setup instructions and the manual TestFlight workflow are in `ios/APPLE_DEVELOPER_SETUP.md` and `.github/workflows/release-ios-testflight.yml`.
+3. Apple Developer enrollment is now reported complete. App ID registration, App Store Connect app record, distribution certificate, provisioning profile, APNs key, APNs credentials on the existing Cloudflare notification Worker, and protected GitHub signing secrets still need to be configured. Setup instructions and the manual TestFlight workflow are in `ios/APPLE_DEVELOPER_SETUP.md` and `.github/workflows/release-ios-testflight.yml`.
 4. Push Notifications capability and APNs key/team/key IDs must be configured and verified for the native bundle ID. The notification Worker has not been changed.
 5. Physical iPhone/iPad testing is still required for authentication, all languages/RTL, offline Bible, audio, reminders, prayer requests, priest controls, media upload/download/share, microphone, notifications, and background/foreground behavior.
 6. App Store screenshots, metadata, age-rating answers, privacy disclosures, support/privacy URLs, review notes, and reviewer access instructions remain to be prepared.
