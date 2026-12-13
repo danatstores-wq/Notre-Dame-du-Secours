@@ -19,7 +19,7 @@ Base branch: `main` (production; unchanged)
 - Firebase email/password sign-in, email verification, password reset, sign-out, priest-only controls, and registration UI with privacy/terms acceptance.
 - Account deletion UI and backend flow. User-owned prayer requests, notification history, registered devices, and profile are deleted; shared parish content is retained.
 - Four bundled Catholic Bible datasets (73 books per language) for offline reading.
-- Guided Rosary, bundled audio, prayer library, prayer favorites, Mass schedule, calendar, local reminders, announcements, Parish Life, Saints Calendar (2026–2028 bundled), Light a Candle, Discover Our Faith, and Our Church.
+- Guided Rosary, bundled audio, prayer library, prayer and Rosary-mystery favorites, Mass schedule, calendar, local reminders, announcements, Parish Life, Saints Calendar (2026–2028 bundled), Light a Candle, Discover Our Faith, and Our Church.
 - Native notification inbox, preferences, device-registration flow, routing, and badge handling. Live APNs delivery is not yet configured/verified.
 - Priest controls for Mass schedule, announcements, Parish Life, prayer library/faith content, and prayer requests.
 - Native media upload, playback, download/share/save, and voice recording support.
