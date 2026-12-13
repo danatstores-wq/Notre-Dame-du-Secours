@@ -44,7 +44,7 @@ enum ParishMediaUploader {
     private static func upload(fileURL: URL, kind: ParishMediaKind, section: String, expiryDate: String?) async throws -> [String: Any] {
         guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
         try await user.reload()
-        guard user.email?.lowercased() == "notredamedusecours5@gmail.com", user.isEmailVerified else {
+        guard ParishAccess.isVerifiedPriest(email: user.email, emailVerified: user.isEmailVerified) else {
             throw ParishBackendError.priestAccessRequired
         }
         let attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)
