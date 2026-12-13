@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - ios-appstore-prep
   workflow_dispatch:
 
 concurrency:
