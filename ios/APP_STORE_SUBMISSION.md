@@ -70,9 +70,10 @@ Have fluent speakers review religious terminology; do not publish unreviewed mac
 
 ## URLs and contact details
 
-- Privacy Policy: https://danatstores-wq.github.io/privacy.html
-- Terms: https://danatstores-wq.github.io/terms.html
-- Account deletion information: https://danatstores-wq.github.io/delete-account.html
+- Privacy Policy: https://danatstores-wq.github.io/Notre-Dame-du-Secours/privacy.html
+- Terms: https://danatstores-wq.github.io/Notre-Dame-du-Secours/terms.html
+- Account deletion information: https://danatstores-wq.github.io/Notre-Dame-du-Secours/delete-account.html
+- These project-site paths match the URLs currently embedded in the native registration UI. The files exist in the production repository's `main` branch; confirm the published Pages URLs load successfully before submission.
 - Support URL: **NOT CONFIRMED**. Apple requires a support page with actual contact information. Do not substitute a guessed URL.
 - Confirm that the public policy and terms match the final native app and actual backend practices.
 
@@ -88,6 +89,20 @@ Have fluent speakers review religious terminology; do not publish unreviewed mac
 - App Review notes: explain registration, verified-email flow, priest-only controls, prayer-request moderation, and a safe way to test with synthetic/demo content. Do not expose real parishioners' private prayer requests.
 - Reviewer account: create only when needed and enter credentials in App Store Connect review-information fields, not this repository.
 
+## Source-level privacy audit — current native implementation
+
+Reviewed on 2026-12-13 from the current iOS source (not from assumptions about the web/Android app):
+
+- Registration collects a display name and email address through Firebase Authentication. The app stores a Firebase user UID as the account identifier, plus language and notification preferences in the user's Firestore profile.
+- The registration checkbox blocks account creation unless accepted, but the current native code does **not** persist a consent timestamp, policy version, or separate terms/privacy acceptance record in Firestore. Consider adding a minimal acceptance record before release if the parish needs auditable consent history.
+- Prayer requests are stored in Firestore with the user's UID, email, display name, free-form message (up to 5,000 characters), server timestamp, and status. This is the clearest sensitive-data category: prayer text can disclose religious beliefs and other personal information.
+- When notifications are enabled, the app sends the APNs device token, Firebase UID, platform, language, and notification preferences to the existing notification Worker. Firestore also stores notification inbox/read state and device records.
+- The native media uploader currently restricts uploads to the verified priest account `notredamedusecours5@gmail.com`; ordinary parishioner accounts cannot use this uploader. It sends the media file and metadata to the existing Cloudflare R2 upload endpoint. Confirm this remains true across every media upload entry point and backend authorization.
+- Account deletion reauthenticates with the current password, deletes prayer-request records matching the UID, notification inbox records, device records, the Firestore profile, and then the Firebase Authentication account. Shared parish content is intentionally retained. This is the in-app deletion path; verify the external deletion request process and actual retention behavior match the published policy.
+- The XcodeGen package list includes FirebaseCore, FirebaseAuth, and FirebaseFirestore. No FirebaseAnalytics product is explicitly linked in the project configuration. Do not declare “no diagnostics collected” until SDK defaults and backend logs are checked.
+- The native source does not request advertising tracking permission and the configured package list shows no advertising SDK. Confirm the final dependency graph before answering Apple's tracking questions.
+
+The published policy says the parish is responsible for processing, describes prayer requests and notification tokens, identifies Firebase and Cloudflare processing, and states that Firebase Analytics is not currently initialized. Reconcile the policy with the actual retention/deletion process and verify every claim before submission.
 ## Privacy questionnaire — implementation-based review required
 
 Do not fill App Privacy answers by copying the policy or assuming Firebase implies a particular label. Verify app source, Firebase configuration/SDK behavior, Cloudflare media handling, and notification registration.
