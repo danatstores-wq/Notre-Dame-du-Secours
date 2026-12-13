@@ -37,7 +37,11 @@ struct ParishFavoritesView: View {
                         ForEach(favorites.prayers) { prayer in
                             Button { selected = prayer } label: {
                                 VStack(alignment: .leading, spacing: 5) {
-                                    Text(value(prayer.title)).font(.headline).foregroundStyle(.white)
+                                    HStack(spacing: 8) {
+                                        Image(systemName: prayer.kind == "rosary" ? "hands.sparkles" : "book.closed")
+                                            .foregroundStyle(ParishPalette.gold)
+                                        Text(value(prayer.title)).font(.headline).foregroundStyle(.white)
+                                    }
                                     Text(value(prayer.categoryTitle)).font(.caption).foregroundStyle(ParishPalette.muted)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
