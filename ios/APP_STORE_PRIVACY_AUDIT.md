@@ -69,3 +69,13 @@ Do not claim that all records are immediately erased from provider backups or lo
 ## Build validation
 
 The existing workflow builds the Simulator app. A separate unsigned generic iOS archive validation job has been added. It validates the Release configuration and archive process only; it is not installable, signed, TestFlight-ready, or an App Store upload.
+
+
+## iOS push-token account lifecycle (source-reviewed)
+
+- The notification Worker derives each device document ID from `platform + ":" + token` and stores it under the authenticated user's `users/{uid}/devices` collection.
+- The existing Worker has a `/register-device` route but no device-unregistration route. The iOS app therefore removes its own deterministic device document directly through Firestore before a normal sign-out. The current Firestore rules on `main` explicitly permit an authenticated user to delete only their own device registration.
+- The cached APNs token remains on the phone as device-level registration material. After another verified account signs in, the app re-registers that token under the new UID. This avoids retaining the previous account's device registration after a successful sign-out.
+- If Firestore cannot remove the device record, an explicit sign-out is stopped and the user sees the error, so the app does not knowingly end the session while leaving that account's push registration behind. The automatic next-launch cleanup for a non-remembered session is best-effort because the app must still honor the session-only preference.
+- No Cloudflare Worker, Firebase production rule, Android, or website code was changed for this iOS-only correction.
+- Source-reviewed only; not built or tested on an Apple device.
