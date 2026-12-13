@@ -42,7 +42,7 @@ This is a source-level comparison. “Implemented” means the code and UI exist
 - The workflow generated the 1024×1024 App Store icon, compiled the app, and uploaded the 64.9 MB simulator artifact.
 - Simulator success does not verify iPhone behavior, push delivery, or App Store readiness.
 - iOS APNs signing/credentials, App Store metadata, and physical-device tests remain outstanding.
-- Favorites store snapshots of prayers, Rosary mystery groups, announcements, Masses, scheduled activities, and Parish Life items. Saved text remains readable if the original published item is later edited or removed; attached media itself is not copied into Favorites.
+- Favorites store snapshots of prayers, Rosary mystery groups, announcements, Masses, scheduled activities, and Parish Life items. Saved text remains readable if the original published item is later edited or removed; attached media itself is not copied into Favorites. If a record lacks a full localization map, the currently displayed language is preserved as a fallback.
 - Future Saints Calendar data must be approved and verified; do not fabricate calendar entries.
 
 ## Scope
