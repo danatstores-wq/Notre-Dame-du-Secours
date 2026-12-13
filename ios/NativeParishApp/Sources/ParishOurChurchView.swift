@@ -3,7 +3,11 @@ import SwiftUI
 // Native counterpart of the Android Our Church, Contact, and Map screens.
 struct ParishOurChurchView: View {
     let language: ParishLanguage
+    @EnvironmentObject private var backend: ParishBackend
     @State private var selectedPage = 0
+    @State private var importantLinks: [[String: Any]] = []
+    @State private var linksLoading = false
+    @State private var linksError = ""
 
     private var title: String { localized("Our Church", "كنيستنا", "Notre église", "La nostra chiesa") }
     private var churchName: String { localized("Our Lady of Help Church – Saqiet El Misk", "كنيسة سيّدة المعونات – ساقية المسك", "Église Notre-Dame du Secours – Saqiet El Misk", "Chiesa Nostra Signora del Soccorso – Saqiet El Misk") }
@@ -38,6 +42,7 @@ struct ParishOurChurchView: View {
                 Text(localized("Church", "الكنيسة", "Église", "Chiesa")).tag(0)
                 Text(localized("Contact", "اتصل بنا", "Contact", "Contatti")).tag(1)
                 Text(localized("Map", "الخريطة", "Carte", "Mappa")).tag(2)
+                Text(localized("Important Links", "روابط مهمّة", "Liens importants", "Link importanti")).tag(3)
             }
             .pickerStyle(.segmented)
             if selectedPage == 0 {
@@ -82,7 +87,7 @@ struct ParishOurChurchView: View {
                 .padding(18)
                 .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 16))
                 Spacer(minLength: 0)
-            } else {
+            } else if selectedPage == 2 {
                 VStack(alignment: .leading, spacing: 12) {
                     Label(churchName, systemImage: "mappin.and.ellipse")
                         .font(.headline).foregroundStyle(ParishPalette.gold)
@@ -101,10 +106,97 @@ struct ParishOurChurchView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)
                 .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 16))
+            } else {
+                importantLinksPage
             }
         }
         .padding(.top, 8)
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+    }
+
+    private var importantLinksPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(localized("Trusted Church Websites", "مواقع كنسية موثوقة", "Sites officiels de l’Église", "Siti ufficiali della Chiesa"))
+                    .font(.headline)
+                    .foregroundStyle(ParishPalette.gold)
+                if linksLoading {
+                    ProgressView(localized("Loading links…", "جارٍ تحميل الروابط…", "Chargement des liens…", "Caricamento link…"))
+                        .tint(ParishPalette.gold)
+                } else if !linksError.isEmpty {
+                    Text(localized("Important links could not be loaded. Please try again later.", "تعذّر تحميل الروابط المهمة. يرجى المحاولة لاحقاً.", "Impossible de charger les liens importants. Réessayez plus tard.", "Impossibile caricare i link importanti. Riprova più tardi."))
+                        .foregroundStyle(ParishPalette.muted)
+                } else if importantLinks.isEmpty {
+                    Text(localized("No important links are available yet.", "لا توجد روابط مهمة متاحة حالياً.", "Aucun lien important n’est disponible pour le moment.", "Nessun link importante disponibile al momento."))
+                        .foregroundStyle(ParishPalette.muted)
+                } else {
+                    ForEach(Array(importantLinks.enumerated()), id: \.offset) { entry in
+                        if let url = importantLinkURL(entry.element) {
+                            Link(destination: url) {
+                                HStack(spacing: 12) {
+                                    Text(importantLinkTitle(entry.element))
+                                        .foregroundStyle(.white)
+                                        .multilineTextAlignment(.leading)
+                                    Spacer(minLength: 4)
+                                    Image(systemName: "arrow.up.right.square")
+                                        .foregroundStyle(ParishPalette.gold)
+                                }
+                                .padding(14)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(ParishPalette.card, in: RoundedRectangle(cornerRadius: 12))
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+        }
+        .task { await loadImportantLinks() }
+    }
+
+    @MainActor
+    private func loadImportantLinks() async {
+        linksLoading = true
+        linksError = ""
+        defer { linksLoading = false }
+        do {
+            guard let json = try await backend.loadSiteContent(key: "importantLinks"),
+                  let data = json.data(using: .utf8),
+                  let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                importantLinks = []
+                return
+            }
+            importantLinks = (payload["links"] as? [[String: Any]] ?? [])
+                .filter { $0["enabled"] as? Bool != false }
+                .sorted { ($0["order"] as? Int ?? 0) < ($1["order"] as? Int ?? 0) }
+        } catch {
+            linksError = error.localizedDescription
+        }
+    }
+
+    private func importantLinkTitle(_ item: [String: Any]) -> String {
+        if let titles = item["title"] as? [String: Any] {
+            return titles[language.rawValue] as? String
+                ?? titles["en"] as? String
+                ?? item["id"] as? String
+                ?? "Website"
+        }
+        return item["title"] as? String ?? item["id"] as? String ?? "Website"
+    }
+
+    private func importantLinkURL(_ item: [String: Any]) -> URL? {
+        let urls = item["urls"] as? [String: Any] ?? [:]
+        let raw = urls[language.rawValue] as? String
+            ?? urls["en"] as? String
+            ?? item["url"] as? String
+            ?? ""
+        guard let url = URL(string: raw),
+              url.scheme?.lowercased() == "https",
+              url.host != nil,
+              url.user == nil,
+              url.password == nil else { return nil }
+        return url
     }
 
     private var mapURL: URL { URL(string: "https://maps.apple.com/?q=Saydet+El+Maounet+Church+Saqiet+El+Misk+Bharsaf+Lebanon")! }
