@@ -17,18 +17,20 @@ struct ParishAnnouncementsAdminView: View {
     @State private var uploadingIndex: Int?
     @State private var showAudioImporter = false
     @State private var audioImportIndex: Int?
+    @State private var showPDFImporter = false
+    @State private var pdfImportIndex: Int?
     @State private var editingLanguage = "EN"
 
     private var words: [String: String] {
         switch language {
         case .arabic:
-            return ["title":"إدارة إعلانات الكاهن","hint":"أضف الإعلان وحدد تاريخ نشره وانتهائه، وأدخل العنوان والنص باللغات الأربع.","add":"إضافة إعلان","date":"تاريخ الإعلان","expiry":"تاريخ انتهاء الإعلان","hasExpiry":"تحديد تاريخ انتهاء","titleField":"العنوان","body":"نص الإعلان","ar":"العربية","fr":"الفرنسية","it":"الإيطالية","en":"الإنجليزية","voice":"الملاحظة الصوتية الحالية","voicePreserved":"سيتم الاحتفاظ بالملاحظة الصوتية الحالية.","record":"تسجيل ملاحظة صوتية","stopUpload":"إيقاف التسجيل ورفعه","chooseAudio":"اختيار ملف صوتي","uploadingAudio":"جارٍ رفع الملف الصوتي…","uploadedAudio":"تم رفع الملاحظة الصوتية. احفظ التغييرات لنشرها.","microphonePermission":"يجب السماح باستخدام الميكروفون لتسجيل الملاحظة الصوتية.","remove":"حذف الإعلان","save":"حفظ ونشر التغييرات","loading":"جارٍ تحميل الإعلانات…","saved":"تم حفظ الإعلانات.","empty":"لا توجد إعلانات بعد.","error":"تعذّر تحميل الإعلانات."]
+            return ["title":"إدارة إعلانات الكاهن","hint":"أضف الإعلان وحدد تاريخ نشره وانتهائه، وأدخل العنوان والنص باللغات الأربع.","add":"إضافة إعلان","date":"تاريخ الإعلان","expiry":"تاريخ انتهاء الإعلان","hasExpiry":"تحديد تاريخ انتهاء","titleField":"العنوان","body":"نص الإعلان","ar":"العربية","fr":"الفرنسية","it":"الإيطالية","en":"الإنجليزية","voice":"الملاحظة الصوتية الحالية","voicePreserved":"سيتم الاحتفاظ بالملاحظة الصوتية الحالية.","record":"تسجيل ملاحظة صوتية","stopUpload":"إيقاف التسجيل ورفعه","chooseAudio":"اختيار ملف صوتي","attachPDF":"إرفاق ملف PDF","uploadingPDF":"جارٍ رفع ملف PDF…","uploadedPDF":"تم رفع ملف PDF. احفظ التغييرات لنشره.","uploadingAudio":"جارٍ رفع الملف الصوتي…","uploadedAudio":"تم رفع الملاحظة الصوتية. احفظ التغييرات لنشرها.","microphonePermission":"يجب السماح باستخدام الميكروفون لتسجيل الملاحظة الصوتية.","remove":"حذف الإعلان","save":"حفظ ونشر التغييرات","loading":"جارٍ تحميل الإعلانات…","saved":"تم حفظ الإعلانات.","empty":"لا توجد إعلانات بعد.","error":"تعذّر تحميل الإعلانات."]
         case .french:
-            return ["title":"Gérer les annonces du curé","hint":"Ajoutez une annonce, définissez ses dates de publication et d’expiration, puis saisissez le titre et le texte dans les quatre langues.","add":"Ajouter une annonce","date":"Date de l’annonce","expiry":"Date d’expiration","hasExpiry":"Définir une date d’expiration","titleField":"Titre","body":"Texte de l’annonce","ar":"Arabe","fr":"Français","it":"Italien","en":"Anglais","voice":"Note vocale actuelle","voicePreserved":"La note vocale actuelle sera conservée.","record":"Enregistrer une note vocale","stopUpload":"Arrêter et téléverser","chooseAudio":"Choisir un fichier audio","uploadingAudio":"Téléversement du fichier audio…","uploadedAudio":"Note vocale téléversée. Enregistrez les modifications pour la publier.","microphonePermission":"L’accès au microphone est nécessaire pour enregistrer une note vocale.","remove":"Supprimer l’annonce","save":"Enregistrer et publier","loading":"Chargement des annonces…","saved":"Annonces enregistrées.","empty":"Aucune annonce pour le moment.","error":"Impossible de charger les annonces."]
+            return ["title":"Gérer les annonces du curé","hint":"Ajoutez une annonce, définissez ses dates de publication et d’expiration, puis saisissez le titre et le texte dans les quatre langues.","add":"Ajouter une annonce","date":"Date de l’annonce","expiry":"Date d’expiration","hasExpiry":"Définir une date d’expiration","titleField":"Titre","body":"Texte de l’annonce","ar":"Arabe","fr":"Français","it":"Italien","en":"Anglais","voice":"Note vocale actuelle","voicePreserved":"La note vocale actuelle sera conservée.","record":"Enregistrer une note vocale","stopUpload":"Arrêter et téléverser","chooseAudio":"Choisir un fichier audio","attachPDF":"Joindre un fichier PDF","uploadingPDF":"Téléversement du PDF…","uploadedPDF":"PDF téléversé. Enregistrez les modifications pour le publier.","uploadingAudio":"Téléversement du fichier audio…","uploadedAudio":"Note vocale téléversée. Enregistrez les modifications pour la publier.","microphonePermission":"L’accès au microphone est nécessaire pour enregistrer une note vocale.","remove":"Supprimer l’annonce","save":"Enregistrer et publier","loading":"Chargement des annonces…","saved":"Annonces enregistrées.","empty":"Aucune annonce pour le moment.","error":"Impossible de charger les annonces."]
         case .italian:
-            return ["title":"Gestisci gli avvisi del parroco","hint":"Aggiungi un avviso, imposta le date di pubblicazione e scadenza e inserisci titolo e testo nelle quattro lingue.","add":"Aggiungi avviso","date":"Data dell’avviso","expiry":"Data di scadenza","hasExpiry":"Imposta una data di scadenza","titleField":"Titolo","body":"Testo dell’avviso","ar":"Arabo","fr":"Francese","it":"Italiano","en":"Inglese","voice":"Nota vocale attuale","voicePreserved":"La nota vocale attuale sarà conservata.","record":"Registra una nota vocale","stopUpload":"Ferma e carica","chooseAudio":"Scegli un file audio","uploadingAudio":"Caricamento del file audio…","uploadedAudio":"Nota vocale caricata. Salva le modifiche per pubblicarla.","microphonePermission":"È necessario consentire l’accesso al microfono per registrare una nota vocale.","remove":"Elimina avviso","save":"Salva e pubblica le modifiche","loading":"Caricamento degli avvisi…","saved":"Avvisi salvati.","empty":"Nessun avviso al momento.","error":"Impossibile caricare gli avvisi."]
+            return ["title":"Gestisci gli avvisi del parroco","hint":"Aggiungi un avviso, imposta le date di pubblicazione e scadenza e inserisci titolo e testo nelle quattro lingue.","add":"Aggiungi avviso","date":"Data dell’avviso","expiry":"Data di scadenza","hasExpiry":"Imposta una data di scadenza","titleField":"Titolo","body":"Testo dell’avviso","ar":"Arabo","fr":"Francese","it":"Italiano","en":"Inglese","voice":"Nota vocale attuale","voicePreserved":"La nota vocale attuale sarà conservata.","record":"Registra una nota vocale","stopUpload":"Ferma e carica","chooseAudio":"Scegli un file audio","attachPDF":"Allega file PDF","uploadingPDF":"Caricamento PDF…","uploadedPDF":"PDF caricato. Salva le modifiche per pubblicarlo.","uploadingAudio":"Caricamento del file audio…","uploadedAudio":"Nota vocale caricata. Salva le modifiche per pubblicarla.","microphonePermission":"È necessario consentire l’accesso al microfono per registrare una nota vocale.","remove":"Elimina avviso","save":"Salva e pubblica le modifiche","loading":"Caricamento degli avvisi…","saved":"Avvisi salvati.","empty":"Nessun avviso al momento.","error":"Impossibile caricare gli avvisi."]
         case .english:
-            return ["title":"Manage Priest Announcements","hint":"Add an announcement, set its publication and expiry dates, and enter its title and text in all four languages.","add":"Add announcement","date":"Announcement date","expiry":"Announcement expiry date","hasExpiry":"Set an expiry date","titleField":"Title","body":"Announcement text","ar":"Arabic","fr":"French","it":"Italian","en":"English","voice":"Existing voice note","voicePreserved":"The existing voice note will be preserved.","record":"Record voice note","stopUpload":"Stop and upload","chooseAudio":"Choose audio file","uploadingAudio":"Uploading audio file…","uploadedAudio":"Voice note uploaded. Save changes to publish it.","microphonePermission":"Microphone permission is required to record a voice note.","remove":"Delete announcement","save":"Save and publish changes","loading":"Loading announcements…","saved":"Announcements saved.","empty":"There are no announcements yet.","error":"Could not load announcements."]
+            return ["title":"Manage Priest Announcements","hint":"Add an announcement, set its publication and expiry dates, and enter its title and text in all four languages.","add":"Add announcement","date":"Announcement date","expiry":"Announcement expiry date","hasExpiry":"Set an expiry date","titleField":"Title","body":"Announcement text","ar":"Arabic","fr":"French","it":"Italian","en":"English","voice":"Existing voice note","voicePreserved":"The existing voice note will be preserved.","record":"Record voice note","stopUpload":"Stop and upload","chooseAudio":"Choose audio file","attachPDF":"Attach PDF file","uploadingPDF":"Uploading PDF…","uploadedPDF":"PDF uploaded. Save changes to publish it.","uploadingAudio":"Uploading audio file…","uploadedAudio":"Voice note uploaded. Save changes to publish it.","microphonePermission":"Microphone permission is required to record a voice note.","remove":"Delete announcement","save":"Save and publish changes","loading":"Loading announcements…","saved":"Announcements saved.","empty":"There are no announcements yet.","error":"Could not load announcements."]
         }
     }
     var body: some View {
@@ -90,6 +92,15 @@ struct ParishAnnouncementsAdminView: View {
                 status = error.localizedDescription
             }
         }
+        .fileImporter(isPresented: $showPDFImporter, allowedContentTypes: [.pdf], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                guard let index = pdfImportIndex, let url = urls.first else { return }
+                Task { await uploadPDF(url, for: index) }
+            case .failure(let error):
+                status = error.localizedDescription
+            }
+        }
         .onDisappear {
             recorder?.stop()
             recorder = nil
@@ -147,6 +158,23 @@ struct ParishAnnouncementsAdminView: View {
                 }
                 .disabled(uploadingIndex != nil || recordingIndex != nil)
             }
+            let documents = announcements[index]["documents"] as? [[String: Any]] ?? []
+            ForEach(Array(documents.enumerated()), id: \.offset) { _, document in
+                if let rawURL = document["url"] as? String,
+                   let url = URL(string: rawURL), url.scheme?.lowercased() == "https" {
+                    Link(destination: url) {
+                        Label(document["name"] as? String ?? "PDF", systemImage: "doc.text")
+                    }
+                    .font(.footnote)
+                }
+            }
+            Button {
+                pdfImportIndex = index
+                showPDFImporter = true
+            } label: {
+                Label(words["attachPDF"] ?? "Attach PDF file", systemImage: "doc.badge.plus")
+            }
+            .disabled(uploadingIndex != nil || recordingIndex != nil)
             if uploadingIndex == index {
                 ProgressView(words["uploadingAudio"] ?? "")
             }
@@ -324,6 +352,27 @@ struct ParishAnnouncementsAdminView: View {
             announcements[index]["voiceNotes"] = voiceNotes
             announcements[index]["voiceNote"] = uploaded
             status = words["uploadedAudio"] ?? "Voice note uploaded."
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func uploadPDF(_ sourceURL: URL, for index: Int) async {
+        guard backend.isPriest, announcements.indices.contains(index) else { return }
+        let hasAccess = sourceURL.startAccessingSecurityScopedResource()
+        defer { if hasAccess { sourceURL.stopAccessingSecurityScopedResource() } }
+        uploadingIndex = index
+        status = words["uploadingPDF"] ?? "Uploading PDF…"
+        defer { uploadingIndex = nil }
+        do {
+            let expiry = announcements[index]["expiresOn"] as? String ?? ""
+            let uploaded = try await ParishMediaUploader.uploadAnnouncementPDF(fileURL: sourceURL, expiryDate: expiry)
+            guard announcements.indices.contains(index) else { return }
+            var documents = announcements[index]["documents"] as? [[String: Any]] ?? []
+            documents.append(uploaded)
+            announcements[index]["documents"] = documents
+            status = words["uploadedPDF"] ?? "PDF uploaded. Save changes to publish it."
         } catch {
             status = error.localizedDescription
         }
