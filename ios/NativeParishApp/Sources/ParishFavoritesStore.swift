@@ -6,6 +6,28 @@ struct ParishFavoritePrayer: Codable, Identifiable, Equatable {
     var title: [String: String]
     var text: [String: String]
     var categoryTitle: [String: String]
+    var kind: String
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, text, categoryTitle, kind
+    }
+
+    init(id: String, title: [String: String], text: [String: String], categoryTitle: [String: String], kind: String = "prayer") {
+        self.id = id
+        self.title = title
+        self.text = text
+        self.categoryTitle = categoryTitle
+        self.kind = kind
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        title = try values.decode([String: String].self, forKey: .title)
+        text = try values.decode([String: String].self, forKey: .text)
+        categoryTitle = try values.decode([String: String].self, forKey: .categoryTitle)
+        kind = try values.decodeIfPresent(String.self, forKey: .kind) ?? "prayer"
+    }
 }
 
 @MainActor
