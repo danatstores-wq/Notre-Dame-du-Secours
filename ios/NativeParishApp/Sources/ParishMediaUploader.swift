@@ -5,12 +5,14 @@ enum ParishMediaKind: Equatable {
     case image
     case video
     case audio
+    case pdf
 
     var maximumBytes: Int {
         switch self {
         case .image: return 8 * 1024 * 1024
         case .video: return 100 * 1024 * 1024
         case .audio: return 100 * 1024 * 1024
+        case .pdf: return 25 * 1024 * 1024
         }
     }
 
@@ -19,6 +21,7 @@ enum ParishMediaKind: Equatable {
         case .image: return "image"
         case .video: return "video"
         case .audio: return "audio"
+        case .pdf: return "pdf"
         }
     }
 }
@@ -28,6 +31,10 @@ enum ParishMediaUploader {
 
     static func uploadAnnouncementAudio(fileURL: URL, expiryDate: String) async throws -> [String: Any] {
         try await upload(fileURL: fileURL, kind: .audio, section: "announcements", expiryDate: expiryDate)
+    }
+
+    static func uploadAnnouncementPDF(fileURL: URL, expiryDate: String) async throws -> [String: Any] {
+        try await upload(fileURL: fileURL, kind: .pdf, section: "announcements", expiryDate: expiryDate)
     }
 
     static func uploadParishMedia(fileURL: URL, kind: ParishMediaKind, section: String = "parish") async throws -> [String: Any] {
@@ -121,6 +128,7 @@ enum ParishMediaUploader {
         case "wav": return "audio/wav"
         case "aac": return "audio/aac"
         case "ogg", "oga": return "audio/ogg"
+        case "pdf": return "application/pdf"
         default: return "application/octet-stream"
         }
     }
