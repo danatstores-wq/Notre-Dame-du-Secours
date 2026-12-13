@@ -113,8 +113,29 @@ struct ParishDeleteAccountView: View {
             favoritesStore.clear()
             await ParishLocalReminderStore.clearForAccountDeletion()
             dismiss()
+        } catch let error as ParishBackendError {
+            if case .accountDeletionIncomplete = error {
+                errorMessage = word(
+                    "Deletion could not be completed. Some personal records may already have been deleted. Sign in again if needed and retry. If it still fails, contact the parish.",
+                    "تعذّر إكمال الحذف. قد تكون بعض السجلات الشخصية قد حُذفت بالفعل. سجّل الدخول مجدداً عند الحاجة وحاول مرة أخرى. إذا استمرت المشكلة، تواصل مع الرعية.",
+                    "La suppression n’a pas pu être terminée. Certaines données personnelles ont peut-être déjà été supprimées. Reconnectez-vous si nécessaire et réessayez. Si le problème persiste, contactez la paroisse.",
+                    "Non è stato possibile completare l’eliminazione. Alcuni dati personali potrebbero essere già stati eliminati. Accedi di nuovo se necessario e riprova. Se il problema persiste, contatta la parrocchia."
+                )
+            } else {
+                errorMessage = word(
+                    "We couldn't delete your account. Check your password and internet connection, then try again.",
+                    "تعذّر حذف حسابك. تحقق من كلمة المرور واتصال الإنترنت ثم حاول مجدداً.",
+                    "Nous n’avons pas pu supprimer votre compte. Vérifiez votre mot de passe et votre connexion Internet, puis réessayez.",
+                    "Non è stato possibile eliminare il tuo account. Controlla la password e la connessione Internet, quindi riprova."
+                )
+            }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = word(
+                "We couldn't complete account deletion. Check your internet connection and try again.",
+                "تعذّر إكمال حذف الحساب. تحقق من اتصال الإنترنت وحاول مجدداً.",
+                "Nous n’avons pas pu terminer la suppression du compte. Vérifiez votre connexion Internet et réessayez.",
+                "Non è stato possibile completare l’eliminazione dell’account. Controlla la connessione Internet e riprova."
+            )
         }
     }
 }
