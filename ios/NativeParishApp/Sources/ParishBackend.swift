@@ -110,7 +110,9 @@ final class ParishBackend: ObservableObject {
         try await profile.commitChanges()
         try await Firestore.firestore().collection("users").document(user.uid).setData([
             "notificationPreferences": ["announcements": true, "massSchedule": true, "parishLife": false, "prayerReplies": true],
-            "language": language
+            "language": language,
+            "policiesAcceptedAt": FieldValue.serverTimestamp(),
+            "policyAcceptanceMethod": "in_app_registration"
         ])
         try await user.sendEmailVerification()
         try signOut()
