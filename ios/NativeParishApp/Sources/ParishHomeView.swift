@@ -407,13 +407,15 @@ struct ParishProfileView: View {
                     }
                     Section {
                         Button(word("Sign out", "تسجيل الخروج", "Se déconnecter", "Esci"), role: .destructive) {
-                            do {
-                                try backend.signOut()
-                                name = ""
-                                password = ""
-                                status = word("You have signed out.", "تم تسجيل الخروج.", "Vous êtes déconnecté.", "Hai effettuato la disconnessione.")
-                            } catch {
-                                status = error.localizedDescription
+                            Task {
+                                do {
+                                    try await backend.signOut()
+                                    name = ""
+                                    password = ""
+                                    status = word("You have signed out.", "تم تسجيل الخروج.", "Vous êtes déconnecté.", "Hai effettuato la disconnessione.")
+                                } catch {
+                                    status = error.localizedDescription
+                                }
                             }
                         }
                     }
@@ -521,7 +523,7 @@ struct ParishProfileView: View {
             )
             password = ""
             guard backend.isEmailVerified else {
-                try? backend.signOut()
+                try? await backend.signOut()
                 status = word("Please verify your email first. Check your inbox, then sign in.", "يرجى تأكيد بريدك الإلكتروني أولاً. تحقق من صندوق الوارد ثم سجّل الدخول.", "Veuillez d’abord vérifier votre adresse e-mail, puis connectez-vous.", "Verifica prima la tua email, poi accedi.")
                 return
             }
