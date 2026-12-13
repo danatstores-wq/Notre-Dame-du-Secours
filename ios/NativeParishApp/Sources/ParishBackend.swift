@@ -475,7 +475,7 @@ final class ParishBackend: ObservableObject {
 
 
     var isPriest: Bool {
-        email?.lowercased() == "notredamedusecours5@gmail.com" && isEmailVerified
+        ParishAccess.isVerifiedPriest(email: email, emailVerified: isEmailVerified)
     }
 
     func loadAllPrayerRequests() async throws -> [ParishPrayerAdminRecord] {
@@ -515,7 +515,7 @@ final class ParishBackend: ObservableObject {
 
     func notifyPrayerReply(id: String) async -> Bool {
         guard let user = Auth.auth().currentUser,
-              user.email?.lowercased() == "notredamedusecours5@gmail.com" else { return false }
+              ParishAccess.isPriestEmail(user.email) else { return false }
         do {
             try await user.reload()
             guard Auth.auth().currentUser?.isEmailVerified == true else { return false }
@@ -554,8 +554,7 @@ final class ParishBackend: ObservableObject {
         guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
         guard let user = Auth.auth().currentUser else { throw ParishBackendError.signInRequired }
         try await user.reload()
-        guard user.email?.lowercased() == "notredamedusecours5@gmail.com",
-              user.isEmailVerified else {
+        guard ParishAccess.isVerifiedPriest(email: user.email, emailVerified: user.isEmailVerified) else {
             throw ParishBackendError.priestAccessRequired
         }
         email = user.email
