@@ -143,25 +143,31 @@ final class ParishBackend: ObservableObject {
         let uid = user.uid
         let db = Firestore.firestore()
 
-        // Delete only records owned by this UID. Read and delete at most 450
-        // documents per pass so large accounts do not require an unbounded read.
-        try await deleteMatchingDocuments(
-            in: db.collection("prayerRequests").whereField("userId", isEqualTo: uid),
-            database: db
-        )
+        do {
+            // Delete only records owned by this UID. Read and delete at most 450
+            // documents per pass so large accounts do not require an unbounded read.
+            try await deleteMatchingDocuments(
+                in: db.collection("prayerRequests").whereField("userId", isEqualTo: uid),
+                database: db
+            )
 
-        let userRef = db.collection("users").document(uid)
-        try await deleteMatchingDocuments(in: userRef.collection("notificationInbox"), database: db)
-        try await deleteMatchingDocuments(in: userRef.collection("devices"), database: db)
+            let userRef = db.collection("users").document(uid)
+            try await deleteMatchingDocuments(in: userRef.collection("notificationInbox"), database: db)
+            try await deleteMatchingDocuments(in: userRef.collection("devices"), database: db)
 
-        // Delete the profile after its subcollections; Firestore does not cascade-delete.
-        try await userRef.delete()
-        stopNotificationInboxListener()
-        try await user.delete()
-        self.email = nil
-        displayName = nil
-        isEmailVerified = false
-        UserDefaults.standard.removeObject(forKey: "parish.auth.rememberMe")
+            // Delete the profile after its subcollections; Firestore does not cascade-delete.
+            try await userRef.delete()
+            stopNotificationInboxListener()
+            try await user.delete()
+            self.email = nil
+            displayName = nil
+            isEmailVerified = false
+            UserDefaults.standard.removeObject(forKey: "parish.auth.rememberMe")
+        } catch {
+            // Cleanup is intentionally idempotent: the signed-in user can retry
+            // after any partial Firestore deletion while the Auth account remains.
+            throw ParishBackendError.accountDeletionIncomplete(error.localizedDescription)
+        }
     }
 
     private func deleteMatchingDocuments(in query: Query, database: Firestore) async throws {
@@ -728,6 +734,7 @@ enum ParishBackendError: LocalizedError {
     case invalidRegistration
     case invalidProfileName
     case policyAcceptanceRequired
+    case accountDeletionIncomplete(String)
 
     var errorDescription: String? {
         switch self {
@@ -757,6 +764,8 @@ enum ParishBackendError: LocalizedError {
             return "Enter a name of up to 80 characters."
         case .policyAcceptanceRequired:
             return "You must accept the Terms of Use and acknowledge the Privacy Policy to create an account."
+        case .accountDeletionIncomplete(let detail):
+            return "Account deletion is not complete. Some private records may already have been deleted, but your sign-in account may still exist. Sign in again if needed and retry account deletion. Details: \(detail)"
         case .invalidRegistration:
             return "Enter a name, a valid email address, and a password of at least 6 characters."
         case .invalidProfileName:
