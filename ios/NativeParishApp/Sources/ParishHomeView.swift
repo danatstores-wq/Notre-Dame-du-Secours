@@ -438,6 +438,11 @@ struct ParishProfileView: View {
                             Task { await resetPassword() }
                         }
                         .disabled(isWorking || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Button(word("Resend verification email", "إعادة إرسال رسالة تأكيد البريد الإلكتروني", "Renvoyer l’e-mail de vérification", "Invia di nuovo l’email di verifica")) {
+                            Task { await resendVerification() }
+                        }
+                        .disabled(isWorking || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
                     }
 
                     if isCreatingAccount {
@@ -522,6 +527,24 @@ struct ParishProfileView: View {
             }
             name = backend.displayName ?? ""
             status = word("Signed in.", "تم تسجيل الدخول.", "Connexion réussie.", "Accesso effettuato.")
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func resendVerification() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let alreadyVerified = try await backend.resendVerification(
+                email: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                password: password
+            )
+            password = ""
+            status = alreadyVerified
+                ? word("This email is already verified. You can sign in.", "هذا البريد الإلكتروني مؤكّد بالفعل. يمكنك تسجيل الدخول.", "Cette adresse e-mail est déjà vérifiée. Vous pouvez vous connecter.", "Questa email è già verificata. Puoi accedere.")
+                : word("A new verification email has been sent. Check your inbox and spam folder.", "تم إرسال رسالة تأكيد جديدة. تحقق من صندوق الوارد والبريد غير المرغوب فيه.", "Un nouvel e-mail de vérification a été envoyé. Vérifiez votre boîte de réception et les courriers indésirables.", "È stata inviata una nuova email di verifica. Controlla la posta in arrivo e lo spam.")
         } catch {
             status = error.localizedDescription
         }
