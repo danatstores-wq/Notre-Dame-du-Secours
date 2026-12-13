@@ -766,12 +766,6 @@ enum ParishBackendError: LocalizedError {
             return "You must accept the Terms of Use and acknowledge the Privacy Policy to create an account."
         case .accountDeletionIncomplete(let detail):
             return "Account deletion is not complete. Some private records may already have been deleted, but your sign-in account may still exist. Sign in again if needed and retry account deletion. Details: \(detail)"
-        case .invalidRegistration:
-            return "Enter a name, a valid email address, and a password of at least 6 characters."
-        case .invalidProfileName:
-            return "Enter a name of up to 80 characters."
-        case .policyAcceptanceRequired:
-            return "You must accept the Terms of Use and acknowledge the Privacy Policy to create an account."
         }
     }
 }
