@@ -3,14 +3,11 @@ import Combine
 import UIKit
 import UserNotifications
 import FirebaseAuth
-import FirebaseMessaging
 
 @MainActor
 final class ParishPushManager: ObservableObject {
     @Published private(set) var statusMessage = ""
     @Published private(set) var isRegistered = false
-
-    private let tokenStorageKey = "parish.fcm.registrationToken"
 
     func enable(language: ParishLanguage) async {
         isRegistered = false
@@ -31,9 +28,9 @@ final class ParishPushManager: ObservableObject {
                 statusMessage = "Notification permission was not granted."
                 return
             }
-            if let savedToken = UserDefaults.standard.string(forKey: tokenStorageKey),
-               !savedToken.isEmpty {
-                await register(fcmToken: savedToken)
+            if let savedToken = UserDefaults.standard.string(forKey: "parish.apns.deviceToken"),
+               let tokenData = Data(base64Encoded: savedToken) {
+                await register(deviceToken: tokenData)
             } else {
                 UIApplication.shared.registerForRemoteNotifications()
                 statusMessage = "Notification permission granted. Registering this iPhone…"
@@ -53,12 +50,10 @@ final class ParishPushManager: ObservableObject {
         statusMessage = ""
     }
 
-    func register(fcmToken: String) async {
-        let token = fcmToken.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !token.isEmpty else { return }
-        // FCM can issue or refresh its token before the parishioner signs in.
-        // Retain it locally, then associate it with the verified account later.
-        UserDefaults.standard.set(token, forKey: tokenStorageKey)
+    func register(deviceToken: Data) async {
+        // APNs may issue a token before sign-in. Retain it locally so the
+        // signed-in user can complete registration later from Notification Settings.
+        UserDefaults.standard.set(deviceToken.base64EncodedString(), forKey: "parish.apns.deviceToken")
         guard let user = Auth.auth().currentUser else {
             statusMessage = "Sign in to register this device for notifications."
             return
@@ -69,14 +64,7 @@ final class ParishPushManager: ObservableObject {
                 statusMessage = "Verify your email before registering notifications."
                 return
             }
-            let settings = await UNUserNotificationCenter.current().notificationSettings()
-            guard settings.authorizationStatus == .authorized
-                    || settings.authorizationStatus == .provisional
-                    || settings.authorizationStatus == .ephemeral else {
-                statusMessage = "Allow notifications on this iPhone before registering it."
-                return
-            }
-
+            let token = deviceToken.map { String(format: "%02.2hhx", $0) }.joined()
             let idToken = try await user.getIDToken()
             let language = UserDefaults.standard.string(forKey: "parish.language") ?? "en"
             let url = URL(string: "https://notre-dame-du-secours-api.notredamedusecours5.workers.dev/register-device")!
@@ -124,38 +112,27 @@ enum ParishPushError: LocalizedError {
     }
 }
 
-final class ParishAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate, MessagingDelegate {
+final class ParishAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     static weak var pushManager: ParishPushManager?
 
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        let firebaseReady = ParishFirebase.configure()
         UNUserNotificationCenter.current().delegate = self
-        if firebaseReady {
-            Messaging.messaging().delegate = self
-        }
         return true
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        // Associate Apple's device token with Firebase Messaging. The FCM token,
-        // not this raw APNs token, is what the parish notification service stores.
-        guard ParishFirebase.isConfigured else { return }
-        Messaging.messaging().apnsToken = deviceToken
+        UserDefaults.standard.set(deviceToken.base64EncodedString(), forKey: "parish.apns.deviceToken")
+        Task { @MainActor in
+            await Self.pushManager?.register(deviceToken: deviceToken)
+        }
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Task { @MainActor in
             Self.pushManager?.setRegistrationFailure(error)
-        }
-    }
-
-    func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
-        guard let fcmToken, !fcmToken.isEmpty else { return }
-        Task { @MainActor in
-            await Self.pushManager?.register(fcmToken: fcmToken)
         }
     }
 
