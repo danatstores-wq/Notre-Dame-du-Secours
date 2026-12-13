@@ -37,8 +37,8 @@ enum ParishMediaUploader {
         try await upload(fileURL: fileURL, kind: .pdf, section: "announcements", expiryDate: expiryDate)
     }
 
-    static func uploadParishMedia(fileURL: URL, kind: ParishMediaKind, section: String = "parish") async throws -> [String: Any] {
-        try await upload(fileURL: fileURL, kind: kind, section: section, expiryDate: nil)
+    static func uploadParishMedia(fileURL: URL, kind: ParishMediaKind, section: String = "parish", contentDate: String? = nil) async throws -> [String: Any] {
+        try await upload(fileURL: fileURL, kind: kind, section: section, expiryDate: contentDate)
     }
 
     private static func upload(fileURL: URL, kind: ParishMediaKind, section: String, expiryDate: String?) async throws -> [String: Any] {
@@ -103,6 +103,7 @@ enum ParishMediaUploader {
         }
         result["type"] = result["type"] as? String ?? kind.label
         result["mimeType"] = result["mimeType"] as? String ?? mimeType
+        result["name"] = fileURL.lastPathComponent
         return result
     }
 
