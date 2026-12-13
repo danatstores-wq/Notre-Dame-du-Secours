@@ -10,7 +10,7 @@ Base branch: `main` (production; unchanged)
 - Run #351: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49100265755
 - The workflow generated the opaque 1024×1024 App Store icon, compiled the native SwiftUI app, and uploaded the simulator artifact (`notre-dame-du-secours-ios-simulator`, 64.9 MB; expires 2026-12-27).
 - Simulator compilation is not a signed iPhone archive, physical-device test, APNs test, TestFlight build, or App Store approval.
-- Simulator compilation is not a signed iPhone archive, physical-device test, APNs test, TestFlight build, or App Store approval.
+- Later source changes on `ios-appstore-prep` have not been compiled; the successful run above applies only to its recorded commit.
 
 ## Implemented native functionality
 
@@ -52,7 +52,7 @@ Prayer requests may contain information revealing religious beliefs. Apple may s
 
 ## Scope and safety
 
-- Latest verified branch head: `939f6610c31fc8f96d59625c4550c185ae94aaf0`.
+- Last verified branch head at this status update: `2af85a06c2ece794193465de31d038380088c563` (64 commits ahead of `main`, 0 behind).
 - All current work is isolated to `ios-appstore-prep`.
 - Do not merge into `main`, deploy Pages, alter Android, change Firebase production configuration/rules, or modify either Cloudflare Worker without explicit approval.
 - The old `ios-preparation` branch is diverged from `main`; do not merge it blindly.
