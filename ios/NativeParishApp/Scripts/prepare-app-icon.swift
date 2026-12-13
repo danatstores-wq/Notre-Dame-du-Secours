@@ -1,5 +1,7 @@
 import AppKit
+import CoreGraphics
 import Foundation
+import ImageIO
 
 guard CommandLine.arguments.count == 3 else {
     fputs("Usage: prepare-app-icon.swift <source-image> <output-png>\n", stderr)
@@ -9,48 +11,45 @@ guard CommandLine.arguments.count == 3 else {
 let sourceURL = URL(fileURLWithPath: CommandLine.arguments[1])
 let outputURL = URL(fileURLWithPath: CommandLine.arguments[2])
 
-guard let sourceImage = NSImage(contentsOf: sourceURL) else {
+guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
+      let sourceImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
     fputs("Could not open source parish icon at \(sourceURL.path)\n", stderr)
     exit(1)
 }
 
 let size = 1024
-guard let bitmap = NSBitmapImageRep(
-    bitmapDataPlanes: nil,
-    pixelsWide: size,
-    pixelsHigh: size,
-    bitsPerSample: 8,
-    samplesPerPixel: 3,
-    hasAlpha: false,
-    isPlanar: false,
-    colorSpaceName: .deviceRGB,
+let colorSpace = CGColorSpaceCreateDeviceRGB()
+guard let context = CGContext(
+    data: nil,
+    width: size,
+    height: size,
+    bitsPerComponent: 8,
     bytesPerRow: 0,
-    bitsPerPixel: 0
-), let graphics = NSGraphicsContext(bitmapImageRep: bitmap) else {
-    fputs("Could not create the 1024x1024 icon bitmap.\n", stderr)
+    space: colorSpace,
+    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+) else {
+    fputs("Could not create the 1024x1024 Core Graphics bitmap.\n", stderr)
     exit(1)
 }
 
-NSGraphicsContext.saveGraphicsState()
-NSGraphicsContext.current = graphics
-graphics.imageInterpolation = .high
-
-let canvas = NSRect(x: 0, y: 0, width: size, height: size)
-// Flatten any transparent source pixels onto the parish navy background.
-NSColor(calibratedRed: 11.0 / 255.0, green: 29.0 / 255.0, blue: 58.0 / 255.0, alpha: 1).setFill()
-canvas.fill()
-sourceImage.draw(
-    in: canvas,
-    from: NSRect(origin: .zero, size: sourceImage.size),
-    operation: .sourceOver,
-    fraction: 1,
-    respectFlipped: false,
-    hints: [.interpolation: NSImageInterpolation.high]
+let canvas = CGRect(x: 0, y: 0, width: size, height: size)
+// Flatten transparency onto the parish navy background.
+context.setFillColor(
+    red: 11.0 / 255.0,
+    green: 29.0 / 255.0,
+    blue: 58.0 / 255.0,
+    alpha: 1
 )
+context.fill(canvas)
+context.interpolationQuality = .high
+context.draw(sourceImage, in: canvas)
 
-graphics.flushGraphics()
-NSGraphicsContext.restoreGraphicsState()
+guard let renderedImage = context.makeImage() else {
+    fputs("Could not render the App Store icon.\n", stderr)
+    exit(1)
+}
 
+let bitmap = NSBitmapImageRep(cgImage: renderedImage)
 guard let png = bitmap.representation(using: .png, properties: [:]) else {
     fputs("Could not encode the App Store icon as PNG.\n", stderr)
     exit(1)
