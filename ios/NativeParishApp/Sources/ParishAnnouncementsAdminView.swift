@@ -316,7 +316,7 @@ struct ParishAnnouncementsAdminView: View {
         }
         do {
             let expiry = announcements[index]["expiresOn"] as? String ?? ""
-            let uploaded = try await ParishImageKitUploader.uploadAnnouncementAudio(fileURL: fileURL, expiryDate: expiry)
+            let uploaded = try await ParishMediaUploader.uploadAnnouncementAudio(fileURL: fileURL, expiryDate: expiry)
             guard announcements.indices.contains(index) else { return }
             var voiceNotes = announcements[index]["voiceNotes"] as? [[String: Any]] ?? []
             if let legacy = announcements[index]["voiceNote"] as? [String: Any], voiceNotes.isEmpty { voiceNotes.append(legacy) }
