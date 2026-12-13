@@ -16,7 +16,7 @@ This is a source-level comparison. “Implemented” means the code and UI exist
 | Mass schedule | Live schedule and date overrides | Native schedule and calendar screens |
 | Reminders | Native Android local reminder bridge | Native iOS local notifications |
 | Announcements | Multilingual content and voice media | Native list, multilingual content, voice playback, PDF attachments |
-| Prayer library | Categories, search, favorites, copy/share | Categories, search, favorites, copy/share |
+| Prayer library | Categories, search, favorites, copy/share | Categories, search, prayer and Rosary-mystery favorites, copy/share |
 | Prayer requests | Verified-email submission and priest moderation | Verified-email submission, personal replies, priest moderation |
 | Parish Life | Groups, activities, galleries, videos, voice notes | Native groups, activities, galleries, videos, voice notes, PDF attachments |
 | Media | Existing R2 media service used by website/app | Existing R2 migration endpoint; file-based multipart upload |
