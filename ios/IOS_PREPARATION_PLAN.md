@@ -24,12 +24,13 @@ Recent iOS-only work adds:
 - Runs on GitHub Actions macOS/Xcode and generates the Xcode project with XcodeGen.
 - Current workflow produces an unsigned iOS Simulator app only.
 - It does not produce a signed iPhone IPA/archive or TestFlight upload.
-- Run #344 passed before the latest small refinements; a new run is required to verify the latest commit.
+- Run #351 passed on commit `939f6610c31fc8f96d59625c4550c185ae94aaf0`: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49100265755
+- It generated the 1024×1024 App Store icon, compiled the app, and uploaded the 64.9 MB simulator artifact.
 
 ## Remaining tasks, in order
 
-1. Verify the latest simulator build and fix any compiler failures.
-2. Inspect and connect the parish's approved 1024×1024 app artwork to an iOS AppIcon asset catalog. Existing `assets/Icon.png` is 500×500 and is not configured in the iOS target. Do not create replacement branding without approval.
+1. Latest simulator build #351 is verified successful.
+2. AppIcon asset catalog is configured; CI generates an opaque 1024×1024 image from the existing parish `assets/Icon.png`. Do not create replacement branding without approval.
 3. Set final `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` when the release version is agreed.
 4. Review privacy policy/terms wording and public support/privacy URLs. Registration has a consent UI; ensure it uses the parish-approved final policy.
 5. Prepare App Store listing: screenshots from real app screens, description, keywords, category, age-rating answers, privacy disclosures, support URL, privacy URL, review notes, and reviewer access instructions.

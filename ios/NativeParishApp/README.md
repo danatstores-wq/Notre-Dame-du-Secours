@@ -43,13 +43,13 @@ A separate native SwiftUI application. It does not replace the parish website or
 
 ## Build verification
 
-- Simulator build #344 passed for the source before the latest filename/date/progress refinements: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49093481990
-- A new simulator build is required to verify the latest commit.
+- Simulator build #351 passed for commit `939f6610c31fc8f96d59625c4550c185ae94aaf0`: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49100265755
+- The workflow generated the 1024×1024 App Store icon, compiled the app, and uploaded the 64.9 MB simulator artifact.
 - Simulator build does not create a signed iPhone archive or verify physical-device behavior, APNs, TestFlight, or App Store approval.
 
 ## App Store readiness still required
 
-- Add and configure the AppIcon asset catalog using approved parish artwork. Existing `assets/Icon.png` is 500×500 and is not currently connected to the iOS target.
+- The AppIcon asset catalog is configured; CI generates an opaque 1024×1024 PNG from the existing parish `assets/Icon.png`.
 - Set release marketing/build version values.
 - Confirm approved privacy policy and terms, plus support/privacy URLs.
 - Prepare App Store metadata, screenshots, privacy disclosures, age rating, review notes, and reviewer access.

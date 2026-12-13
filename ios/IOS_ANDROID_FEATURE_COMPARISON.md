@@ -38,10 +38,10 @@ This is a source-level comparison. “Implemented” means the code and UI exist
 
 ## Verification and remaining differences
 
-- Simulator build #344 passed before the latest three media/PDF refinements: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49093481990
-- A newer simulator build is required for the latest refinements.
+- Simulator build #351 passed for commit `939f6610c31fc8f96d59625c4550c185ae94aaf0`: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49100265755
+- The workflow generated the 1024×1024 App Store icon, compiled the app, and uploaded the 64.9 MB simulator artifact.
 - Simulator success does not verify iPhone behavior, push delivery, or App Store readiness.
-- iOS APNs signing/credentials, AppIcon asset, App Store metadata, and physical-device tests remain outstanding.
+- iOS APNs signing/credentials, App Store metadata, and physical-device tests remain outstanding.
 - Favorites currently cover prayers; broader favorites parity is not implemented.
 - Future Saints Calendar data must be approved and verified; do not fabricate calendar entries.
 

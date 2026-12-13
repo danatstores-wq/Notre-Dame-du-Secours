@@ -6,10 +6,10 @@ Base branch: `main` (production; unchanged)
 
 ## Build status
 
-- GitHub Actions simulator build #344 succeeded on 2026-12-13 for the native SwiftUI app, including the R2 uploader rename, PDF attachment screens, and live Important Links screen.
-- Run #344: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49093481990
-- Follow-up fixes were committed afterward: preserve original uploaded filenames, pass Parish Life PDF dates as `contentDate`, and show the correct PDF upload progress label.
-- A fresh simulator build is triggered for those follow-up fixes. Do not mark those latest changes build-verified until that run succeeds.
+- GitHub Actions simulator build #351 succeeded on 2026-12-13 for commit `939f6610c31fc8f96d59625c4550c185ae94aaf0`.
+- Run #351: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49100265755
+- The workflow generated the opaque 1024×1024 App Store icon, compiled the native SwiftUI app, and uploaded the simulator artifact (`notre-dame-du-secours-ios-simulator`, 64.9 MB; expires 2026-12-27).
+- Simulator compilation is not a signed iPhone archive, physical-device test, APNs test, TestFlight build, or App Store approval.
 - Simulator compilation is not a signed iPhone archive, physical-device test, APNs test, TestFlight build, or App Store approval.
 
 ## Implemented native functionality
@@ -38,8 +38,8 @@ Base branch: `main` (production; unchanged)
 
 ## App Store blockers
 
-1. The native project does not yet configure an AppIcon asset catalog. The existing `assets/Icon.png` is 500×500; it is not yet connected to the iOS target. Do not invent replacement parish artwork.
-2. `project.yml` does not yet declare final marketing/build version values.
+1. The iOS target now uses an `AppIcon` asset catalog. CI generates its opaque 1024×1024 PNG from the existing parish `assets/Icon.png` using Core Graphics; no replacement artwork was invented.
+2. `project.yml` version values must still be confirmed for the first release before archiving.
 3. Active Apple Developer Program membership, App Store Connect access, App ID setup, signing certificate, provisioning profile, and protected GitHub signing secrets are needed for a signed archive and TestFlight.
 4. Push Notifications capability and APNs key/team/key IDs must be configured and verified for the native bundle ID. The notification Worker has not been changed.
 5. Physical iPhone/iPad testing is still required for authentication, all languages/RTL, offline Bible, audio, reminders, prayer requests, priest controls, media upload/download/share, microphone, notifications, and background/foreground behavior.
@@ -52,6 +52,7 @@ Prayer requests may contain information revealing religious beliefs. Apple may s
 
 ## Scope and safety
 
+- Latest verified branch head: `939f6610c31fc8f96d59625c4550c185ae94aaf0`.
 - All current work is isolated to `ios-appstore-prep`.
 - Do not merge into `main`, deploy Pages, alter Android, change Firebase production configuration/rules, or modify either Cloudflare Worker without explicit approval.
 - The old `ios-preparation` branch is diverged from `main`; do not merge it blindly.
