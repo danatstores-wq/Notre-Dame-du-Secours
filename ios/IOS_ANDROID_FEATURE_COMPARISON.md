@@ -21,7 +21,7 @@ This is a source-level comparison. “Implemented” means the code and UI exist
 | Parish Life | Groups, activities, galleries, videos, voice notes | Native groups, activities, galleries, videos, voice notes, PDF attachments |
 | Media | Existing R2 media service used by website/app | Existing R2 migration endpoint; file-based multipart upload |
 | Important Links | Managed in website/Firebase | Native Our Church tab reads live `siteContent/importantLinks` from Firestore |
-| Saints Calendar | Current repository data and online paths | 2026/2027 bundled; future years need approved data |
+| Saints Calendar | Current repository data and online paths | 2026–2028 bundled; future years use the repository calendar when published, with online Catholic/Maronite fallbacks |
 | Account registration | Available in Android | Native registration UI with privacy/terms acceptance |
 | Account deletion | Android account deletion flow | Native account deletion flow; shared parish content is retained |
 | Notifications | Android FCM path | iOS device registration and notification routing in source; APNs delivery still requires Apple setup |
