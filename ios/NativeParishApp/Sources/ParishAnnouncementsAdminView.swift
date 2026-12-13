@@ -176,7 +176,7 @@ struct ParishAnnouncementsAdminView: View {
             }
             .disabled(uploadingIndex != nil || recordingIndex != nil)
             if uploadingIndex == index {
-                ProgressView(words["uploadingAudio"] ?? "")
+                ProgressView(words["uploadingPDF"] ?? "Uploading PDF…")
             }
 
             Button(role: .destructive) {
