@@ -58,7 +58,11 @@ final class ParishBackend: ObservableObject {
         notificationListener = query.addSnapshotListener { [weak self] snapshot, error in
             guard let snapshot, error == nil else { return }
             Task { @MainActor in
-                self?.notificationInbox = snapshot.documents.map { document in
+                // A snapshot already queued by the previous account can arrive
+                // after its listener is removed. Never publish it into the new
+                // account's inbox.
+                guard let self, self.notificationListenerUID == uid else { return }
+                self.notificationInbox = snapshot.documents.map { document in
                     let data = document.data()
                     return ParishNotificationRecord(
                         id: document.documentID,
@@ -105,17 +109,24 @@ final class ParishBackend: ObservableObject {
         guard !cleanName.isEmpty, cleanName.count <= 80, !cleanEmail.isEmpty, password.count >= 6 else { throw ParishBackendError.invalidRegistration }
         let credential = try await Auth.auth().createUser(withEmail: cleanEmail, password: password)
         let user = credential.user
-        let profile = user.createProfileChangeRequest()
-        profile.displayName = cleanName
-        try await profile.commitChanges()
-        try await Firestore.firestore().collection("users").document(user.uid).setData([
-            "notificationPreferences": ["announcements": true, "massSchedule": true, "parishLife": false, "prayerReplies": true],
-            "language": language,
-            "policiesAcceptedAt": FieldValue.serverTimestamp(),
-            "policyAcceptanceMethod": "in_app_registration"
-        ])
-        try await user.sendEmailVerification()
-        try signOut()
+        do {
+            let profile = user.createProfileChangeRequest()
+            profile.displayName = cleanName
+            try await profile.commitChanges()
+            try await Firestore.firestore().collection("users").document(user.uid).setData([
+                "notificationPreferences": ["announcements": true, "massSchedule": true, "parishLife": false, "prayerReplies": true],
+                "language": language,
+                "policiesAcceptedAt": FieldValue.serverTimestamp(),
+                "policyAcceptanceMethod": "in_app_registration"
+            ])
+            try await user.sendEmailVerification()
+            try signOut()
+        } catch {
+            // Do not leave a newly created, possibly unverified account active
+            // in the app when profile setup or verification delivery fails.
+            try? signOut()
+            throw error
+        }
     }
 
     func updateMyProfileName(_ name: String) async throws {
