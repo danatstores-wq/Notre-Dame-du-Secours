@@ -8,6 +8,7 @@ struct ParishDeleteAccountView: View {
 
     @State private var password = ""
     @State private var isDeleting = false
+    @State private var showDeleteConfirmation = false
     @State private var errorMessage = ""
 
     private func word(_ en: String, _ ar: String, _ fr: String, _ it: String) -> String {
@@ -51,7 +52,7 @@ struct ParishDeleteAccountView: View {
 
                 Section {
                     Button(role: .destructive) {
-                        Task { await deleteAccount() }
+                        showDeleteConfirmation = true
                     } label: {
                         HStack {
                             Spacer()
@@ -72,6 +73,23 @@ struct ParishDeleteAccountView: View {
                     Button(word("Cancel", "إلغاء", "Annuler", "Annulla")) { dismiss() }
                         .disabled(isDeleting)
                 }
+            }
+            .confirmationDialog(
+                word("Delete your account permanently?", "هل تريد حذف حسابك نهائياً؟", "Supprimer définitivement votre compte ?", "Eliminare definitivamente il tuo account?"),
+                isPresented: $showDeleteConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button(word("Permanently delete my account", "حذف حسابي نهائياً", "Supprimer définitivement mon compte", "Elimina definitivamente il mio account"), role: .destructive) {
+                    Task { await deleteAccount() }
+                }
+                Button(word("Cancel", "إلغاء", "Annuler", "Annulla"), role: .cancel) { }
+            } message: {
+                Text(word(
+                    "This action cannot be undone. Your personal account data will be deleted.",
+                    "لا يمكن التراجع عن هذا الإجراء. سيتم حذف بيانات حسابك الشخصية.",
+                    "Cette action est irréversible. Les données personnelles de votre compte seront supprimées.",
+                    "Questa azione è irreversibile. I dati personali del tuo account verranno eliminati."
+                ))
             }
             .alert(word("Account deletion failed", "تعذّر حذف الحساب", "Échec de la suppression", "Eliminazione non riuscita"), isPresented: Binding(
                 get: { !errorMessage.isEmpty },
