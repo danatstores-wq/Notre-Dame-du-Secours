@@ -9,9 +9,12 @@ final class ParishMediaDownloadModel: NSObject, ObservableObject, URLSessionDown
     @Published var downloadedFile: URL?
     @Published var statusMessage: String?
     private var session: URLSession?
+    private var downloadLanguage: ParishLanguage = .english
+    private let maximumDownloadBytes: Int64 = 100 * 1024 * 1024
 
-    func download(_ url: URL) {
+    func download(_ url: URL, language: ParishLanguage) {
         guard url.scheme?.lowercased() == "https", !isDownloading else { return }
+        downloadLanguage = language
         downloadedFile = nil
         statusMessage = nil
         progress = 0
@@ -30,11 +33,45 @@ final class ParishMediaDownloadModel: NSObject, ObservableObject, URLSessionDown
 
     nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                                 didFinishDownloadingTo location: URL) {
-        let suffix = downloadTask.originalRequest?.url?.pathExtension
-        let ext = (suffix?.isEmpty == false ? suffix! : "media")
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
+        guard let response = downloadTask.response as? HTTPURLResponse,
+              (200..<300).contains(response.statusCode),
+              !["text/html", "application/json"].contains(response.mimeType?.lowercased() ?? "") else {
+            Task { @MainActor in
+                statusMessage = self.text(
+                    "The media server returned an invalid response. Please try again.",
+                    "أعاد خادم الوسائط استجابة غير صالحة. حاول مرة أخرى.",
+                    "Le serveur multimédia a renvoyé une réponse invalide. Réessayez.",
+                    "Il server multimediale ha restituito una risposta non valida. Riprova.",
+                    downloadLanguage
+                )
+                isDownloading = false
+                self.session?.invalidateAndCancel()
+                self.session = nil
+            }
+            return
+        }
         do {
+            let attributes = try FileManager.default.attributesOfItem(atPath: location.path)
+            let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+            guard fileSize > 0, fileSize <= maximumDownloadBytes else {
+                Task { @MainActor in
+                    statusMessage = self.text(
+                        "This file is empty or exceeds the 100 MB download limit.",
+                        "الملف فارغ أو يتجاوز حد التنزيل البالغ 100 ميغابايت.",
+                        "Ce fichier est vide ou dépasse la limite de téléchargement de 100 Mo.",
+                        "Il file è vuoto o supera il limite di download di 100 MB.",
+                        downloadLanguage
+                    )
+                    isDownloading = false
+                    self.session?.invalidateAndCancel()
+                    self.session = nil
+                }
+                return
+            }
+            let suffix = downloadTask.originalRequest?.url?.pathExtension
+            let ext = (suffix?.isEmpty == false ? suffix! : "media")
+            let destination = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
             try FileManager.default.moveItem(at: location, to: destination)
             Task { @MainActor in
                 downloadedFile = destination
@@ -107,7 +144,7 @@ struct ParishMediaAssetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             HStack(spacing: 14) {
-                Button { transfer.download(url) } label: {
+                Button { transfer.download(url, language: language) } label: {
                     Label(label("Download", "تنزيل", "Télécharger", "Scarica"), systemImage: "arrow.down.circle")
                 }
                 .disabled(transfer.isDownloading)
