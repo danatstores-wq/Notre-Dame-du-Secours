@@ -1,79 +1,57 @@
 # Native iOS Current Status
 
-Last verified: 2026-12-04
-Working branch: `ios-preparation`
-Latest source commit before remember-me parity update: `cceddcc7e8f46c220e4e595806e92344e59d8afc`
+Last verified: 2026-12-13  
+Working branch: `ios-appstore-prep`  
+Base branch: `main` (production; unchanged)
 
-## Build verification
+## Build status
 
-- **GitHub Actions iOS Simulator build #207 succeeded** on 2026-12-04 for commit `19d2ecbf39e7074aae3c9ba14e1e1fff5a53df19`. It verified the settings, notification-token, calendar-404 and synchronized-rules changes. A new build is required for the remember-me parity update committed afterward.
-- Run: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/47300798530
-- The workflow completed Firebase configuration, Xcode selection, XcodeGen project generation, simulator compilation, artifact upload, and removal of the temporary Firebase configuration.
-- Artifact: `notre-dame-du-secours-ios-simulator` (56.7 MB; available until 2026-12-18).
-- Artifact SHA-256: `b4bf11e973205db0a317cbdfe0ec56d002d2c470d2a11beefd406477cb6653b9`.
-- This verifies compilation for the iOS Simulator only. It is not a signed iPhone build, does not verify APNs delivery, and does not constitute TestFlight or App Store readiness.
+- GitHub Actions simulator build #344 succeeded on 2026-12-13 for the native SwiftUI app, including the R2 uploader rename, PDF attachment screens, and live Important Links screen.
+- Run #344: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49093481990
+- Follow-up fixes were committed afterward: preserve original uploaded filenames, pass Parish Life PDF dates as `contentDate`, and show the correct PDF upload progress label.
+- A fresh simulator build is triggered for those follow-up fixes. Do not mark those latest changes build-verified until that run succeeds.
+- Simulator compilation is not a signed iPhone archive, physical-device test, APNs test, TestFlight build, or App Store approval.
 
-## Implemented native app functionality
+## Implemented native functionality
 
-The current SwiftUI source includes:
+- Native SwiftUI application; iOS 16 deployment target; bundle ID `com.notredamedusecours.parish`; XcodeGen project; GitHub Actions macOS simulator workflow. No Expo/EAS.
+- Arabic, English, French, and Italian UI; Arabic RTL.
+- Firebase email/password sign-in, email verification, password reset, sign-out, priest-only controls, and registration UI with privacy/terms acceptance.
+- Account deletion UI and backend flow. User-owned prayer requests, notification history, registered devices, and profile are deleted; shared parish content is retained.
+- Four bundled Catholic Bible datasets (73 books per language) for offline reading.
+- Guided Rosary, bundled audio, prayer library, prayer favorites, Mass schedule, calendar, local reminders, announcements, Parish Life, Saints Calendar (2026/2027 bundled), Light a Candle, Discover Our Faith, and Our Church.
+- Native notification inbox, preferences, device-registration flow, routing, and badge handling. Live APNs delivery is not yet configured/verified.
+- Priest controls for Mass schedule, announcements, Parish Life, prayer library/faith content, and prayer requests.
+- Native media upload, playback, download/share/save, and voice recording support.
+- PDF attachments can be uploaded for Announcements and Parish Life and are displayed as HTTPS links.
+- Our Church includes live Important Links loaded from Firestore `siteContent/importantLinks`; enabled links are localized (AR/FR/IT/EN), ordered, and use English fallback.
 
-- Native SwiftUI app, iOS 16 deployment target, bundle ID `com.notredamedusecours.parish`, XcodeGen project, and isolated macOS simulator workflow.
-- Firebase Core/Auth/Firestore integration using the existing parish Firebase project and a private, locally generated `GoogleService-Info.plist`.
-- Existing email/password account sign-in, verified-email checks, sign-out, and priest identity checks. The localized Remember me option now matches Android: enabled by default; when disabled, the iOS session is cleared on the next app launch. New account registration remains disabled until parish-approved privacy policy and terms are provided.
-- Four bundled Catholic Bible datasets (Arabic, English, French, Italian), book/chapter navigation, and offline chapter reading.
-- Guided Rosary with mystery selection, localized sequence, bead progression, bundled audio, play/pause/resume/stop, seek/progress, and guided auto-play.
-- Prayer Library with bundled fallback, Firestore content merge, search/display, and prayer favorites.
-- Mass Schedule and Activities calendar with local reminders (one day before, one hour before, or at event time), reminder cancellation, and a personal reminder list.
-- Priest Announcements and voice-message playback.
-- Parish Life groups, activities, galleries/photos, and video display.
-- Discover Our Faith, Our Church, Saints Calendar (bundled 2026/2027 data with an online repository-data fallback for other years), and Light a Candle.
-- Native App Settings screen with persisted Small / Normal / Large Dynamic Type choices, app version/build display, and translated privacy-status information in Arabic, English, French, and Italian.
-- Prayer request submission and personal request/reply list; priest-only request moderation.
-- Priest control screens for announcements, parish life, prayer library/faith content, Mass schedule, and prayer requests.
-- Notification inbox, read-state handling, category preferences, device registration flow, notification routing, and badge clearing.
-- ImageKit media upload integration, media display/playback, download/share/save flows, and native voice-note support in the source.
-- Arabic RTL and English/French/Italian LTR language support.
+## Media upload contract
 
-## Final source audit completed on 2026-12-04
+- Native uploader file: `ios/NativeParishApp/Sources/ParishMediaUploader.swift`.
+- Endpoint currently used by the website and iOS uploader: `https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/upload`.
+- Upload uses Firebase ID token authorization and multipart fields `file`, `kind`, `section`, and optional `contentDate`.
+- Client limits: image 8 MB, audio 100 MB, video 100 MB, PDF 25 MB.
+- Upload body is written to a temporary multipart file and sent with file-based URLSession upload to avoid holding the entire media file in memory.
+- This is an existing media endpoint contract. No Cloudflare Worker code, configuration, or production deployment was changed.
+- Do not change the media or notification Worker as part of iOS-only work without explicit approval.
 
-- Fixed the notification badge-sync authorization header in `ParishBackend.swift`: the request now interpolates and sends the current Firebase ID token correctly.
-- Updated the native Saints Calendar so an HTTP 404 for a year without a published JSON file is shown as calendar data not yet available, rather than a misleading internet-connection failure.
-- Copied the latest `firestore.rules` from `main` into this preparation branch only. This includes the missing-`prayerBlocked` field fix for prayer-request submission. No production rules were deployed or changed by this branch synchronization.
-- Audited the 23 commits that were on `main` but not on this branch. They do not change native iOS source. All 308 Bible files have identical Git blob SHAs across branches; each of the four language indexes contains 73 books.
-- The repository currently publishes Saints Calendar data only for 2026 and 2027. There is no verified 2028 file, so future-year observances must wait for approved data rather than being generated or guessed.
-- The website/Android reminder changes were not copied into Swift: the iOS app already has native local reminders with one-day, one-hour, and event-time choices, replacement/cancellation, and local preference handling.
+## App Store blockers
 
-The source-level Remember me parity update is committed on `ios-preparation` and requires a fresh simulator workflow to finish before it can be marked build-verified.
+1. The native project does not yet configure an AppIcon asset catalog. The existing `assets/Icon.png` is 500×500; it is not yet connected to the iOS target. Do not invent replacement parish artwork.
+2. `project.yml` does not yet declare final marketing/build version values.
+3. Active Apple Developer Program membership, App Store Connect access, App ID setup, signing certificate, provisioning profile, and protected GitHub signing secrets are needed for a signed archive and TestFlight.
+4. Push Notifications capability and APNs key/team/key IDs must be configured and verified for the native bundle ID. The notification Worker has not been changed.
+5. Physical iPhone/iPad testing is still required for authentication, all languages/RTL, offline Bible, audio, reminders, prayer requests, priest controls, media upload/download/share, microphone, notifications, and background/foreground behavior.
+6. App Store screenshots, metadata, age-rating answers, privacy disclosures, support/privacy URLs, review notes, and reviewer access instructions remain to be prepared.
+7. Obtain parish-approved privacy policy and terms. Registration currently includes consent acceptance; confirm final approved policy text and public URLs before submission.
 
-## Remaining source/product work before a release candidate
+## Important review consideration
 
-1. **Favorites scope:** the current saved-favorites store covers prayers. Favorites for Rosary guides, announcements, Masses, and activities are not yet implemented.
-2. **Accessibility refinement:** the settings screen now exposes the system Dynamic Type sizes. Some custom fixed-layout components may need individual accessibility-size adjustments after physical-device review.
-3. **Policy/support:** obtain parish-approved privacy policy, terms, and support URL. Do not invent legal/policy wording or enable new-account registration before approval.
-4. **Calendar maintenance:** the native calendar currently bundles 2026 and 2027. Future-year content needs approved source data; do not fabricate saints or observances.
-5. **App Store assets:** final app icon, launch screen, screenshots, description, keywords, age-rating answers, privacy nutrition labels, support/privacy URLs, review notes, and reviewer access instructions remain to be prepared.
-6. **Device archive pipeline:** the current GitHub workflow builds an unsigned simulator app only. A signed iPhone archive/TestFlight workflow still needs Apple signing credentials and provisioning.
+Prayer requests may contain information revealing religious beliefs. Apple may scrutinize the app's collection, storage, disclosure, retention, and deletion practices under its privacy rules. This is a review risk to address transparently in the privacy disclosures and review notes, not a prediction of rejection.
 
-## External requirements and physical-device validation
+## Scope and safety
 
-These cannot be proven by the simulator workflow and require the owner's Apple account/device:
-
-- Active Apple Developer Program membership and access to App Store Connect.
-- Register App ID `com.notredamedusecours.parish` and enable Push Notifications.
-- Create an APNs authentication key and configure the existing notification Worker with the required APNs values (`APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY`, `APNS_BUNDLE_ID`). The Worker has not been changed.
-- Create the distribution certificate and provisioning profile, then configure protected GitHub signing secrets.
-- Install and test on a physical iPhone: sign-in/verification, all four languages and RTL, Bible offline, Rosary audio, prayer library, live content, prayer request submission/replies, priest controls, media upload/playback/download/share, microphone recording, notification permission/taps, and local reminders.
-- Verify push delivery end-to-end on a physical device, including notification tap routing and badge clearing.
-- Archive, validate, upload to TestFlight, and complete the review test cycle before App Store submission.
-
-## Branch and production safety
-
-- The iOS branch remains isolated. The 23 main-only commits were reviewed; none changes native iOS source. The shared Firestore rules file has been synchronized, and Bible files already match exactly. No wholesale merge is needed.
-- Do not merge the branch into `main` without explicit approval. The 23 main-only commits have been reviewed and the shared rules fix is synchronized; the latest simulator build must pass for the Remember me parity update.
-- Do not merge into `main`, deploy Pages, alter Android, change Firestore production rules/settings, or modify either Cloudflare Worker without explicit approval.
-- The ImageKit Worker and notification Worker remain separate and untouched.
-- Oracle VPS media migration is a separate planned task. Keep ImageKit in place until the replacement API, access control, TLS, backups, retention, and cross-platform compatibility are tested.
-
-## Current release assessment
-
-The native iOS project compiled successfully in build #207 before the Remember me parity update. A fresh simulator build is required to verify that latest change. It is **not yet a signed, device-tested release candidate**. The remaining work is a combination of the source/product items above and Apple-account/device-dependent validation.
+- All current work is isolated to `ios-appstore-prep`.
+- Do not merge into `main`, deploy Pages, alter Android, change Firebase production configuration/rules, or modify either Cloudflare Worker without explicit approval.
+- The old `ios-preparation` branch is diverged from `main`; do not merge it blindly.

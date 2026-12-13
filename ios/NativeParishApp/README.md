@@ -1,59 +1,62 @@
 # Native iOS app — Notre-Dame-du-Secours
 
-This is a separate native SwiftUI iOS application. It does not replace the parish website or Android application.
+A separate native SwiftUI application. It does not replace the parish website or Android app.
 
 ## Project
 
 - iOS deployment target: 16.0
-- Bundle identifier: `com.notredamedusecours.parish`
+- Bundle ID: `com.notredamedusecours.parish`
 - UI: SwiftUI
 - Project generation: XcodeGen
-- Firebase: existing parish Firebase project, using a private `Config/GoogleService-Info.plist`
-- Build workflow: GitHub Actions on macOS; simulator build only, no EAS and no production deployment
+- Firebase: existing parish project, using private `Config/GoogleService-Info.plist`
+- Build: GitHub Actions macOS/Xcode simulator workflow
+- No Expo/EAS
 
-## Implemented functionality
+## Implemented source features
 
-- Arabic, English, French, and Italian UI with Arabic right-to-left layout.
-- Existing Firebase email/password sign-in, verified-email checks, and priest authorization.
-- Four locally bundled Catholic Bible datasets and offline reading.
-- Guided Rosary with mysteries, bead progression, bundled audio controls, and guided playback.
-- Prayer Library with bundled fallback and Firestore content synchronization.
-- Mass Schedule and Activities calendar with personal local reminders and cancellation.
-- Priest Announcements and voice-message playback.
-- Parish Life groups, activities, photo galleries, and video display.
-- Discover Our Faith, Our Church, Saints Calendar (2026/2027 bundled data), and Light a Candle.
-- Prayer request submission, personal request/reply list, and priest-only moderation.
-- Priest content administration for announcements, parish life, prayer/faith content, and Mass schedule.
-- Notification inbox, preferences, device registration flow, tap routing, and badge clearing.
-- ImageKit media upload integration, media display/playback, download/share/save flows, and voice-note support.
-- Prayer favorites.
+- Arabic, English, French, and Italian UI with Arabic RTL.
+- Firebase email/password authentication, verified-email checks, password reset, registration consent UI, and sign-out.
+- Account deletion flow; personal account data is deleted while shared parish content remains.
+- Four bundled Catholic Bible datasets (73 books each) and offline reading.
+- Guided Rosary and bundled audio.
+- Prayer Library and prayer favorites.
+- Mass schedule, activities/calendar, and local reminders.
+- Announcements with voice playback and PDF attachments.
+- Parish Life groups, activities, galleries, videos, voice notes, and PDF attachments.
+- Prayer requests, personal replies, and priest moderation.
+- Priest content administration.
+- Notification inbox, preferences, device registration, routing, and badge handling.
+- Saints Calendar with bundled 2026/2027 data.
+- Light a Candle, Discover Our Faith, and Our Church.
+- Live Important Links tab in Our Church, loaded from Firestore `siteContent/importantLinks`.
+- Native media upload/playback/download/share/save and voice recording.
+
+## Media uploader
+
+- Source: `Sources/ParishMediaUploader.swift`.
+- Uses current website media endpoint: `https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/upload`.
+- Authenticates with Firebase ID token.
+- Multipart upload body is written to a temporary file and uploaded with URLSession file-based upload.
+- Limits: image 8 MB, audio 100 MB, video 100 MB, PDF 25 MB.
+- PDFs are stored as metadata in Announcements or Parish Life and rendered as HTTPS links.
+- Worker code/configuration is not part of this iOS change and must not be altered without approval.
 
 ## Build verification
 
-The iOS Simulator workflow succeeded on 2026-12-04:
+- Simulator build #344 passed for the source before the latest filename/date/progress refinements: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/49093481990
+- A new simulator build is required to verify the latest commit.
+- Simulator build does not create a signed iPhone archive or verify physical-device behavior, APNs, TestFlight, or App Store approval.
 
-- Workflow run #193: https://github.com/danatstores-wq/Notre-Dame-du-Secours/actions/runs/47292534094
-- Branch commit: `838c7cd21bb6bb8311c9b3fe1074d9ef6690a362`
-- Artifact: `notre-dame-du-secours-ios-simulator`
+## App Store readiness still required
 
-This is an unsigned simulator build. It does not install on a physical iPhone and does not verify APNs, TestFlight, or App Store readiness.
+- Add and configure the AppIcon asset catalog using approved parish artwork. Existing `assets/Icon.png` is 500×500 and is not currently connected to the iOS target.
+- Set release marketing/build version values.
+- Confirm approved privacy policy and terms, plus support/privacy URLs.
+- Prepare App Store metadata, screenshots, privacy disclosures, age rating, review notes, and reviewer access.
+- Configure Apple Developer signing, provisioning, App ID Push Notifications capability, APNs key, and protected GitHub secrets.
+- Build signed archive and upload to TestFlight.
+- Test on physical iPhone/iPad, including Firebase, offline Bible, RTL, audio, reminders, prayer requests, priest access, media, microphone, APNs, and lifecycle behavior.
 
-## Remaining before release
+## Scope safety
 
-- Expand favorites to Rosary guides, announcements, Masses, and activities.
-- Add a complete settings/accessibility screen with adjustable in-app text sizing and privacy/app-version information.
-- Obtain parish-approved privacy policy, terms, and support URL. New account registration remains disabled until approved policy/consent text is available.
-- Obtain approved Saints Calendar data beyond 2027 when needed; do not invent entries.
-- Prepare app icon, launch screen, App Store metadata, screenshots, privacy disclosures, age rating, review notes, and reviewer access.
-- Configure Apple Developer signing/provisioning and a signed iPhone archive/TestFlight workflow.
-- Test all critical workflows on a physical iPhone, especially Firebase, notifications/APNs, media, microphone, offline Bible, RTL layout, and reminders.
-
-## Required owner access
-
-An active Apple Developer Program membership and App Store Connect access are required for distribution. The App ID `com.notredamedusecours.parish` must have Push Notifications enabled. An APNs authentication key, distribution certificate, provisioning profile, and protected GitHub signing secrets are required for device distribution and push testing.
-
-The existing notification Worker already contains an APNs delivery path. Its live APNs secrets have not been verified and the Worker has not been modified. Keep the ImageKit upload Worker and notification Worker separate.
-
-## Safety boundaries
-
-All work remains on `ios-preparation`. Do not merge into `main`, deploy Pages, change Android, change Firebase production configuration/rules, or modify either Cloudflare Worker without explicit owner approval. Keep ImageKit operational until the Oracle VPS replacement has been tested for security, backups, retention, and Android/iOS compatibility.
+Current work is on `ios-appstore-prep`. Do not merge to `main`, deploy Pages, change Android, modify Firebase production settings/rules, or edit either Cloudflare Worker without explicit approval. The old `ios-preparation` branch is diverged and must not be merged blindly.

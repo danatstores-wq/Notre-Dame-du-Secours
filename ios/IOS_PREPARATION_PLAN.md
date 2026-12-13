@@ -1,60 +1,51 @@
-# iOS Preparation — Notre-Dame-du-Secours
+# Native iOS App Store Preparation Plan
 
-## Isolation rules
+## Confirmed direction
 
-- This work belongs only to the `ios-preparation` branch.
-- Never commit iOS preparation changes to `main`.
-- Do not edit Android-specific files, Android build workflows, or Android application behavior.
-- Do not change Firebase project settings or either Cloudflare Worker as part of this preparation.
-- Do not merge this branch or deploy it to GitHub Pages without the owner's explicit approval.
+- Build a real native SwiftUI iOS app, not an Expo/EAS project or a website wrapper.
+- Keep iOS work isolated from Android and the production website.
+- Current working branch: `ios-appstore-prep`, based on current `main`.
+- Do not merge into `main`, deploy Pages, change Firebase production settings/rules, or modify Cloudflare Workers without explicit approval.
+- Apple Developer enrollment is being handled separately by the owner.
 
-## Initial repository findings (main branch, read-only inspection)
+## Current implementation
 
-- The current product is documented as a multilingual mobile web app / PWA (Arabic, French, Italian, English), not a React Native project.
-- The application entry point is the root `index.html`.
-- The inspected root does not contain `package.json`, `app.json`, or `capacitor.config.ts`.
-- The HTML already detects iOS devices and adds an `ios-device` CSS class.
-- The current HTML Content Security Policy already lists the existing Firebase, ImageKit, and church API endpoints. Those endpoints and the two Cloudflare Workers must remain unchanged during iOS preparation.
+The native app already includes Firebase authentication, registration with policy acceptance, account deletion, four languages, offline Catholic Bible, Rosary, prayer library, Mass schedule, announcements, Parish Life, prayer requests, priest administration, notification inbox/device registration, Saints Calendar, Light a Candle, Discover Our Faith, Our Church, and native media handling.
 
-## Proposed iOS path
+Recent iOS-only work adds:
+- PDF upload/display in Announcements and Parish Life.
+- Live Important Links in Our Church, loaded from Firestore `siteContent/importantLinks`.
+- R2 media uploader naming and file-based multipart upload.
+- Original filename preservation and optional content date metadata.
 
-1. Audit the existing PWA for iPhone Safari behavior, safe-area handling, viewport sizing, media capture/playback, downloads/sharing, authentication, and notification behavior.
-2. Decide whether the first iOS release should remain an installable Safari PWA or be packaged as a native iOS app. Do not introduce a framework or wrapper until the audit establishes the need.
-3. If a native App Store app is required, prepare an isolated iOS wrapper/build configuration in this branch only. Do not use Expo/EAS unless the owner explicitly changes that requirement.
-4. Keep Firebase/APNs work separate from the existing Android configuration. Do not change the live Firebase project or APNs settings until an Apple Developer account and a reviewed iOS design are available.
-5. Add a macOS/Xcode build path only after the source and signing approach are agreed. A native iOS build requires Xcode on macOS.
-6. Test the iOS experience independently, then request approval before any merge or deployment.
+## Build pipeline
 
-## Current status
+- Workflow: `.github/workflows/build-ios-simulator.yml`.
+- Runs on GitHub Actions macOS/Xcode and generates the Xcode project with XcodeGen.
+- Current workflow produces an unsigned iOS Simulator app only.
+- It does not produce a signed iPhone IPA/archive or TestFlight upload.
+- Run #344 passed before the latest small refinements; a new run is required to verify the latest commit.
 
-- Branch created from `main`: `ios-preparation`.
-- This document is the only intended initial change.
-- No application source, Android configuration, Firebase configuration, Cloudflare Worker, or deployment workflow has been changed.
-- No Apple Developer account or signing credentials are available yet.
+## Remaining tasks, in order
 
-## Confirmed release target
+1. Verify the latest simulator build and fix any compiler failures.
+2. Inspect and connect the parish's approved 1024×1024 app artwork to an iOS AppIcon asset catalog. Existing `assets/Icon.png` is 500×500 and is not configured in the iOS target. Do not create replacement branding without approval.
+3. Set final `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` when the release version is agreed.
+4. Review privacy policy/terms wording and public support/privacy URLs. Registration has a consent UI; ensure it uses the parish-approved final policy.
+5. Prepare App Store listing: screenshots from real app screens, description, keywords, category, age-rating answers, privacy disclosures, support URL, privacy URL, review notes, and reviewer access instructions.
+6. In Apple Developer/App Store Connect, register the bundle ID `com.notredamedusecours.parish`, enable Push Notifications, create APNs key and signing assets, and configure protected GitHub secrets.
+7. Build a signed iPhone archive and distribute through TestFlight.
+8. Test on physical iPhone/iPad, including authentication, all languages/RTL, offline Bible, audio, local reminders, prayer requests, priest-only functions, media upload/download/share, microphone, APNs, and lifecycle behavior.
+9. Address App Review feedback and submit only after the owner approves.
 
-The owner confirmed that the goal is public distribution through the Apple App Store.
+## Backend boundaries
 
-## App Store-specific preparation
+- Firebase project: `notre-dame-du-secours`; existing accounts and Firestore collections are reused.
+- Current media endpoint used by website/iOS: `https://notre-dame-media-api-r2-migration.notredamedusecours5.workers.dev/upload`.
+- Notification registration endpoint remains the existing parish API worker.
+- No Firebase production settings/rules or Cloudflare Worker code/configuration is changed by this plan.
+- The old `ios-preparation` branch is diverged from `main`; do not merge it blindly.
 
-- Treat this as a real iOS product, not an automatic website wrapper.
-- Apple Guideline 4.2 requires useful app functionality, content, and UI beyond a repackaged website. The current PWA must therefore be evaluated carefully before selecting a packaging approach.
-- Prioritize native-feeling iOS behavior and test the actual app on iPhones and iPads.
-- Prepare App Store metadata, screenshots showing real app use, support contact, privacy policy, age-rating answers, and reviewer instructions.
-- Prepare a stable reviewer/demo account for user-facing features and a separate explanation of priest-only administrative access. Never put credentials in this repository.
-- Keep the app's existing account, prayer, parish, media, and notification functionality available during review.
-- The Apple Developer Program membership is not yet available; do not create signing secrets or attempt App Store submission until the owner enrolls.
+## App Review privacy risk to assess
 
-## Immediate next audit
-
-Read-only audit the existing app source and identify iOS-specific risks in:
-- iOS Safari/PWA installation and viewport/safe-area layout
-- media capture, upload, playback, download, and share flows
-- Firebase Authentication and Firestore usage from iOS browsers
-- web push support and limitations versus native APNs notifications
-- service worker and manifest support
-- privacy disclosures and permissions
-- whether the product needs a native iOS app implementation to meet App Review Guideline 4.2
-
-No production configuration or Android source may be changed during this audit.
+Prayer requests can contain personal religious information. Clearly disclose what is collected, who can access it, how it is used, retention/deletion behavior, and how users delete their accounts. This may receive scrutiny under Apple's privacy rules; do not assume approval or rejection.
