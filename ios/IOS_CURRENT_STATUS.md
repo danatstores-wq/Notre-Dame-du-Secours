@@ -19,7 +19,7 @@ Base branch: `main` (production; unchanged)
 - Firebase email/password sign-in, email verification, password reset, sign-out, priest-only controls, and registration UI with privacy/terms acceptance.
 - Account deletion UI and backend flow. User-owned prayer requests, notification history, registered devices, and profile are deleted; shared parish content is retained.
 - Four bundled Catholic Bible datasets (73 books per language) for offline reading.
-- Guided Rosary, bundled audio, prayer library, favorites for prayers, Rosary mysteries, announcements, Masses, activities, and Parish Life, Mass schedule, calendar, local reminders, announcements, Parish Life, Saints Calendar (2026–2028 bundled), Light a Candle, Discover Our Faith, and Our Church.
+- Guided Rosary, bundled audio, prayer library, favorites for prayers, Rosary mysteries, announcements, Masses, activities, and Parish Life, with saved text snapshots and a displayed-language fallback, Mass schedule, calendar, local reminders, announcements, Parish Life, Saints Calendar (2026–2028 bundled), Light a Candle, Discover Our Faith, and Our Church.
 - Native notification inbox, preferences, device-registration flow, routing, and badge handling. Live APNs delivery is not yet configured/verified.
 - Priest controls for Mass schedule, announcements, Parish Life, prayer library/faith content, and prayer requests.
 - Native media upload, playback, download/share/save, and voice recording support.
@@ -52,7 +52,7 @@ Prayer requests may contain information revealing religious beliefs. Apple may s
 
 ## Scope and safety
 
-- Last verified branch head at this status update: `49a573a1f5606e00c9f9170bb369de6a4f69cc84` (66 commits ahead of `main`, 0 behind).
+- Last verified branch head at this status update: pending final source audit verification.
 - All current work is isolated to `ios-appstore-prep`.
 - Do not merge into `main`, deploy Pages, alter Android, change Firebase production configuration/rules, or modify either Cloudflare Worker without explicit approval.
 - The old `ios-preparation` branch is diverged from `main`; do not merge it blindly.
