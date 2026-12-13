@@ -133,7 +133,16 @@ struct ParishMediaAssetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            if isVideo {
+            if url.scheme?.lowercased() != "https" || url.host == nil {
+                Text(label(
+                    "This media link is not secure and cannot be opened.",
+                    "رابط الوسائط هذا غير آمن ولا يمكن فتحه.",
+                    "Ce lien multimédia n’est pas sécurisé et ne peut pas être ouvert.",
+                    "Questo collegamento multimediale non è sicuro e non può essere aperto."
+                ))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            } else if isVideo {
                 VideoPlayer(player: AVPlayer(url: url))
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -146,7 +155,7 @@ struct ParishMediaAssetView: View {
                 Button { transfer.download(url, language: language) } label: {
                     Label(label("Download", "تنزيل", "Télécharger", "Scarica"), systemImage: "arrow.down.circle")
                 }
-                .disabled(transfer.isDownloading)
+                .disabled(transfer.isDownloading || url.scheme?.lowercased() != "https" || url.host == nil)
                 .foregroundStyle(gold)
 
                 if let file = transfer.downloadedFile {
