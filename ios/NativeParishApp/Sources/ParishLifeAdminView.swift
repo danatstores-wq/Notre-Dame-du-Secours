@@ -174,7 +174,7 @@ struct ParishLifeAdminView: View {
                         items[currentIndex]["video"] = metadata
                         items[currentIndex]["videoURL"] = metadata["url"] as? String ?? ""
                     } else {
-                        var newItem: [String: Any] = ["id":"parish-videos-\(UUID().uuidString)", "title":["ar":url.deletingPathExtension().lastPathComponent,"fr":url.deletingPathExtension().lastPathComponent,"it":url.deletingPathExtension().lastPathComponent,"en":url.deletingPathExtension().lastPathComponent], "description":["ar":"","fr":"","it":"","en":""], "video":metadata, "videoURL":metadata["url"] as? String ?? ""]
+                        let newItem: [String: Any] = ["id":"parish-videos-\(UUID().uuidString)", "title":["ar":url.deletingPathExtension().lastPathComponent,"fr":url.deletingPathExtension().lastPathComponent,"it":url.deletingPathExtension().lastPathComponent,"en":url.deletingPathExtension().lastPathComponent], "description":["ar":"","fr":"","it":"","en":""], "video":metadata, "videoURL":metadata["url"] as? String ?? ""]
                         items.append(newItem)
                     }
                 case .pdf:
@@ -254,7 +254,7 @@ struct ParishLifeAdminView: View {
     }
 
     @MainActor private func uploadVoiceRecording(fileURL: URL, itemID: String) async {
-        guard backend.isPriest, let index = items.firstIndex(where: { ($0["id"] as? String) == itemID }) else {
+        guard backend.isPriest, items.contains(where: { ($0["id"] as? String) == itemID }) else {
             try? FileManager.default.removeItem(at: fileURL)
             return
         }
