@@ -49,6 +49,8 @@ targets:
       - path: Config
         type: folder
         buildPhase: resources
+    resources:
+      - path: PrivacyInfo.xcprivacy
     dependencies:
       - package: Firebase
         product: FirebaseCore
