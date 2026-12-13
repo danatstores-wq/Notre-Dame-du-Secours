@@ -307,7 +307,7 @@ private struct ParishSectionView: View {
         .background(ParishPalette.background.ignoresSafeArea())
         .toolbarBackground(ParishPalette.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .task(id: section) { await loadContent() }
+        .task(id: "\(section.rawValue):\(backend.userID ?? "signed-out")") { await loadContent() }
         .onAppear { consumePendingMassRoute() }
         .onChange(of: appState.pendingMassDate) { _ in consumePendingMassRoute() }
     }
@@ -323,16 +323,25 @@ private struct ParishSectionView: View {
     @MainActor
     private func loadContent() async {
         guard contentKey != nil || section == .prayerRequests else { return }
+        let requestedUserID = backend.userID
+        content = nil
         isLoading = true
         error = nil
         defer { isLoading = false }
         do {
+            let loadedContent: String?
             if section == .prayerRequests {
-                content = try await backend.loadMyPrayerRequests()
+                loadedContent = try await backend.loadMyPrayerRequests()
             } else if let contentKey {
-                content = try await backend.loadSiteContent(key: contentKey)
+                loadedContent = try await backend.loadSiteContent(key: contentKey)
+            } else {
+                loadedContent = nil
             }
+            // Ignore a result if authentication changed while the request was in flight.
+            guard backend.userID == requestedUserID else { return }
+            content = loadedContent
         } catch {
+            guard backend.userID == requestedUserID else { return }
             self.error = error.localizedDescription
         }
     }
