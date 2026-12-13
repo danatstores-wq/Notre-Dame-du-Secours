@@ -98,7 +98,14 @@ enum ParishMediaUploader {
             throw ParishMediaUploadError.server(message ?? "R2 media upload failed (HTTP \(http.statusCode)).")
         }
         guard var result = try JSONSerialization.jsonObject(with: responseData) as? [String: Any],
-              result["url"] as? String != nil, result["fileId"] as? String != nil else {
+              let rawMediaURL = result["url"] as? String,
+              let mediaURL = URL(string: rawMediaURL),
+              mediaURL.scheme?.lowercased() == "https",
+              mediaURL.host != nil,
+              mediaURL.user == nil,
+              mediaURL.password == nil,
+              let fileID = result["fileId"] as? String,
+              !fileID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ParishMediaUploadError.invalidUploadResponse
         }
         result["type"] = result["type"] as? String ?? kind.label
