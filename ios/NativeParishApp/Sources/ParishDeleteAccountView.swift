@@ -3,6 +3,7 @@ import SwiftUI
 struct ParishDeleteAccountView: View {
     let language: ParishLanguage
     @EnvironmentObject private var backend: ParishBackend
+    @EnvironmentObject private var favoritesStore: ParishFavoritesStore
     @Environment(\.dismiss) private var dismiss
 
     @State private var password = ""
@@ -23,10 +24,10 @@ struct ParishDeleteAccountView: View {
             Form {
                 Section {
                     Text(word(
-                        "Deleting your account is permanent. Your profile, prayer requests, notification history and registered devices will be deleted. Shared parish content such as Mass schedules, announcements, prayers and parish media will remain available.",
-                        "حذف الحساب نهائي. سيتم حذف ملفك الشخصي وطلبات صلاتك وسجل الإشعارات والأجهزة المسجلة. ستبقى محتويات الرعية المشتركة، مثل مواعيد القداديس والإعلانات والصلوات ووسائط الرعية، متاحة.",
-                        "La suppression du compte est définitive. Votre profil, vos intentions de prière, l’historique des notifications et les appareils enregistrés seront supprimés. Les contenus partagés de la paroisse, comme les horaires des messes, les annonces, les prières et les médias, resteront disponibles.",
-                        "L’eliminazione dell’account è definitiva. Il profilo, le richieste di preghiera, la cronologia delle notifiche e i dispositivi registrati verranno eliminati. I contenuti parrocchiali condivisi, come gli orari delle Messe, gli avvisi, le preghiere e i media, resteranno disponibili."
+                        "Deleting your account is permanent. Your profile, prayer requests, notification history, registered devices, saved favorites and personal reminders will be deleted. Shared parish content such as Mass schedules, announcements, prayers and parish media will remain available.",
+                        "حذف الحساب نهائي. سيتم حذف ملفك الشخصي وطلبات صلاتك وسجل الإشعارات والأجهزة المسجلة والصلوات المفضلة والتذكيرات الشخصية. ستبقى محتويات الرعية المشتركة، مثل مواعيد القداديس والإعلانات والصلوات ووسائط الرعية، متاحة.",
+                        "La suppression du compte est définitive. Votre profil, vos intentions de prière, l’historique des notifications, les appareils enregistrés, les favoris et les rappels personnels seront supprimés. Les contenus partagés de la paroisse, comme les horaires des messes, les annonces, les prières et les médias, resteront disponibles.",
+                        "L’eliminazione dell’account è definitiva. Il profilo, le richieste di preghiera, la cronologia delle notifiche, i dispositivi registrati, i preferiti e i promemoria personali verranno eliminati. I contenuti parrocchiali condivisi, come gli orari delle Messe, gli avvisi, le preghiere e i media, resteranno disponibili."
                     ))
                     .font(.footnote)
                     .fixedSize(horizontal: false, vertical: true)
@@ -91,6 +92,8 @@ struct ParishDeleteAccountView: View {
         defer { isDeleting = false }
         do {
             try await backend.deleteMyAccount(password: password)
+            favoritesStore.clear()
+            await ParishLocalReminderStore.cancelAll()
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
