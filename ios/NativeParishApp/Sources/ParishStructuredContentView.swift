@@ -296,12 +296,17 @@ struct ParishStructuredContentView: View {
 
     private func scheduleCard(_ item: [String: Any]) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(itemText(item, keys: ["title", "label", "name"]))
-                .font(.headline)
-                .foregroundStyle(gold)
+            let title = itemText(item, keys: ["title", "label", "name"])
             let time = (item["time"] as? String) ?? (item["startTime"] as? String) ?? ""
             let location = (item["location"] as? String) ?? (item["place"] as? String) ?? ""
             let description = itemText(item, keys: ["description"])
+            HStack(alignment: .top) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(gold)
+                Spacer(minLength: 8)
+                favoriteButton(for: scheduleFavorite(item, title: title, time: time, location: location, description: description))
+            }
             if !time.isEmpty { Label(time, systemImage: "clock").foregroundStyle(.white) }
             if !location.isEmpty { Label(location, systemImage: "mappin.and.ellipse").foregroundStyle(.white) }
             if !description.isEmpty { Text(description).foregroundStyle(.secondary).lineSpacing(4) }
@@ -332,6 +337,29 @@ struct ParishStructuredContentView: View {
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "=", with: "")
+    }
+
+    private func scheduleFavorite(_ item: [String: Any], title: String, time: String, location: String, description: String) -> ParishFavoritePrayer {
+        let kind = selectedTab == 0 ? "mass" : "activity"
+        let stableID = (item["id"] as? String) ?? (item["massId"] as? String) ?? (item["eventId"] as? String) ?? title
+        var textByLanguage: [String: String] = [:]
+        for code in ["ar", "en", "fr", "it"] {
+            let localizedTitle = localizedValues(item, keys: ["title", "label", "name"])[code] ?? title
+            let localizedDescription = localizedValues(item, keys: ["description"])[code] ?? description
+            let date = selectedDateKey
+            let parts = [date, time, location, localizedDescription].filter { !$0.isEmpty }
+            textByLanguage[code] = ([localizedTitle] + parts).joined(separator: "\n")
+        }
+        let category = kind == "mass"
+            ? categoryNames("Mass Schedule", ar: "مواعيد القداديس", fr: "Horaires des messes", it: "Orari delle messe")
+            : categoryNames("Parish Activities", ar: "نشاطات الرعية", fr: "Activités paroissiales", it: "Attività parrocchiali")
+        return ParishFavoritePrayer(
+            id: kind + "|" + stableID + "|" + selectedDateKey + "|" + time,
+            title: localizedValues(item, keys: ["title", "label", "name"]),
+            text: textByLanguage,
+            categoryTitle: category,
+            kind: kind
+        )
     }
 
     private func reminderMenu(item: [String: Any], time: String, location: String) -> some View {
