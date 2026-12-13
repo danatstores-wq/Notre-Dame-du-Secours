@@ -373,6 +373,7 @@ private enum RosaryPlaybackError: LocalizedError {
 
 struct ParishRosaryView: View {
     let language: ParishLanguage
+    @EnvironmentObject private var favorites: ParishFavoritesStore
     @StateObject private var audio = RosaryAudioPlayer()
     @State private var mysteries: [RosaryMystery] = []
     @State private var selectedMystery = 0
@@ -433,32 +434,64 @@ struct ParishRosaryView: View {
             Text(word("اختر أسرار اليوم أو أي مجموعة", "Choisissez les mystères du jour ou un autre groupe", "Scegli i misteri del giorno o un altro gruppo", "Choose today's mysteries or another set"))
                 .font(.subheadline).foregroundStyle(BiblePalette.muted)
             ForEach(Array(mysteries.enumerated()), id: \.offset) { index, mystery in
-                Button {
-                    selectedMystery = index
-                } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(localized(mystery.name)).font(.headline)
-                            Spacer()
-                            if index == todayMystery {
-                                Text(word("أسرار اليوم", "Aujourd’hui", "Oggi", "Today"))
-                                    .font(.caption.bold()).foregroundStyle(BiblePalette.gold)
+                HStack(alignment: .top, spacing: 8) {
+                    Button {
+                        selectedMystery = index
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(localized(mystery.name)).font(.headline)
+                                Spacer()
+                                if index == todayMystery {
+                                    Text(word("أسرار اليوم", "Aujourd’hui", "Oggi", "Today"))
+                                        .font(.caption.bold()).foregroundStyle(BiblePalette.gold)
+                                }
+                                if index == selectedMystery {
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(BiblePalette.gold)
+                                }
                             }
-                            if index == selectedMystery {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(BiblePalette.gold)
+                            ForEach(Array(mystery.episodes.enumerated()), id: \.offset) { episodeIndex, episode in
+                                Text("\(episodeIndex + 1). \(localized(episode))")
+                                    .font(.caption).foregroundStyle(BiblePalette.muted)
                             }
                         }
-                        ForEach(Array(mystery.episodes.enumerated()), id: \.offset) { episodeIndex, episode in
-                            Text("\(episodeIndex + 1). \(localized(episode))")
-                                .font(.caption).foregroundStyle(BiblePalette.muted)
-                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(BiblePalette.background, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(index == selectedMystery ? BiblePalette.gold : .clear, lineWidth: 1.5))
+                    .buttonStyle(.plain)
+
+                    Button {
+                        let codes = ["ar", "fr", "it", "en"]
+                        let details = Dictionary(uniqueKeysWithValues: codes.map { code in
+                            (code, mystery.episodes.enumerated().map { "\($0.offset + 1). \($0.element[code] ?? $0.element["en"] ?? "")" }.joined(separator: "\n\n"))
+                        })
+                        favorites.toggle(ParishFavoritePrayer(
+                            id: "rosary|\(mystery.id)",
+                            title: mystery.name,
+                            text: details,
+                            categoryTitle: [
+                                "ar": "أسرار المسبحة الوردية",
+                                "fr": "Mystères du Rosaire",
+                                "it": "Misteri del Rosario",
+                                "en": "Rosary Mysteries"
+                            ],
+                            kind: "rosary"
+                        ))
+                    } label: {
+                        Image(systemName: favorites.contains("rosary|\(mystery.id)") ? "star.fill" : "star")
+                            .font(.title3)
+                            .foregroundStyle(BiblePalette.gold)
+                            .frame(width: 40, height: 40)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(favorites.contains("rosary|\(mystery.id)")
+                        ? word("إزالة من المفضلة", "Retirer des favoris", "Rimuovi dai preferiti", "Remove from favorites")
+                        : word("إضافة إلى المفضلة", "Ajouter aux favoris", "Aggiungi ai preferiti", "Add to favorites"))
                 }
-                .buttonStyle(.plain)
+                .padding(12)
+                .background(BiblePalette.background, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(index == selectedMystery ? BiblePalette.gold : .clear, lineWidth: 1.5))
             }
             Button {
                 buildGuide()
