@@ -61,8 +61,6 @@ targets:
         product: FirebaseAuth
       - package: Firebase
         product: FirebaseFirestore
-      - package: Firebase
-        product: FirebaseMessaging
     settings:
       base:
         PRODUCT_NAME: Notre-Dame-du-Secours
