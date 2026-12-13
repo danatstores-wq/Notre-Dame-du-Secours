@@ -131,15 +131,18 @@ final class ParishAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        _ = ParishFirebase.configure()
+        let firebaseReady = ParishFirebase.configure()
         UNUserNotificationCenter.current().delegate = self
-        Messaging.messaging().delegate = self
+        if firebaseReady {
+            Messaging.messaging().delegate = self
+        }
         return true
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         // Associate Apple's device token with Firebase Messaging. The FCM token,
         // not this raw APNs token, is what the parish notification service stores.
+        guard ParishFirebase.isConfigured else { return }
         Messaging.messaging().apnsToken = deviceToken
     }
 
