@@ -155,7 +155,8 @@ struct ParishLifeAdminView: View {
                 let hasAccess = url.startAccessingSecurityScopedResource()
                 defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
                 let uploadSection = mediaImportTarget == .pdf ? "parish-life" : "parish"
-                let metadata = try await ParishMediaUploader.uploadParishMedia(fileURL: url, kind: mediaImportTarget.uploadKind, section: uploadSection)
+                let contentDate = mediaImportTarget == .pdf ? (items.first(where: { ($0["id"] as? String) == itemID })?["date"] as? String) : nil
+                let metadata = try await ParishMediaUploader.uploadParishMedia(fileURL: url, kind: mediaImportTarget.uploadKind, section: uploadSection, contentDate: contentDate)
                 guard let currentIndex = items.firstIndex(where: { ($0["id"] as? String) == itemID }) else {
                     throw ParishBackendError.invalidSiteContent
                 }
