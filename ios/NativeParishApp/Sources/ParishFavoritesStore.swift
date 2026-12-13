@@ -35,6 +35,11 @@ final class ParishFavoritesStore: ObservableObject {
         persist()
     }
 
+    func clear() {
+        prayers = []
+        UserDefaults.standard.removeObject(forKey: storageKey)
+    }
+
     private func persist() {
         guard let data = try? JSONEncoder().encode(prayers) else { return }
         UserDefaults.standard.set(data, forKey: storageKey)
