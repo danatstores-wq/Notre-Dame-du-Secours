@@ -23,6 +23,24 @@ This guide prepares the existing native iOS target for a signed GitHub Actions a
 
 Do not paste certificates, private keys, passwords, or provisioning profiles into chat or commit them to the repository.
 
+### Creating the distribution certificate from Windows (no Mac required)
+
+If OpenSSL is available in Git for Windows or installed separately, create the private key and CSR in a private local folder:
+
+```powershell
+openssl genrsa -out ios_distribution_private.key 2048
+openssl req -new -key ios_distribution_private.key -out ios_distribution.csr -subj "/CN=Notre-Dame-du-Secours Apple Distribution"
+```
+
+Upload `ios_distribution.csr` when Apple asks for the Certificate Signing Request. Download the issued Apple Distribution certificate (`.cer`) and convert it into a password-protected `.p12`:
+
+```powershell
+openssl x509 -inform DER -in distribution.cer -out distribution.pem
+openssl pkcs12 -export -inkey ios_distribution_private.key -in distribution.pem -out distribution.p12
+```
+
+Keep `ios_distribution_private.key` and the `.p12` password private. The private key must match the CSR used to create the Apple certificate. If the downloaded certificate is already PEM encoded, omit `-inform DER`.
+
 ## 2. GitHub Actions secrets
 
 Add these repository Actions secrets in Settings → Secrets and variables → Actions:
