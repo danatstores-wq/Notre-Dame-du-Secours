@@ -143,17 +143,16 @@ final class ParishBackend: ObservableObject {
         let uid = user.uid
         let db = Firestore.firestore()
 
-        // Delete only records owned by this UID. Process in safe batches.
-        let prayerRequests = try await db.collection("prayerRequests")
-            .whereField("userId", isEqualTo: uid).getDocuments()
-        try await deleteDocuments(prayerRequests.documents.map { $0.reference }, database: db)
+        // Delete only records owned by this UID. Read and delete at most 450
+        // documents per pass so large accounts do not require an unbounded read.
+        try await deleteMatchingDocuments(
+            in: db.collection("prayerRequests").whereField("userId", isEqualTo: uid),
+            database: db
+        )
 
         let userRef = db.collection("users").document(uid)
-        let inbox = try await userRef.collection("notificationInbox").getDocuments()
-        try await deleteDocuments(inbox.documents.map { $0.reference }, database: db)
-
-        let devices = try await userRef.collection("devices").getDocuments()
-        try await deleteDocuments(devices.documents.map { $0.reference }, database: db)
+        try await deleteMatchingDocuments(in: userRef.collection("notificationInbox"), database: db)
+        try await deleteMatchingDocuments(in: userRef.collection("devices"), database: db)
 
         // Delete the profile after its subcollections; Firestore does not cascade-delete.
         try await userRef.delete()
@@ -165,11 +164,14 @@ final class ParishBackend: ObservableObject {
         UserDefaults.standard.removeObject(forKey: "parish.auth.rememberMe")
     }
 
-    private func deleteDocuments(_ references: [DocumentReference], database: Firestore) async throws {
-        for start in stride(from: 0, to: references.count, by: 450) {
-            let end = min(start + 450, references.count)
+    private func deleteMatchingDocuments(in query: Query, database: Firestore) async throws {
+        while true {
+            let snapshot = try await query.limit(to: 450).getDocuments()
+            guard !snapshot.documents.isEmpty else { return }
             let batch = database.batch()
-            for reference in references[start..<end] { batch.deleteDocument(reference) }
+            for document in snapshot.documents {
+                batch.deleteDocument(document.reference)
+            }
             try await batch.commit()
         }
     }
