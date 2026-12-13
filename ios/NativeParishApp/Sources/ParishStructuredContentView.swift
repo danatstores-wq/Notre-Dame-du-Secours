@@ -153,6 +153,7 @@ struct ParishStructuredContentView: View {
                            url.scheme?.lowercased() == "https" {
                             ParishAnnouncementAudioPlayer(url: url, language: language)
                         }
+                        documentLinks(item)
                     }
                     .padding(15)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -216,6 +217,7 @@ struct ParishStructuredContentView: View {
                            voiceURL.scheme?.lowercased() == "https" {
                             ParishAnnouncementAudioPlayer(url: voiceURL, language: language)
                         }
+                        documentLinks(item)
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -473,6 +475,29 @@ struct ParishStructuredContentView: View {
             return
         }
         payload = value
+    }
+
+    @ViewBuilder
+    private func documentLinks(_ item: [String: Any]) -> some View {
+        let documents = item["documents"] as? [[String: Any]] ?? []
+        if !documents.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(localized("PDF documents", ar: "ملفات PDF", fr: "Documents PDF", it: "Documenti PDF"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(gold)
+                ForEach(Array(documents.enumerated()), id: \.offset) { entry in
+                    if let source = entry.element["url"] as? String,
+                       let url = URL(string: source),
+                       url.scheme?.lowercased() == "https" {
+                        Link(destination: url) {
+                            Label(entry.element["name"] as? String ?? "PDF", systemImage: "doc.text")
+                                .font(.footnote)
+                                .foregroundStyle(gold)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func emptyState(text: String) -> some View {
