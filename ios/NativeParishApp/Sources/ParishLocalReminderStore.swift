@@ -117,7 +117,15 @@ final class ParishLocalReminderStore: ObservableObject {
         center.removePendingNotificationRequests(
             withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
         )
+        // Remove notifications already delivered to Notification Center as well;
+        // otherwise a deleted account can leave personal reminder alerts visible.
+        let delivered = await center.deliveredNotifications()
+        center.removeDeliveredNotifications(
+            withIdentifiers: delivered.map(\.request.identifier).filter { $0.hasPrefix(prefix) }
+        )
         UserDefaults.standard.removeObject(forKey: "parish.personalReminders.v1")
+        // These are local account preferences, not shared device configuration.
+        UserDefaults.standard.removeObject(forKey: "parish.notificationPreferences")
         NotificationCenter.default.post(name: .parishPersonalRemindersCleared, object: nil)
     }
 
