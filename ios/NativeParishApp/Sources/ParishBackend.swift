@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import CryptoKit
 import FirebaseAuth
 import FirebaseFirestore
 
@@ -21,9 +22,8 @@ final class ParishBackend: ObservableObject {
         isConfigured = true
         // Firebase iOS Auth persists credentials in the Keychain. Match the Android
         // session-only option by clearing a non-remembered session on the next launch.
-        if UserDefaults.standard.object(forKey: "parish.auth.rememberMe") as? Bool == false {
-            try? Auth.auth().signOut()
-        }
+        let shouldClearSession = UserDefaults.standard.object(forKey: "parish.auth.rememberMe") as? Bool == false
+        let previousUser = shouldClearSession ? Auth.auth().currentUser : nil
         authListener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             Task { @MainActor in
                 self?.userID = user?.uid
@@ -35,6 +35,14 @@ final class ParishBackend: ObservableObject {
                 } else {
                     self?.stopNotificationInboxListener()
                 }
+            }
+        }
+        if let previousUser {
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                // Best-effort cleanup before ending a session-only login.
+                try? await self.unregisterCurrentDevice(for: previousUser)
+                try? Auth.auth().signOut()
             }
         }
     }
@@ -123,10 +131,10 @@ final class ParishBackend: ObservableObject {
             if !alreadyVerified {
                 try await user.sendEmailVerification()
             }
-            try signOut()
+            try await signOut()
             return alreadyVerified
         } catch {
-            try? signOut()
+            try? await signOut()
             throw error
         }
     }
@@ -150,11 +158,11 @@ final class ParishBackend: ObservableObject {
                 "policyAcceptanceMethod": "in_app_registration"
             ])
             try await user.sendEmailVerification()
-            try signOut()
+            try await signOut()
         } catch {
             // Do not leave a newly created, possibly unverified account active
             // in the app when profile setup or verification delivery fails.
-            try? signOut()
+            try? await signOut()
             throw error
         }
     }
@@ -224,8 +232,27 @@ final class ParishBackend: ObservableObject {
         }
     }
 
-    func signOut() throws {
+    /// Removes this account's device-token record before ending the session.
+    /// Firestore rules explicitly allow an account owner to delete their own device record.
+    private func unregisterCurrentDevice(for user: User) async throws {
+        guard let savedToken = UserDefaults.standard.string(forKey: "parish.apns.deviceToken"),
+              let tokenData = Data(base64Encoded: savedToken) else { return }
+        let token = tokenData.map { String(format: "%02.2hhx", $0) }.joined()
+        let digest = SHA256.hash(data: Data("ios:\(token)".utf8))
+        let deviceID = "ios_" + digest.map { String(format: "%02x", $0) }.joined()
+        try await Firestore.firestore()
+            .collection("users").document(user.uid)
+            .collection("devices").document(deviceID)
+            .delete()
+    }
+
+    func signOut() async throws {
         guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        if let user = Auth.auth().currentUser {
+            // If remote removal fails, keep the session active so the user can retry;
+            // signing out first could leave this phone receiving the previous user's alerts.
+            try await unregisterCurrentDevice(for: user)
+        }
         try Auth.auth().signOut()
         userID = nil
         email = nil
