@@ -49,7 +49,6 @@ enum ParishMediaUploader {
         guard mimeType != "application/octet-stream" else { throw ParishMediaUploadError.unsupportedFileType(kind.label) }
 
         let idToken = try await user.getIDToken(forcingRefresh: true)
-        let boundary = "ParishR2-\(UUID().uuidString)"
         let safeName = fileURL.lastPathComponent.unicodeScalars.map { scalar -> Character in
             CharacterSet.alphanumerics.contains(scalar) || "._-".unicodeScalars.contains(scalar) ? Character(scalar) : "_"
         }
