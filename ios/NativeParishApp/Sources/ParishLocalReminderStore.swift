@@ -133,6 +133,7 @@ final class ParishLocalReminderStore: ObservableObject {
     static func clearForAccountDeletion() async {
         await cancelAll()
         UserDefaults.standard.removeObject(forKey: "parish.notificationPreferences")
+        UserDefaults.standard.removeObject(forKey: "parish.apns.deviceToken")
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 
