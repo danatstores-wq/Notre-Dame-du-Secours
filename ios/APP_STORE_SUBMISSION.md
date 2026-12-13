@@ -74,7 +74,7 @@ Have fluent speakers review religious terminology; do not publish unreviewed mac
 - Terms: https://danatstores-wq.github.io/Notre-Dame-du-Secours/terms.html
 - Account deletion information: https://danatstores-wq.github.io/Notre-Dame-du-Secours/delete-account.html
 - These project-site paths match the URLs currently embedded in the native registration UI. The files exist in the production repository's `main` branch; confirm the published Pages URLs load successfully before submission.
-- Support URL: **NOT CONFIRMED**. Apple requires a support page with actual contact information. Do not substitute a guessed URL.
+- Candidate Support URL: `https://danatstores-wq.github.io/Notre-Dame-du-Secours/privacy.html` — the existing page displays the parish contact email `notredamedusecours5@gmail.com` in all four languages. Confirm with the parish owner that this page is acceptable as the public support destination; a dedicated support page is preferable if the parish later provides one.
 - Confirm that the public policy and terms match the final native app and actual backend practices.
 
 ## App Store Connect decisions to complete
