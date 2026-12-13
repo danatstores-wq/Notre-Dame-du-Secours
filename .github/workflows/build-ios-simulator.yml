@@ -66,6 +66,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      - name: Validate simulator privacy manifest
+        working-directory: ios/NativeParishApp
+        run: |
+          set -euo pipefail
+          APP="build/DerivedData/Build/Products/Debug-iphonesimulator/Notre-Dame-du-Secours.app"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          plutil -lint "$APP/PrivacyInfo.xcprivacy"
+
       - name: Upload iOS Simulator app
         uses: actions/upload-artifact@v4
         with:
@@ -124,6 +132,14 @@ jobs:
             -archivePath build/Notre-Dame-du-Secours-unsigned.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             archive
+
+      - name: Validate archived privacy manifest
+        working-directory: ios/NativeParishApp
+        run: |
+          set -euo pipefail
+          APP="build/Notre-Dame-du-Secours-unsigned.xcarchive/Products/Applications/Notre-Dame-du-Secours.app"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          plutil -lint "$APP/PrivacyInfo.xcprivacy"
 
       - name: Upload unsigned iOS archive
         uses: actions/upload-artifact@v4
