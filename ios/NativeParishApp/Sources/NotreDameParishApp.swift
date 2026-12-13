@@ -18,19 +18,29 @@ struct NotreDameParishApp: App {
                 .preferredColorScheme(.dark)
                 .onAppear {
                     ParishAppDelegate.pushManager = pushManager
-                    if backend.userID != nil, backend.isEmailVerified,
-                       let savedToken = UserDefaults.standard.string(forKey: "parish.apns.deviceToken"),
-                       let tokenData = Data(base64Encoded: savedToken) {
-                        Task { await pushManager.register(deviceToken: tokenData) }
-                    }
+                    registerCachedPushTokenIfEligible()
                 }
                 .onChange(of: backend.userID) { userID in
-                    guard userID != nil, backend.isEmailVerified,
-                          let savedToken = UserDefaults.standard.string(forKey: "parish.apns.deviceToken"),
-                          let tokenData = Data(base64Encoded: savedToken) else { return }
-                    // Re-associate the cached APNs token with each newly signed-in account.
-                    Task { await pushManager.register(deviceToken: tokenData) }
+                    if userID == nil {
+                        pushManager.resetForSignedOut()
+                    } else {
+                        registerCachedPushTokenIfEligible()
+                    }
+                }
+                .onChange(of: backend.isEmailVerified) { isVerified in
+                    if isVerified {
+                        // Verification can become true after the UID change callback;
+                        // observe it too so the cached token is not missed.
+                        registerCachedPushTokenIfEligible()
+                    }
                 }
         }
+    }
+
+    private func registerCachedPushTokenIfEligible() {
+        guard backend.userID != nil, backend.isEmailVerified,
+              let savedToken = UserDefaults.standard.string(forKey: "parish.apns.deviceToken"),
+              let tokenData = Data(base64Encoded: savedToken) else { return }
+        Task { await pushManager.register(deviceToken: tokenData) }
     }
 }
