@@ -2,6 +2,9 @@ name: Release Notre-Dame-du-Secours to TestFlight
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - "ios-testflight-*"
 
 permissions:
   contents: read
@@ -12,14 +15,24 @@ concurrency:
 
 jobs:
   archive-and-upload:
-    if: github.ref == 'refs/heads/ios-appstore-prep'
+    if: github.ref == 'refs/heads/ios-appstore-prep' || (github.ref_type == 'tag' && startsWith(github.ref_name, 'ios-testflight-'))
     runs-on: macos-15
     timeout-minutes: 60
     steps:
       - name: Check out iOS preparation branch
         uses: actions/checkout@v4
         with:
-          ref: ios-appstore-prep
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Confirm release commit belongs to iOS preparation branch
+        run: |
+          set -euo pipefail
+          git fetch origin ios-appstore-prep
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/ios-appstore-prep || {
+            echo "::error::Release commit is not contained in ios-appstore-prep."
+            exit 1
+          }
 
       - name: Verify required release secrets
         env:
