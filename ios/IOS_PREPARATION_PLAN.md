@@ -6,7 +6,7 @@
 - Keep iOS work isolated from Android and the production website.
 - Current working branch: `ios-appstore-prep`, based on current `main`.
 - Do not merge into `main`, deploy Pages, change Firebase production settings/rules, or modify Cloudflare Workers without explicit approval.
-- Apple Developer enrollment is being handled separately by the owner.
+- Apple Developer enrollment is now reported complete; App Store Connect and signing setup can proceed.
 
 ## Current implementation
 
@@ -34,7 +34,7 @@ Recent iOS-only work adds:
 3. Set final `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` when the release version is agreed.
 4. Review privacy policy/terms wording and public support/privacy URLs. Registration has a consent UI; ensure it uses the parish-approved final policy.
 5. Prepare App Store listing: screenshots from real app screens, description, keywords, category, age-rating answers, privacy disclosures, support URL, privacy URL, review notes, and reviewer access instructions.
-6. In Apple Developer/App Store Connect, register the bundle ID `com.notredamedusecours.parish`, enable Push Notifications, create APNs key and signing assets, and configure protected GitHub secrets.
+6. Follow `ios/APPLE_DEVELOPER_SETUP.md` to register the bundle ID `com.notredamedusecours.parish`, enable Push Notifications, create the distribution certificate and App Store provisioning profile, create the App Store Connect app record/API key, and configure protected GitHub secrets.
 7. Build a signed iPhone archive and distribute through TestFlight.
 8. Test on physical iPhone/iPad, including authentication, all languages/RTL, offline Bible, audio, local reminders, prayer requests, priest-only functions, media upload/download/share, microphone, APNs, and lifecycle behavior.
 9. Address App Review feedback and submit only after the owner approves.
