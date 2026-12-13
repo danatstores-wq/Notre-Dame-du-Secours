@@ -104,6 +104,33 @@ final class ParishBackend: ObservableObject {
         }
     }
 
+    /// Sends a fresh verification email without leaving the unverified account signed in.
+    /// Returns true when the address is already verified.
+    func resendVerification(email: String, password: String) async throws -> Bool {
+        guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanEmail.isEmpty, !password.isEmpty else {
+            throw ParishBackendError.invalidRegistration
+        }
+        let credential = try await Auth.auth().signIn(withEmail: cleanEmail, password: password)
+        let user = credential.user
+        do {
+            try await user.reload()
+            guard Auth.auth().currentUser?.uid == user.uid else {
+                throw ParishBackendError.signInRequired
+            }
+            let alreadyVerified = user.isEmailVerified
+            if !alreadyVerified {
+                try await user.sendEmailVerification()
+            }
+            try signOut()
+            return alreadyVerified
+        } catch {
+            try? signOut()
+            throw error
+        }
+    }
+
     func createAccount(name: String, email: String, password: String, language: String, acceptedPolicies: Bool) async throws {
         guard isConfigured else { throw ParishBackendError.firebaseNotConfigured }
         guard acceptedPolicies else { throw ParishBackendError.policyAcceptanceRequired }
