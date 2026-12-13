@@ -10,7 +10,6 @@ final class ParishMediaDownloadModel: NSObject, ObservableObject, URLSessionDown
     @Published var statusMessage: String?
     private var session: URLSession?
     private var downloadLanguage: ParishLanguage = .english
-    private let maximumDownloadBytes: Int64 = 100 * 1024 * 1024
 
     func download(_ url: URL, language: ParishLanguage) {
         guard url.scheme?.lowercased() == "https", !isDownloading else { return }
@@ -53,7 +52,7 @@ final class ParishMediaDownloadModel: NSObject, ObservableObject, URLSessionDown
         do {
             let attributes = try FileManager.default.attributesOfItem(atPath: location.path)
             let fileSize = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-            guard fileSize > 0, fileSize <= maximumDownloadBytes else {
+            guard fileSize > 0, fileSize <= 100 * 1024 * 1024 else {
                 Task { @MainActor in
                     statusMessage = self.text(
                         "This file is empty or exceeds the 100 MB download limit.",
@@ -69,7 +68,7 @@ final class ParishMediaDownloadModel: NSObject, ObservableObject, URLSessionDown
                 return
             }
             let suffix = downloadTask.originalRequest?.url?.pathExtension
-            let ext = (suffix?.isEmpty == false ? suffix! : "media")
+            let ext = suffix.flatMap { $0.isEmpty ? nil : $0 } ?? "media"
             let destination = FileManager.default.temporaryDirectory
                 .appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
             try FileManager.default.moveItem(at: location, to: destination)
