@@ -54,7 +54,7 @@ Copy each command's output directly into its corresponding GitHub secret. Do not
 
 ## 4. Release gates
 
-A signed upload must not be attempted until all eight secrets above exist, the App ID and provisioning profile are active, and the App Store Connect app record exists. A GitHub Actions upload only proves that Apple accepted the binary for processing; it does not prove App Review approval.
+A signed upload must not be attempted until all eight secrets above exist, the App ID and provisioning profile are active, and the App Store Connect app record exists. The manual workflow is `.github/workflows/release-ios-testflight.yml`; it is restricted to `ios-appstore-prep`, creates a signed archive, exports an IPA, and uploads it to TestFlight. It does not run automatically. Start it from GitHub → Actions → Release Notre-Dame-du-Secours to TestFlight → Run workflow, selecting `ios-appstore-prep`. A GitHub Actions upload only proves that Apple accepted the binary for processing; it does not prove App Review approval.
 
 A physical iPhone/iPad test is still mandatory before public release. APNs must also be tested against the production environment and existing notification Worker. No Firebase or Cloudflare backend change is part of this guide.
 
