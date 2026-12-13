@@ -14,7 +14,7 @@ Base branch: `main` (production; unchanged)
 
 ## Implemented native functionality
 
-- Native SwiftUI application; iOS 16 deployment target; bundle ID `com.notredamedusecours.parish`; XcodeGen project; GitHub Actions macOS simulator workflow. No Expo/EAS.
+- Native SwiftUI application; iOS 16 deployment target; bundle ID `com.notredamedusecours.parish`; XcodeGen project; GitHub Actions macOS simulator workflow and a new manual, branch-restricted signed TestFlight release workflow. No Expo/EAS.
 - Arabic, English, French, and Italian UI; Arabic RTL.
 - Firebase email/password sign-in, email verification, password reset, sign-out, priest-only controls, and registration UI with privacy/terms acceptance.
 - Account deletion UI and backend flow, with an explicit localized confirmation step before the irreversible action. User-owned prayer requests, notification history, registered devices, and profile are deleted; local favorites, pending and delivered personal-reminder notifications, reminder records, and cached notification preferences are cleared after successful remote deletion. Shared parish content is retained.
@@ -40,7 +40,7 @@ Base branch: `main` (production; unchanged)
 
 1. The iOS target now uses an `AppIcon` asset catalog. CI generates its opaque 1024×1024 PNG from the existing parish `assets/Icon.png` using Core Graphics; no replacement artwork was invented.
 2. `project.yml` version values must still be confirmed for the first release before archiving.
-3. Apple Developer enrollment is now reported complete. App ID registration, App Store Connect app record, distribution certificate, provisioning profile, APNs key, and protected GitHub signing secrets still need to be configured.
+3. Apple Developer enrollment is now reported complete. App ID registration, App Store Connect app record, distribution certificate, provisioning profile, APNs key, and protected GitHub signing secrets still need to be configured. Setup instructions and the manual TestFlight workflow are in `ios/APPLE_DEVELOPER_SETUP.md` and `.github/workflows/release-ios-testflight.yml`.
 4. Push Notifications capability and APNs key/team/key IDs must be configured and verified for the native bundle ID. The notification Worker has not been changed.
 5. Physical iPhone/iPad testing is still required for authentication, all languages/RTL, offline Bible, audio, reminders, prayer requests, priest controls, media upload/download/share, microphone, notifications, and background/foreground behavior.
 6. App Store screenshots, metadata, age-rating answers, privacy disclosures, support/privacy URLs, review notes, and reviewer access instructions remain to be prepared.
