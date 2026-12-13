@@ -40,7 +40,7 @@ Base branch: `main` (production; unchanged)
 
 1. The iOS target now uses an `AppIcon` asset catalog. CI generates its opaque 1024×1024 PNG from the existing parish `assets/Icon.png` using Core Graphics; no replacement artwork was invented.
 2. `project.yml` version values must still be confirmed for the first release before archiving.
-3. Active Apple Developer Program membership, App Store Connect access, App ID setup, signing certificate, provisioning profile, and protected GitHub signing secrets are needed for a signed archive and TestFlight.
+3. Apple Developer enrollment is now reported complete. App ID registration, App Store Connect app record, distribution certificate, provisioning profile, APNs key, and protected GitHub signing secrets still need to be configured.
 4. Push Notifications capability and APNs key/team/key IDs must be configured and verified for the native bundle ID. The notification Worker has not been changed.
 5. Physical iPhone/iPad testing is still required for authentication, all languages/RTL, offline Bible, audio, reminders, prayer requests, priest controls, media upload/download/share, microphone, notifications, and background/foreground behavior.
 6. App Store screenshots, metadata, age-rating answers, privacy disclosures, support/privacy URLs, review notes, and reviewer access instructions remain to be prepared.
@@ -54,5 +54,6 @@ Prayer requests may contain information revealing religious beliefs. Apple may s
 
 - Latest source audit (13 December 2026): GitHub comparison confirmed `ios-appstore-prep` is ahead of `main` with no commits behind. Functional source checks were performed after the latest favorites changes; no build was run.
 - All current work is isolated to `ios-appstore-prep`.
+- Apple Developer / TestFlight setup instructions: `ios/APPLE_DEVELOPER_SETUP.md`.
 - Do not merge into `main`, deploy Pages, alter Android, change Firebase production configuration/rules, or modify either Cloudflare Worker without explicit approval.
 - The old `ios-preparation` branch is diverged from `main`; do not merge it blindly.
